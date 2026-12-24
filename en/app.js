@@ -146,8 +146,8 @@ const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 const signs=new WeakMap();
 async function unhide(p,t){
-  const k=p.page._transport||p.page;let s=signs.get(k);if(!s)signs.set(k,s={pair:{},n:0,q:Promise.resolve()});
-  await(s.q=s.q.then(async()=>{const L=await lib();await script(at('en/p2d.js'));const un=t.items.some(i=>[...i.str||''].some(c=>P2d.PUA.test(c)&&!s.pair[c]));let S=null;if(un&&s.n<8){s.n++;S=await P2d.learn(p.page,L.OPS);Object.assign(s.pair,P2d.pairs(S))}P2d.mend(t.items,S,s.pair)}));
+  const k=p.page._transport||p.page;let s=signs.get(k);if(!s)signs.set(k,s={pair:{},one:{},n:0,q:Promise.resolve()});
+  await(s.q=s.q.then(async()=>{const L=await lib();await script(at('en/p2d.js'));const un=t.items.some(i=>[...i.str||''].some(c=>P2d.PUA.test(c)&&!s.pair[c]));let S=null;if(un&&s.n<8){s.n++;S=await P2d.learn(p.page,L.OPS);Object.assign(s.pair,P2d.pairs(S));for(const x of S)if(x.c)(s.one[x.u]??=new Set()).add(x.c)}else if(un)for(const i of t.items)if(i.str)i.str=i.str.replace(/[\ue000-\uf8ff]/g,c=>!s.pair[c]&&s.one[c]?.size===1?[...s.one[c]][0]:c);P2d.mend(t.items,S,s.pair)}));
 }
 const JOSA=/^(이|가|을|를|은|는|에|의|로|으로|와|과|도|만|에서|에는|에도|에게|부터|까지|라는|이라는|이란|처럼|보다|마다|이나|이며|이고|이다|입니다|인)(?=[\s,.)]|$)/;
 function toLines(tc,p){
