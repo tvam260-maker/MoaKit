@@ -354,7 +354,7 @@ function styleSubs(){
 function showSubBar(on){$('sbar').hidden=!on;$('sub').setAttribute('aria-pressed',on)}
 $('sub').addEventListener('click',()=>{if(!isV())return;D.subs?.length?showSubBar($('sbar').hidden):$('sfile').click()});
 $('sadd').addEventListener('click',()=>$('sfile').click());
-$('sfile').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(l.length&&isV()&&!D.snd)addSubs(l)});
+$('sfile').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(l.length&&isV())D.snd?addText(l[0]):addSubs(l)});
 $('slist').addEventListener('change',e=>pickSub(+e.target.value));
 for(const[id,x]of[['searly',-.5],['slate',.5]])$(id).addEventListener('click',()=>shiftSubs(x));
 for(const[id,x]of[['ssmall',-.15],['sbig',.15]])$(id).addEventListener('click',()=>{subK=Math.min(2.5,Math.max(.6,+(subK+x).toFixed(2)));store.set('subk',subK);styleSubs()});
@@ -370,7 +370,7 @@ function prevSong(){if(!Q)return;if(D.media.currentTime>3||!Q.list[near(-1)])D.m
 function tools(){
   const on=isV(),s=on&&D.snd;$('abar').hidden=!on;$('ocr').hidden=s;$('mnow').textContent=s?"Mark this part":"Mark this scene";
   for(const id of['aprev','anext'])$(id).hidden=!Q;const lp=!Q&&loop===1?0:loop;$('aloop').textContent=LOOP()[lp];$('aloop').setAttribute('aria-pressed',lp>0);$('adark').hidden=!s;$('acut').hidden=$('ajoin').hidden=!cutType();showAb();
-  keepBtn();$('plist').hidden=!Q;$('plist').className=s?'':'vid';document.body.classList.toggle('que',!!Q);if(!on)return;setRate(rate);
+  keepBtn();if(!on)showFlow(false,true);$('tbtn').hidden=!on;textBtn();$('plist').hidden=!Q;$('plist').className=s?'':'vid';document.body.classList.toggle('que',!!Q);if(!on)return;setRate(rate);
   if(Q){$('aprev').disabled=false;$('anext').disabled=!Q.list[near(1)];
     $('plist').replaceChildren(...Q.list.map(([f,,t],i)=>{const b=el('button'),li=el('li');b.textContent=`${i+1}. ${f.name.replace(/\.\w{2,4}$/,'')}`;b.className=i===Q.i?'on':'';if(i===Q.i)b.setAttribute('aria-current','true');if(Q.bad?.has(i))b.textContent+=" (cannot be played)";b.onclick=()=>playAt(i);li.append(b);return li}));
     const c=$('plist').children[Q.i];if(c){const a=c.getBoundingClientRect(),m=main.getBoundingClientRect();if(a.bottom>m.bottom||a.top<m.top)c.scrollIntoView({block:'nearest'})}}
@@ -401,6 +401,101 @@ async function dark(on){
 }
 function hint(t,ms=2500){$('dark').textContent=t;clearTimeout(dimT);dimT=setTimeout(()=>$('dark').textContent='',ms)}
 $('adark').addEventListener('click',()=>dark(true));
+
+/* ---------- 오디오 텍스트: 1단계 받아쓰기, 2단계 보며 듣기 ---------- */
+const copy=async s=>{try{await navigator.clipboard.writeText(s);return true}catch{return false}};
+const asrAll=()=>new Promise(ok=>{const o=indexedDB.open('viewer',1),R={};o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>ok(R);o.onsuccess=()=>{const t=o.result.transaction('kv'),c=t.objectStore('kv').openCursor(IDBKeyRange.bound('asr:','asr;',false,true));c.onsuccess=()=>{const x=c.result;if(!x)return;if(x.value?.cues?.length)R[x.key.slice(4)]=x.value;x.continue()};t.oncomplete=t.onabort=()=>{o.result.close();ok(R)}}});
+const asrMod=async()=>{await cutter();await script(at('en/asr.js'))},canAsr=(()=>{try{return top===self&&'Worker'in window&&'OfflineAudioContext'in window}catch{return false}})();
+let T=null,Job=null,flowOn=store.get('flow')!=='0',flowK=Math.min(1.8,Math.max(.7,+store.get('flowk')||1)),fi=-1,hold=0,tInfo=null;
+const pctOf=r=>r?.dur?Math.min(100,Math.floor(r.t/r.dur*100)):0,cueAt=(C,t)=>{let a=0,b=C.length-1,k=-1;while(a<=b){const m=a+b>>1;if(C[m].s<=t+.05){k=m;a=m+1}else b=m-1}return k};
+async function loadText(){const d=D;T=null;const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
+function videoText(){const d=D;if(!T?.cues.length||d.textN===T.cues.length)return;d.textN=T.cues.length;const old=d.subs?.findIndex(x=>x.asr)??-1;if(old>=0){const tr=d.subs[old].tr;for(const c of[...tr.cues||[]])tr.removeCue(c);tr.mode='hidden';d.subs.splice(old,1)}
+  const k=putSubs([{label:"Transcript",lang:T.lang||'',cues:T.cues}]);d.subs[k].asr=true;pickSub(k)}
+async function addText(f,quiet){
+  const d=D;let l=[];try{l=Sub.parse(new Uint8Array(await f.arrayBuffer()),f.name)}catch(e){console.error(e)}if(D!==d)return;
+  const C=l[0]?.cues.filter(c=>c.t.trim()).map(c=>({s:c.s,e:c.e,t:c.t.replace(/\s*\n\s*/g,' ').trim()}));if(!C?.length)return say(`Subtitles could not be read: ${f.name}. Only SMI, SRT, VTT and ASS subtitles can be opened.`);
+  if(Job?.key===d.key)return say("This file is being transcribed. Stop first, then attach a subtitle file.");
+  T={name:d.file.name,dur:d.media.duration||C.at(-1).e,t:0,cues:C,lang:l[0].lang||'',model:'file',done:true,at:Date.now()};T.t=T.dur;await idb('asr:'+d.key,T).catch(()=>{});
+  textBtn();if($('tdlg').open)$('tdlg').close();showFlow(true,quiet);if(!quiet)say(`Subtitles attached. Lines: ${C.length.toLocaleString()}`,'brief')}
+function textBtn(){$('tbtn').textContent=Job?`Text ${pctOf(Job.rec)}%`:"Text";$('tbtn').setAttribute('aria-pressed',!$('flow').hidden)}
+function showFlow(on,quiet){
+  const v=on&&isV()&&D.snd&&T?.cues.length>0;if(!quiet){flowOn=on;store.set('flow',on?'1':'0')}
+  $('flow').hidden=$('tbar').hidden=!v;document.body.classList.toggle('flowing',!!v);textBtn();if(!v){fi=-1;return}
+  drawFlow(true);
+}
+function drawFlow(all){
+  if($('flow').hidden||!T)return;const F=$('flow');if(all){F.replaceChildren();F.style.fontSize=Math.round(20*flowK)+'px';F.lang=T.lang||'';fi=-1}
+  for(let i=F.children.length;i<T.cues.length;i++){const c=T.cues[i],p=el('p'),s=el('small');p.dataset.i=i;s.textContent=clock(c.s);p.append(s,c.t);F.append(p)}
+  follow(true);
+}
+function follow(force){
+  if($('flow').hidden||!isV())return;const k=cueAt(T.cues,D.media.currentTime);if(k===fi&&!force)return;const F=$('flow').children;F[fi]?.classList.remove('on');fi=k;const p=F[k];if(!p)return;p.classList.add('on');
+  if(Date.now()<hold&&!force)return;const m=main.getBoundingClientRect(),r=p.getBoundingClientRect(),top=$('pages').offsetHeight,y=main.scrollTop+r.top-m.top-top-Math.max(20,(m.height-top)*.3);main.scrollTo({top:Math.max(0,y),behavior:force||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+for(const k of['touchmove','wheel'])main.addEventListener(k,()=>{if(!$('flow').hidden)hold=Date.now()+6000},{passive:true});
+main.addEventListener('timeupdate',e=>{if(isV()&&e.target===D.media)follow()},true);main.addEventListener('seeked',e=>{if(isV()&&e.target===D.media){hold=0;follow(true)}},true);
+$('flow').addEventListener('click',e=>{const p=e.target.closest('p');if(!p||String(getSelection()))return;hold=0;D.media.currentTime=T.cues[+p.dataset.i].s+.01;D.media.play().catch(()=>{})});
+for(const[id,x]of[['tless',-.1],['tmore',.1]])$(id).addEventListener('click',()=>{flowK=Math.min(1.8,Math.max(.7,+(flowK+x).toFixed(1)));store.set('flowk',flowK);$('flow').style.fontSize=Math.round(20*flowK)+'px';follow(true)});
+$('tnow').addEventListener('click',()=>{hold=0;follow(true)});$('toff').addEventListener('click',()=>showFlow(false));
+let Get=null;
+async function prep(g,run){
+  const m=$('tmodel').value,M=Asr.MODELS[m],have=await Asr.kept(m);$('tprep').hidden=run||have;if(!have)$('tgo').hidden=true;if(run||have)return;
+  const n=g?M.gpu:M.cpu;$('tneed').textContent=`The speech model (${m}, about ${n} MB) must be downloaded to this device.`;$('tget').textContent=`Download the model (about ${n} MB)`;$('tcell').hidden=navigator.connection?.type!=='cellular';
+  $('tget').hidden=!!Get;$('tgx').hidden=!Get;$('tgp').parentNode.hidden=!Get;$('tmodel').disabled=!!Get;
+}
+$('tget').addEventListener('click',async()=>{
+  if(Get||Job)return;const j=Get={},m=$('tmodel').value;$('tgp').style.width='0';$('tgs').textContent='';$('tmsg').textContent='';let l=null;navigator.wakeLock?.request('screen').then(x=>Get===j?l=x:x.release()).catch(()=>{});await textDlg();
+  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?`Downloading… ${p}%`:"Downloaded. Starting it…":"Connecting…"});if(Get===j)$('tmsg').textContent="Ready. Press \"Start\"."}
+  catch(e){if(Get===j&&e.message!=='cancel'){console.error(e);$('tmsg').textContent=e?.constructor?.name==='AsrError'?e.message:"The speech model could not be downloaded. Check your Wi-Fi and start again."}}
+  l?.release?.().catch(()=>{});if(Get!==j)return;Get=null;$('tmodel').disabled=false;$('tgs').textContent='';if(!Job)Asr.stop();textDlg();
+});
+$('tgx').addEventListener('click',()=>{Get=null;Asr.stop();$('tmodel').disabled=false;$('tgs').textContent='';$('tmsg').textContent="Download cancelled.";textDlg()});
+$('tmodel').addEventListener('change',()=>textDlg());
+const spanKo=s=>{s=Math.max(1,Math.round(s/60));return s<60?`${s} min`:`${Math.floor(s/60)} h ${s%60} min`};
+async function textDlg(){
+  const run=!!Job,mine=Job&&isV()&&Job.key===D.key,r=mine?Job.rec:T?.t>0?T:null,gen=r&&r.model!=='file',n=r?.cues.length||0;
+  $('tst').textContent=mine?(tInfo||"Getting ready…"):run?`Transcribing another file: ${Job.f.name} (${pctOf(Job.rec)}%)`:!r?"Not transcribed yet.":r.model==='file'?`A subtitle file is attached. Lines: ${n.toLocaleString()}`:r.done?`Transcribed. Lines: ${n.toLocaleString()}`:`Transcribed up to ${clock(r.t)} (${pctOf(r)}%). You can continue.`;
+  const show=mine||!run?r:Job.rec;$('tp').style.width=pctOf(show)+'%';$('tp').parentNode.hidden=!show||show.model==='file';
+  $('tset').hidden=run||!canAsr;$('tno').hidden=canAsr;$('tall').parentNode.hidden=!Q||Q.list.length<2;
+  $('tgo').hidden=run||!canAsr;$('tgo').textContent=gen&&!r.done&&r.t>0?"Continue":r?"Start over":"Start";$('tgo').classList.toggle('pick',!r?.done);$('tstop').hidden=$('tdark').hidden=!run;
+  $('tsee').disabled=!n;$('tsee').classList.toggle('pick',!!r?.done);$('tsrt').disabled=$('tcopy').disabled=$('tdel').disabled=!n||mine;
+  if(canAsr)try{await asrMod();const g=await Asr.gpu();$('tgpu').hidden=!!g;$('tforget').hidden=run||!!Get||!(await Asr.kept('small')||await Asr.kept('base'));await prep(g,run)}catch(e){console.error(e)}
+}
+$('tbtn').addEventListener('click',()=>{if(!isV())return;$('tmsg').textContent='';$('tname').textContent=D.file.name;textDlg();$('tdlg').showModal()});
+$('tx').addEventListener('click',()=>$('tdlg').close());
+for(const[id,k,v]of[['tlang','asrl','zh'],['tmodel','asrm','small'],['tpace','asrp','slow']]){if([...$(id).options].some(o=>o.value===store.get(k)))$(id).value=store.get(k);else $(id).value=v;$(id).addEventListener('change',()=>store.set(k,$(id).value))}
+$('tsee').addEventListener('click',()=>{$('tdlg').close();if(D.snd)showFlow(true);else{videoText();pickSub(D.subs.findIndex(x=>x.asr));showSubBar(true)}D.media.play().catch(()=>{})});
+$('tfile').addEventListener('click',()=>$('sfile').click());
+$('tcopy').addEventListener('click',async()=>{const s=T.cues.map(c=>c.t).join('\n');$('tmsg').textContent=await copy(s)?"Text copied.":"Could not copy."});
+$('tsrt').addEventListener('click',async()=>{await asrMod();$('tdlg').close();offer({blob:new Blob(['\ufeff'+Asr.srt(T.cues)],{type:'application/x-subrip'}),ext:'srt',only:true},stem(D.file.name),"Saves a subtitle file (SRT). Correct it in a text or subtitle editor, then attach it again with \"Attach subtitle file\".")});
+let delT=0;$('tdel').addEventListener('click',async()=>{if(Date.now()-delT>4000){delT=Date.now();$('tmsg').textContent="This deletes the text of this file. Press again to delete.";return}delT=0;await idb('asr:'+D.key,null).catch(()=>{});T=null;showFlow(false,true);$('tmsg').textContent="Deleted.";textDlg()});
+$('tforget').addEventListener('click',async()=>{await Asr.forget();$('tmsg').textContent="The speech model was deleted. Your transcripts are kept.";textDlg()});
+$('tstop').addEventListener('click',()=>stopJob());$('tdark').addEventListener('click',()=>{$('tdlg').close();dark(true)});
+let jobLock=null;const wakeJob=()=>{if(Job&&!document.hidden)navigator.wakeLock?.request('screen').then(l=>{if(Job)jobLock=l;else l.release()}).catch(()=>{})};document.addEventListener('visibilitychange',wakeJob);
+function stopJob(){const j=Job;if(!j)return;j.off=true;Job=null;Asr.stop();endJob();$('tmsg').textContent="Stopped. What was transcribed is kept, and you can continue later.";if(isV()&&D.key===j.key)T=j.rec;textBtn();textDlg()}
+function endJob(){jobLock?.release?.().catch(()=>{});jobLock=null;tInfo=null}
+$('tgo').addEventListener('click',async()=>{
+  if(Job||Get||!isV())return;const lang=$('tlang').value,model=$('tmodel').value,pace=$('tpace').value,fresh=[D.file,D.ftype,D.key],again=!!T&&(T.done||T.model==='file');
+  const list=!$('tall').parentNode.hidden&&$('tall').checked?[...Q.list.slice(Q.i),...Q.list.slice(0,Q.i)].map(x=>[x[0],x[2],null]):[fresh];list[0]=fresh;$('tmsg').textContent='';
+  const bad=[];let made=0;const j0=Job={off:false,rec:{t:0,cues:[]},key:'',f:D.file};tInfo="Getting ready…";textDlg();textBtn();wakeJob();
+  try{
+    await asrMod();
+    for(const[i,[f,type,k]]of list.entries()){
+      if(j0.off)return;const key=k||await idOf([[f]]),old=await idb('asr:'+key).catch(()=>null);if(j0.off)return;if(old?.done&&(i||!again))continue;
+      const rec=old&&!old.done&&old.lang===lang&&old.model===model?old:{name:f.name,dur:0,t:0,cues:[],lang,model,done:false,at:Date.now()};Object.assign(j0,{key,f,rec});if(isV()&&D.key===key){T=rec;drawFlow(true)}
+      const head=list.length>1?`${i+1}/${list.length} · `:'';let ratio=0;
+      const on=s=>{if(j0.off)return;const left=ratio&&rec.dur?(rec.dur-rec.t)*ratio*(pace==='slow'?2:1.2):0;
+        tInfo=head+(s.k==='read'?"Checking the file…":s.k==='boot'?"Preparing the speech model…":s.k==='down'?`Downloading the speech model… ${Math.floor(s.p*100)}% (about ${s.mb} MB, first time only)`:s.k==='cool'?`The phone seems hot. Resting… ${s.left} s`:`${clock(rec.t)} / ${clock(rec.dur)} (${pctOf(rec)}%)${s.k==='rest'?" · cooling down":" · transcribing"}${left>60?` · about ${spanKo(left)} left`:''}`);
+        if(s.k==='got'){ratio=ratio?ratio*.7+s.q*.3:s.q;if(isV()&&D.key===key){T=rec;if(D.snd){if($('flow').hidden){if(flowOn&&!$('tdlg').open)showFlow(true,true)}else drawFlow()}else videoText()}}
+        textBtn();if($('tdlg').open){$('tst').textContent=isV()&&D.key===key?tInfo:`Transcribing another file: ${f.name} (${pctOf(rec)}%)`;$('tp').style.width=pctOf(rec)+'%';$('tsee').disabled=!(isV()&&D.key===key&&rec.cues.length)}};
+      try{await Asr.run({f,type,rec,lang,model,pace,on,alive:()=>!j0.off,save:()=>idb('asr:'+key,rec)});if(!j0.off)made++}
+      catch(e){if(j0.off||e.message==='cancel')return;console.error(e);if(list.length===1||e?.constructor?.name==='AsrError'&&!e.skip)throw e;bad.push(f.name)}
+    }
+    if(j0.off)return;Job=null;endJob();Asr.stop();const m=(made?`Transcription finished. Press "Listen with text".`:"There are no new files to transcribe.")+(bad.length?` Files not transcribed: ${bad.join(', ')}`:'');if($('tdlg').open)$('tmsg').textContent=m;else say(m);
+  }catch(e){if(j0.off)return;console.error(e);Job=null;endJob();if(typeof Asr!=='undefined')Asr.stop();const m=e instanceof Fail||['AsrError','CutError'].includes(e?.constructor?.name)?e.message:`Transcription failed (${String(e.message||e).slice(0,100)}). What was done so far is kept.`;if($('tdlg').open)$('tmsg').textContent=m;else say(m)}
+  if(isV())await loadText();textBtn();if($('tdlg').open)textDlg();
+});
+
 $('dark').addEventListener('click',e=>{if(e.timeStamp-tapT<450){tapT=0;dark(false)}else{tapT=e.timeStamp;hint("Double-tap to return")}});
 let was=null;
 document.addEventListener('visibilitychange',()=>{
@@ -411,10 +506,10 @@ document.addEventListener('visibilitychange',()=>{
 $('help').addEventListener('click',async()=>{
   try{const t=(await(await fetch(at('lib/manual-en.json'))).json()).md;await open([new File([t],"Help.md")]);$('home').hidden=false}catch(e){console.error(e);say("The help page could not be loaded. Check your internet connection and press again.")}});
 $('home').addEventListener('click',()=>{
-  job++;savePos();posKey='';lastPos=null;clearTimeout(pt);io.disconnect();V.forEach(drop);V=[];close(D);D=null;P=[];Q=null;full=null;hits=[];marks=[];if(marking)setMarking(false);if(!$('fbar').hidden)$('find').click();
+  showFlow(false,true);job++;savePos();posKey='';lastPos=null;clearTimeout(pt);io.disconnect();V.forEach(drop);V=[];close(D);D=null;P=[];Q=null;full=null;hits=[];marks=[];if(marking)setMarking(false);if(!$('fbar').hidden)$('find').click();
   pages.replaceChildren();text.replaceChildren();$('css').replaceChildren();pages.hidden=text.hidden=true;$('plist').hidden=$('rbar').hidden=true;$('bar').hidden=true;$('empty').hidden=false;document.body.dataset.kind='';say('');main.scrollTop=0;
 });
-$('dir').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';openDir(l)});
+$('dir').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(!l.length)return say("No files came from the folder. Tap \"Open file\", then press and hold the first file to choose several.");openDir(l)});
 const pathOf=f=>f.webkitRelativePath||f.name,rootOf=f=>f.webkitRelativePath?.split('/')[0]||'',dirs=()=>{try{return JSON.parse(store.get('dirs'))||[]}catch{return[]}};
 function keepDir(){const f=Q.list[Q.i][0],d=rootOf(f);store.set('dirs',JSON.stringify([{d,f:pathOf(f),i:Q.i+1,n:Q.list.length},...dirs().filter(x=>d?x.d!==d:x.d||!Q.list.some(y=>pathOf(y[0])===x.f))].slice(0,30)));showDir()}
 const canKeep=(()=>{try{return'showDirectoryPicker'in window&&top===self}catch{return false}})();
@@ -425,19 +520,24 @@ function showDir(){
   $('redir').hidden=!lastDir;if(lastDir)$('redir').textContent=`Reopen last folder: ${n}`;showTunes();
   $('lastd').hidden=!x||tunes.some(k=>k.list.some(f=>f.p===x.f));if(x)$('lastd').textContent=`${lastDir?'':`Last folder: ${n?n+' · ':''}`}${x.f.split('/').pop()} (${x.i}/${x.n})${lastDir?'':" — choose the same folder to continue from here."}`;
 }
-async function walk(h,path,out,deep=0){
-  const jobs=[];for await(const e of h.values()){if(e.name.startsWith('.'))continue;const p=path+'/'+e.name;
-    if(e.kind==='directory'){if(deep<8)jobs.push(walk(e,p,out,deep+1))}else jobs.push(e.getFile().then(f=>{Object.defineProperty(f,'webkitRelativePath',{value:p});out.push(f)}).catch(()=>{}))}
-  await Promise.all(jobs);return out;
+const within=(p,s)=>{let t;return Promise.race([p,new Promise((_,no)=>t=setTimeout(()=>no(new DOMException('','TimeoutError')),s*1000))]).finally(()=>clearTimeout(t))};
+async function walk(h,path,out,bad,deep=0){
+  const fs=[],ds=[],it=h.values();for(;;){const{value:e,done}=await within(it.next(),20);if(done)break;if(!e.name.startsWith('.'))(e.kind==='directory'?ds:fs).push(e)}
+  const one=async()=>{for(let e;e=fs.shift();)try{const f=await within(e.getFile(),15);Object.defineProperty(f,'webkitRelativePath',{value:path+'/'+e.name});out.push(f)}catch(x){bad.push(x)}};
+  await Promise.all([one(),one(),one(),one()]);if(deep<8)for(const d of ds)try{await walk(d,path+'/'+d.name,out,bad,deep+1)}catch(x){bad.push(x)}return out;
 }
-async function useDir(h){say("Looking through the folder…",true);const l=await walk(h,h.name,[]);lastDir=h;idb('dir',h).catch(e=>console.error(e));showDir();if(!l.length)return say("There are no files in this folder.");return openDir(l)}
+async function useDir(h){say("Looking through the folder…",true);const bad=[],l=await walk(h,h.name,[],bad);if(!l.length&&bad.length)throw bad[0];lastDir=h;idb('dir',h).catch(e=>console.error(e));showDir();if(!l.length)return say("There are no files in this folder.");await openDir(l);if(bad.length&&isV())say(`Files skipped because they could not be read: ${bad.length}`)}
+let oldWay=+store.get('dirfail')>1;
 if(canKeep){
-  document.querySelectorAll('label[for=dir]').forEach(b=>b.addEventListener('click',async e=>{e.preventDefault();let h;try{h=await showDirectoryPicker({id:'media',mode:'read'})}catch(x){if(x.name!=='AbortError'){console.error(x);$('dir').click()}return}try{await useDir(h)}catch(x){console.error(x);say("The folder could not be read. Choose another folder or pick the files directly.")}}));
+  document.querySelectorAll('label[for=dir]').forEach(b=>b.addEventListener('click',async e=>{if(oldWay)return;e.preventDefault();
+    try{await useDir(await showDirectoryPicker({id:'media',mode:'read'}));store.set('dirfail',0)}
+    catch(x){console.error(x);oldWay=true;store.set('dirfail',(+store.get('dirfail')||0)+1);say(`The folder was not received (${x.name}). Tap "Open audio folder" again to try another way. If that fails too, tap "Open file", then press and hold the first file to choose several.`)}}));
+  $('dir').addEventListener('cancel',()=>say("The folder was not received. Tap \"Open file\", then press and hold the first file to choose several and play them in a row."));
   idb('dir').then(h=>{if(h){lastDir=h;showDir()}}).catch(()=>{});
 }
 $('redir').addEventListener('click',async()=>{const h=lastDir;if(!h)return;
   try{if(await h.queryPermission({mode:'read'})!=='granted'&&await h.requestPermission({mode:'read'})!=='granted')return say("Allow access to the folder to open it again.");await useDir(h)}
-  catch(e){console.error(e);say("The last folder could not be opened. It may have been moved or deleted. Choose it again with \"Open music folder\".")}});
+  catch(e){console.error(e);say("The last folder could not be opened. It may have been moved or deleted. Choose it again with \"Open audio folder\".")}});
 const media=()=>!isV()||canKeep&&Q?.dir?[]:Q?[...Q.list.map(x=>x[0]),...(Q.subs||[])]:source||[],sign=l=>l.map(f=>pathOf(f)+'|'+f.size+'|'+f.lastModified).join('\n'),tuneNow=()=>{const l=media();if(!l.length)return null;const c=Q||D;return tunes.find(k=>k.id===c.kept)||tunes.find(k=>k.sign===sign(l))};
 const saveTunes=()=>idb('tunes',tunes),wipe=async(pre,n)=>{for(let i=0;i<n;i++)await idb(pre+i,null).catch(()=>{})};
 function keepBtn(){const n=media().reduce((a,f)=>a+f.size,0),y=!!tuneNow();$('keep').hidden=!n;$('keep').disabled=keeping||y;if(!keeping)$('keep').textContent=y?"Kept":`Keep (${mb(n)})`}
@@ -701,12 +801,12 @@ $('jgo').addEventListener('click',()=>{if(J.length<2)return;const L=[...J];retur
   const C=[];for(const[i,x]of L.entries()){const m=await Cut.load(x.f,x.t,p=>prog((i+p)/L.length));C.push({m,a:0,b:m.dur+1})}
   const r=await Cut.make(C);return()=>{$('jdlg').close();return offer({blob:r.blob,ext:r.ext,play:true},stem(L[0].f.name)+"_joined",`Files joined: ${L.length}. ${span(r.dur)}, ${mb(r.blob.size)}. Your originals are unchanged.`)}})});
 
-let mvBusy=false;const SETS=['subk','loop','olang'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
+let mvBusy=false;const SETS=['subk','loop','olang','flow','flowk','asrl','asrm','asrp'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
 const mvSay=t=>{$('vmsg').textContent=t;$('vmsg').hidden=!t},mvLock=on=>{mvBusy=on;for(const i of['vout','vfile','vdoc','vmed','vx'])$(i).disabled=on;$('vin').style.opacity=on?.5:'';if(!on)mvShow()};
 async function mvShow(){
-  const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,L=[];
-  if(n)L.push(`highlights (${n})`);if(notes.length)L.push(`notes (${notes.length})`);if(w?.n)L.push(`unsaved edits (${w.n})`);if(p)L.push(`reading positions (${p})`);
-  $('vsum').textContent=L.length?`Also included: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`Kept documents: ${docs.length} (${mb(s(docs))})`:"No kept documents";$('vmt').textContent=tunes.length?`Kept music and video: ${tunes.length} (${mb(s(tunes))})`:"No kept music or video";
+  const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,x=Object.keys(await asrAll()).length,L=[];
+  if(n)L.push(`highlights (${n})`);if(x)L.push(`transcripts (${x})`);if(notes.length)L.push(`notes (${notes.length})`);if(w?.n)L.push(`unsaved edits (${w.n})`);if(p)L.push(`reading positions (${p})`);
+  $('vsum').textContent=L.length?`Also included: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`Kept documents: ${docs.length} (${mb(s(docs))})`:"No kept documents";$('vmt').textContent=tunes.length?`Kept audio and video: ${tunes.length} (${mb(s(tunes))})`:"No kept audio or video";
   if(!mvBusy){$('vdoc').disabled=!docs.length;$('vmed').disabled=!tunes.length;$('vout').disabled=!(L.length||docs.length||tunes.length)}
 }
 $('move').addEventListener('click',()=>{mvSay('');mvShow();$('vdlg').showModal()});$('vx').addEventListener('click',()=>$('vdlg').close());$('vdlg').addEventListener('cancel',e=>{if(mvBusy)e.preventDefault()});
@@ -715,8 +815,8 @@ $('vout').addEventListener('click',async()=>{
   try{
     const p=await phone();if(!p)throw new Fail("Files cannot be saved from this screen. Open MoaKit in Chrome (Safari on iPhone) and export there.");
     await script(at('en/move.js'));const D1=$('vdoc').checked?await idb('docs')||[]:[],T1=$('vmed').checked?await idb('tunes')||[]:[];
-    if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail("The Claude app saves up to 200 MB. Leave out music and video, or remove large kept documents, then export.");
-    const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,docs:[],tunes:[]};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
+    if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail("The Claude app saves up to 200 MB. Leave out audio and video, or remove large kept documents, then export.");
+    const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,docs:[],tunes:[],texts:await asrAll()};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
     for(const[i,d]of D1.entries()){const v=await idb('d'+d.id);if(!v){lost++;continue}o.docs.push({...d,files:v.map((x,j)=>{const z=`docs/${i+1}/${v.length>1?j+1+' ':''}${Move.safe(x.n)}`;files.push([z,x.b]);return{n:x.n,t:x.t,m:x.m,z}})})}
     for(const[i,k]of T1.entries()){const l=[];let ok=true;for(const[j,x]of k.list.entries()){const b=await idb(k.pre+j);if(!b){ok=false;break}l.push([`media/${i+1}/${j+1} ${Move.safe(x.n)}`,b])}if(!ok){lost++;continue}files.push(...l);const{pre,...r}=k;o.tunes.push({...r,list:k.list.map((x,j)=>({...x,z:l[j][0]}))})}
     const z=await Move.pack([['moakit.json',new Blob([JSON.stringify(o)],{type:'application/json'})],...files],x=>mvSay(`Making the export file… ${Math.round(x*100)}%`)),t=new Date(),n2=x=>String(x).padStart(2,'0');
@@ -740,6 +840,7 @@ $('vfile').addEventListener('change',async ev=>{
     // 쓰던 글: 지금 글은 건드리지 않고, 같은 글을 나중에 고친 것이 있으면 따로 더한다
     {const a=await idb('notes')||[],b=[];for(const x of arr(o.notes)){if(!x||typeof x.text!=='string'||!x.text.trim())continue;const y=a.find(n=>n.id===x.id);if([...a,...b].some(n=>n.text===x.text)||y&&y.t>=num(x.t)){same++;continue}b.push({id:y||!/^n\d{1,20}$/.test(x.id)?'n'+(Date.now()+b.length):x.id,title:str(x.title),text:x.text,t:num(x.t)||Date.now()})}if(b.length){notes=[...a,...b].sort((x,y)=>y.t-x.t);await idb('notes',notes);got.note=b.length}}
     {const w=o.draft,a=await idb('draft');if(w&&typeof w.id==='string'&&w.n>0&&w.m&&typeof w.m==='object'){if(!a){await idb('draft',w);got.draft=w.n}else if(a.id===w.id&&JSON.stringify(a.m)===JSON.stringify(w.m))same++;else left.push("Unsaved edits were not imported because this app already has some.")}}
+    for(const[k,r]of Object.entries(obj(o.texts))){const C=arr(r?.cues).filter(c=>c&&Number.isFinite(c.s)&&Number.isFinite(c.e)&&typeof c.t==='string').map(c=>({s:c.s,e:c.e,t:c.t.slice(0,5000)}));if(!C.length||k.length>300)continue;const a=await idb('asr:'+k);if(a&&(a.done||a.t>=num(r.t))){same++;continue}await idb('asr:'+k,{name:str(r.name),dur:num(r.dur),t:num(r.t),cues:C,lang:str(r.lang,8),model:str(r.model,8),done:!!r.done,at:num(r.at)||Date.now()});got.text=(got.text||0)+1}
     // 보관한 문서와 음악: 사본을 먼저 넣고 목록에 올린다. 하나가 실패해도 나머지는 계속한다
     const DL=arr(o.docs),TL=arr(o.tunes),all=[...DL.flatMap(d=>arr(d?.files)),...TL.flatMap(k=>arr(k?.list))].reduce((a,x)=>a+z.size(x?.z),0),on=(()=>{let d=0;return n=>mvSay(`Importing… ${Math.min(99,Math.round((d+=n)/(all||1)*100))}% (keep the app open)`)})();if(all)navigator.storage?.persist?.().catch(()=>{});
     const fetchAll=async L=>{const v=[];for(const x of L)v.push(new Blob([await(await z.get(x.z,'',on)).arrayBuffer()],{type:str(x.t,100)}));return v},fail=(e,n)=>{console.error(e);if(e?.name==='QuotaExceededError')full=true;left.push(`"${n}" could not be imported.`)};
@@ -751,7 +852,7 @@ $('vfile').addEventListener('change',async ev=>{
       catch(e){await wipe(pre,i+1);await idb('mpart',null).catch(()=>{});fail(e,str(k.name))}}
     docs=await idb('docs')||[];tunes=await idb('tunes')||[];subK=Math.min(2.5,Math.max(.6,+store.get('subk')||1));loop=+store.get('loop')||0;if(LANG[store.get('olang')])$('olang').value=store.get('olang');
     showDocs();showNotes();showDir();
-    const G=[];if(got.doc)G.push(`documents (${got.doc})`);if(got.tune)G.push(`music and video lists (${got.tune})`);if(got.mark)G.push(`highlights (${got.mark})`);if(got.note)G.push(`notes (${got.note})`);if(got.draft)G.push(`unsaved edits (${got.draft})`);if(got.pos)G.push(`reading positions (${got.pos})`);
+    const G=[];if(got.doc)G.push(`documents (${got.doc})`);if(got.tune)G.push(`audio and video lists (${got.tune})`);if(got.mark)G.push(`highlights (${got.mark})`);if(got.note)G.push(`notes (${got.note})`);if(got.text)G.push(`transcripts (${got.text})`);if(got.draft)G.push(`unsaved edits (${got.draft})`);if(got.pos)G.push(`reading positions (${got.pos})`);
     mvSay([G.length?`Imported: ${G.join(', ')}.`:left.length?'':"Nothing new to import. Everything is already here.",G.length&&same?`Skipped ${same} already here.`:'',full?"Some items were not imported because storage is full.":'',...left.slice(0,4)].filter(Boolean).join(' '));
   }catch(e){console.error(e);mvSay(typeof Move!=='undefined'&&e instanceof Move.MoveError||e instanceof Fail?e.message:"Could not import. The browser may be blocking storage.")}
   mvLock(false);
@@ -769,7 +870,7 @@ async function openDir(l,was){
 
 async function open(files,q){
   files=[...(files||[])];const given=files;const subs=files.filter(x=>Sub.isName(x.name));files=files.filter(x=>!subs.includes(x));
-  if(subs.length&&!files.length)return isV()&&!D.snd?addSubs(subs):say("This is a subtitle file. Choose it together with a video, or open the video first and press \"Subtitles\".");
+  if(subs.length&&!files.length)return isV()&&!D.snd?addSubs(subs):isV()?addText(subs[0]):say("This is a subtitle file. Choose it together with the audio or video, or open that first.");
   if(q?.dir)q={dir:true,at:q.at};const step=q&&!q.dir;let f=files[0],friends=[];if(!f)return;let media=null,more='',nq=null;
   try{
     const kinds=await Promise.all(files.map(async x=>[x,sniff(new Uint8Array(await x.slice(0,64).arrayBuffer()),x.name)]));
@@ -799,8 +900,8 @@ async function open(files,q){
     $('css').replaceChildren(...(d.css||[]));pages.className=text.className=d.kind+(d.kind==='docx'?' docx-wrapper':'');
     if(d.kind==='docx')counters();
     $('empty').hidden=true;$('bar').hidden=false;$('home').hidden=true;$('read').parentNode.scrollLeft=0;$('name').textContent=f.name+more;$('of').textContent='/ '+P.length;$('pg').max=P.length;$('nav').hidden=tabs();$('tab').hidden=!tabs();$('half').hidden=isE()&&!d.book.fixed;if(isE())$('tab').replaceChildren(...d.book.toc.map((x,i)=>{const o=el('option');o.value=i;o.textContent='\u2003'.repeat(Math.min(3,x.lv))+x.t;return o}));if(isX())$('tab').replaceChildren(...P.map(p=>{const o=el('option');o.value=p.n;o.textContent=p.name;return o}));
-    loadMarks(key);$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
-    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(d.kind==='video'&&!d.snd)innerSubs(d);if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`Different kinds of files cannot be opened together. Files not opened: ${media.left}.`,'brief');else if(d.failed)say(`Pictures that could not be opened: ${d.failed}.`,'brief');
+    d.key=key;loadMarks(key);$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
+    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(sb.length&&d.snd)await addText(sb[0],true);if(d.kind==='video'){if(!d.snd)innerSubs(d);loadText()}if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`Different kinds of files cannot be opened together. Files not opened: ${media.left}.`,'brief');else if(d.failed)say(`Pictures that could not be opened: ${d.failed}.`,'brief');
   }catch(e){
     if(!alive())return;if(e?.message==='cancel')return say('');console.error(e);
     if(step&&Q){(Q.bad??=new Set()).add(q.i);const i=near(1);tools();if(q.play&&Q.list[i]&&!Q.bad.has(i))return playAt(i)}

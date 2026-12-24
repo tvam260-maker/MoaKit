@@ -64,7 +64,10 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 ## 6. Listen and watch
 
+- **Open audio folder** plays every audio and video file in a folder in name order. On Android, go into the folder that holds the audio files (such as Music), then tap **Use this folder**. The top of the storage and the Download folder are blocked by Android. If Chrome asks whether to upload the files, tap **Upload**: this is Chrome's standard wording, and the files stay on your device. If the folder does not open, tap **Open audio folder** again, or tap **Open file** and press and hold the first file to choose several.
 - **Set A** and **Set B** repeat one part. **Repeat** goes through one file, all files or a folder.
+- **Text** turns speech into text, in the installed version only. Choose the language, the model (**small** is more accurate, **base** is lighter) and the pace, then press **Start**. The first time, press **Download the model** (up to about 410 MB, so use Wi-Fi). Nothing is downloaded before that. **With breaks** keeps the phone cooler. You can stop and continue later. Keep the screen on, or press **Continue with a dark screen**.
+- **Listen with text** highlights the line being spoken. Tap a line to play from there. You can also attach a subtitle file or save the text as SRT. A machine wrote the text, so check it before you quote it.
 - **Black screen** keeps the sound playing on phones that stop it when the screen turns off.
 - **Subtitles** loads a subtitle file. Text subtitles inside MP4 and MKV files appear by themselves.
 
@@ -72,7 +75,7 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 **Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file.
 
-**Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Music and video are included only if you tick them. Importing never deletes what is already there. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
+**Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Audio and video are included only if you tick them. Importing never deletes what is already there. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
 
 ## 8. Install
 
@@ -96,9 +99,10 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 | JSZip | Packed documents | MIT |
 | pako | Unpacking | MIT |
 | Tesseract, tesseract.js-core, tessdata_fast | Reading text | Apache-2.0 |
+| Transformers.js, Whisper (small, base) | Audio to text | Apache-2.0 |
 | heic2any | HEIC pictures | MIT |
 | UTIF.js | TIFF pictures | MIT |
 | @audio/decode-amr (opencore-amr) | AMR audio | Apache-2.0 |
 | @audio/decode-wma (FFmpeg) | WMA audio | LGPL-2.1 or later |
 
-The full licences of the files included in the app are in `lib/LICENSE.txt`. docx-preview, heic2any, UTIF.js, tesseract.js-core and the @audio modules are downloaded from jsDelivr, where their licences can be read.
+The full licences of the files included in the app are in `lib/LICENSE.txt`. docx-preview, heic2any, UTIF.js, tesseract.js-core, Transformers.js and the @audio modules are downloaded from jsDelivr, where their licences can be read.

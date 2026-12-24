@@ -6,7 +6,7 @@ const Move=(()=>{
   const safe=n=>(n||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^\.+/,'_').slice(-120)||'file';
   // list: [[이름, Blob]] → Blob
   async function pack(list,prog){
-    const all=list.reduce((a,x)=>a+x[1].size,0);if(all>MAX||list.length>60000)throw new MoveError('자료가 너무 커서 파일 하나로 만들 수 없습니다. 음악·동영상을 빼고 내보내세요.');
+    const all=list.reduce((a,x)=>a+x[1].size,0);if(all>MAX||list.length>60000)throw new MoveError('자료가 너무 커서 파일 하나로 만들 수 없습니다. 오디오·동영상을 빼고 내보내세요.');
     let done=0,off=0;const out=[],dir=[],d=new Date(),dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xFFFF,tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1;
     for(const[n,b]of list){
       const name=new TextEncoder().encode(n),c=await crc(b,x=>prog?.((done+=x)/(all||1)));

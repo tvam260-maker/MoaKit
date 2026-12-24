@@ -372,7 +372,7 @@ function styleSubs(){
 function showSubBar(on){$('sbar').hidden=!on;$('sub').setAttribute('aria-pressed',on)}
 $('sub').addEventListener('click',()=>{if(!isV())return;D.subs?.length?showSubBar($('sbar').hidden):$('sfile').click()});
 $('sadd').addEventListener('click',()=>$('sfile').click());
-$('sfile').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(l.length&&isV()&&!D.snd)addSubs(l)});
+$('sfile').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(l.length&&isV())D.snd?addText(l[0]):addSubs(l)});
 $('slist').addEventListener('change',e=>pickSub(+e.target.value));
 for(const[id,x]of[['searly',-.5],['slate',.5]])$(id).addEventListener('click',()=>shiftSubs(x));
 for(const[id,x]of[['ssmall',-.15],['sbig',.15]])$(id).addEventListener('click',()=>{subK=Math.min(2.5,Math.max(.6,+(subK+x).toFixed(2)));store.set('subk',subK);styleSubs()});
@@ -389,7 +389,7 @@ function prevSong(){if(!Q)return;if(D.media.currentTime>3||!Q.list[near(-1)])D.m
 function tools(){
   const on=isV(),s=on&&D.snd;$('abar').hidden=!on;$('ocr').hidden=s;$('mnow').textContent=s?'이 부분 표시':'이 장면 표시';
   for(const id of['aprev','anext'])$(id).hidden=!Q;const lp=!Q&&loop===1?0:loop;$('aloop').textContent=LOOP()[lp];$('aloop').setAttribute('aria-pressed',lp>0);$('adark').hidden=!s;$('acut').hidden=$('ajoin').hidden=!cutType();showAb();
-  keepBtn();$('plist').hidden=!Q;$('plist').className=s?'':'vid';document.body.classList.toggle('que',!!Q);if(!on)return;setRate(rate);
+  keepBtn();if(!on)showFlow(false,true);$('tbtn').hidden=!on;textBtn();$('plist').hidden=!Q;$('plist').className=s?'':'vid';document.body.classList.toggle('que',!!Q);if(!on)return;setRate(rate);
   if(Q){$('aprev').disabled=false;$('anext').disabled=!Q.list[near(1)];
     $('plist').replaceChildren(...Q.list.map(([f,,t],i)=>{const b=el('button'),li=el('li');b.textContent=`${i+1}. ${f.name.replace(/\.\w{2,4}$/,'')}`;b.className=i===Q.i?'on':'';if(i===Q.i)b.setAttribute('aria-current','true');if(Q.bad?.has(i))b.textContent+=' (재생할 수 없음)';b.onclick=()=>playAt(i);li.append(b);return li}));
     const c=$('plist').children[Q.i];if(c){const a=c.getBoundingClientRect(),m=main.getBoundingClientRect();if(a.bottom>m.bottom||a.top<m.top)c.scrollIntoView({block:'nearest'})}}
@@ -423,6 +423,105 @@ async function dark(on){
 }
 function hint(t,ms=2500){$('dark').textContent=t;clearTimeout(dimT);dimT=setTimeout(()=>$('dark').textContent='',ms)}
 $('adark').addEventListener('click',()=>dark(true));
+
+/* ---------- 오디오 텍스트: 1단계 받아쓰기, 2단계 보며 듣기 ---------- */
+// 받아쓴 글은 파일마다 {name,dur,t:받아쓴 데까지,cues:[{s,e,t}],lang,model,done,at}으로 기기 안에만 둔다
+const copy=async s=>{try{await navigator.clipboard.writeText(s);return true}catch{return false}};
+const asrAll=()=>new Promise(ok=>{const o=indexedDB.open('viewer',1),R={};o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>ok(R);o.onsuccess=()=>{const t=o.result.transaction('kv'),c=t.objectStore('kv').openCursor(IDBKeyRange.bound('asr:','asr;',false,true));c.onsuccess=()=>{const x=c.result;if(!x)return;if(x.value?.cues?.length)R[x.key.slice(4)]=x.value;x.continue()};t.oncomplete=t.onabort=()=>{o.result.close();ok(R)}}});
+const asrMod=async()=>{await cutter();await script(at('asr.js'))},canAsr=(()=>{try{return top===self&&'Worker'in window&&'OfflineAudioContext'in window}catch{return false}})();
+let T=null,Job=null,flowOn=store.get('flow')!=='0',flowK=Math.min(1.8,Math.max(.7,+store.get('flowk')||1)),fi=-1,hold=0,tInfo=null;
+const pctOf=r=>r?.dur?Math.min(100,Math.floor(r.t/r.dur*100)):0,cueAt=(C,t)=>{let a=0,b=C.length-1,k=-1;while(a<=b){const m=a+b>>1;if(C[m].s<=t+.05){k=m;a=m+1}else b=m-1}return k};
+async function loadText(){const d=D;T=null;const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
+function videoText(){const d=D;if(!T?.cues.length||d.textN===T.cues.length)return;d.textN=T.cues.length;const old=d.subs?.findIndex(x=>x.asr)??-1;if(old>=0){const tr=d.subs[old].tr;for(const c of[...tr.cues||[]])tr.removeCue(c);tr.mode='hidden';d.subs.splice(old,1)}
+  const k=putSubs([{label:'받아쓴 글',lang:T.lang||'',cues:T.cues}]);d.subs[k].asr=true;pickSub(k)}
+async function addText(f,quiet){
+  const d=D;let l=[];try{l=Sub.parse(new Uint8Array(await f.arrayBuffer()),f.name)}catch(e){console.error(e)}if(D!==d)return;
+  const C=l[0]?.cues.filter(c=>c.t.trim()).map(c=>({s:c.s,e:c.e,t:c.t.replace(/\s*\n\s*/g,' ').trim()}));if(!C?.length)return say(`자막을 읽지 못했습니다: ${f.name}. SMI, SRT, VTT, ASS 자막만 열 수 있습니다.`);
+  if(Job?.key===d.key)return say('이 파일은 받아쓰는 중입니다. 멈춘 뒤 자막 파일을 붙이세요.');
+  T={name:d.file.name,dur:d.media.duration||C.at(-1).e,t:0,cues:C,lang:l[0].lang||'',model:'file',done:true,at:Date.now()};T.t=T.dur;await idb('asr:'+d.key,T).catch(()=>{});
+  textBtn();if($('tdlg').open)$('tdlg').close();showFlow(true,quiet);if(!quiet)say(`자막을 붙였습니다. ${C.length.toLocaleString()}줄`,'brief')}
+function textBtn(){$('tbtn').textContent=Job?`텍스트 ${pctOf(Job.rec)}%`:'텍스트';$('tbtn').setAttribute('aria-pressed',!$('flow').hidden)}
+// 흐르는 글
+function showFlow(on,quiet){
+  const v=on&&isV()&&D.snd&&T?.cues.length>0;if(!quiet){flowOn=on;store.set('flow',on?'1':'0')}
+  $('flow').hidden=$('tbar').hidden=!v;document.body.classList.toggle('flowing',!!v);textBtn();if(!v){fi=-1;return}
+  drawFlow(true);
+}
+function drawFlow(all){
+  if($('flow').hidden||!T)return;const F=$('flow');if(all){F.replaceChildren();F.style.fontSize=Math.round(20*flowK)+'px';F.lang=T.lang||'';fi=-1}
+  for(let i=F.children.length;i<T.cues.length;i++){const c=T.cues[i],p=el('p'),s=el('small');p.dataset.i=i;s.textContent=clock(c.s);p.append(s,c.t);F.append(p)}
+  follow(true);
+}
+function follow(force){
+  if($('flow').hidden||!isV())return;const k=cueAt(T.cues,D.media.currentTime);if(k===fi&&!force)return;const F=$('flow').children;F[fi]?.classList.remove('on');fi=k;const p=F[k];if(!p)return;p.classList.add('on');
+  if(Date.now()<hold&&!force)return;const m=main.getBoundingClientRect(),r=p.getBoundingClientRect(),top=$('pages').offsetHeight,y=main.scrollTop+r.top-m.top-top-Math.max(20,(m.height-top)*.3);main.scrollTo({top:Math.max(0,y),behavior:force||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+for(const k of['touchmove','wheel'])main.addEventListener(k,()=>{if(!$('flow').hidden)hold=Date.now()+6000},{passive:true});
+main.addEventListener('timeupdate',e=>{if(isV()&&e.target===D.media)follow()},true);main.addEventListener('seeked',e=>{if(isV()&&e.target===D.media){hold=0;follow(true)}},true);
+$('flow').addEventListener('click',e=>{const p=e.target.closest('p');if(!p||String(getSelection()))return;hold=0;D.media.currentTime=T.cues[+p.dataset.i].s+.01;D.media.play().catch(()=>{})});
+for(const[id,x]of[['tless',-.1],['tmore',.1]])$(id).addEventListener('click',()=>{flowK=Math.min(1.8,Math.max(.7,+(flowK+x).toFixed(1)));store.set('flowk',flowK);$('flow').style.fontSize=Math.round(20*flowK)+'px';follow(true)});
+$('tnow').addEventListener('click',()=>{hold=0;follow(true)});$('toff').addEventListener('click',()=>showFlow(false));
+// 메뉴 창
+// 모델을 받기 전에는 용량과 주의할 점을 알리고, 받은 뒤에야 받아쓰기 단추를 보인다
+let Get=null;
+async function prep(g,run){
+  const m=$('tmodel').value,M=Asr.MODELS[m],have=await Asr.kept(m);$('tprep').hidden=run||have;if(!have)$('tgo').hidden=true;if(run||have)return;
+  const n=g?M.gpu:M.cpu;$('tneed').textContent=`소리를 글로 바꾸는 음성 인식 모델(${m}, 약 ${n}MB)을 이 기기에 내려받아야 합니다.`;$('tget').textContent=`모델 받기 (약 ${n}MB)`;$('tcell').hidden=navigator.connection?.type!=='cellular';
+  $('tget').hidden=!!Get;$('tgx').hidden=!Get;$('tgp').parentNode.hidden=!Get;$('tmodel').disabled=!!Get;
+}
+$('tget').addEventListener('click',async()=>{
+  if(Get||Job)return;const j=Get={},m=$('tmodel').value;$('tgp').style.width='0';$('tgs').textContent='';$('tmsg').textContent='';let l=null;navigator.wakeLock?.request('screen').then(x=>Get===j?l=x:x.release()).catch(()=>{});await textDlg();
+  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?`받는 중… ${p}%`:'받았습니다. 켜 보는 중…':'연결하는 중…'});if(Get===j)$('tmsg').textContent='준비가 끝났습니다. "받아쓰기 시작"을 누르세요.'}
+  catch(e){if(Get===j&&e.message!=='cancel'){console.error(e);$('tmsg').textContent=e?.constructor?.name==='AsrError'?e.message:'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.'}}
+  l?.release?.().catch(()=>{});if(Get!==j)return;Get=null;$('tmodel').disabled=false;$('tgs').textContent='';if(!Job)Asr.stop();textDlg();
+});
+$('tgx').addEventListener('click',()=>{Get=null;Asr.stop();$('tmodel').disabled=false;$('tgs').textContent='';$('tmsg').textContent='받기를 그만두었습니다.';textDlg()});
+$('tmodel').addEventListener('change',()=>textDlg());
+const spanKo=s=>{s=Math.max(1,Math.round(s/60));return s<60?`${s}분`:`${Math.floor(s/60)}시간 ${s%60}분`};
+async function textDlg(){
+  const run=!!Job,mine=Job&&isV()&&Job.key===D.key,r=mine?Job.rec:T?.t>0?T:null,gen=r&&r.model!=='file',n=r?.cues.length||0;
+  $('tst').textContent=mine?(tInfo||'준비하는 중…'):run?`다른 파일을 받아쓰는 중입니다: ${Job.f.name} (${pctOf(Job.rec)}%)`:!r?'아직 받아쓰지 않았습니다.':r.model==='file'?`자막 파일을 붙였습니다. ${n.toLocaleString()}줄`:r.done?`다 받아썼습니다. ${n.toLocaleString()}줄`:`${clock(r.t)}까지 받아썼습니다(${pctOf(r)}%). 이어서 할 수 있습니다.`;
+  const show=mine||!run?r:Job.rec;$('tp').style.width=pctOf(show)+'%';$('tp').parentNode.hidden=!show||show.model==='file';
+  $('tset').hidden=run||!canAsr;$('tno').hidden=canAsr;$('tall').parentNode.hidden=!Q||Q.list.length<2;
+  $('tgo').hidden=run||!canAsr;$('tgo').textContent=gen&&!r.done&&r.t>0?'이어서 받아쓰기':r?'처음부터 다시 받아쓰기':'받아쓰기 시작';$('tgo').classList.toggle('pick',!r?.done);$('tstop').hidden=$('tdark').hidden=!run;
+  $('tsee').disabled=!n;$('tsee').classList.toggle('pick',!!r?.done);$('tsrt').disabled=$('tcopy').disabled=$('tdel').disabled=!n||mine;
+  if(canAsr)try{await asrMod();const g=await Asr.gpu();$('tgpu').hidden=!!g;$('tforget').hidden=run||!!Get||!(await Asr.kept('small')||await Asr.kept('base'));await prep(g,run)}catch(e){console.error(e)}
+}
+$('tbtn').addEventListener('click',()=>{if(!isV())return;$('tmsg').textContent='';$('tname').textContent=D.file.name;textDlg();$('tdlg').showModal()});
+$('tx').addEventListener('click',()=>$('tdlg').close());
+for(const[id,k,v]of[['tlang','asrl','zh'],['tmodel','asrm','small'],['tpace','asrp','slow']]){if([...$(id).options].some(o=>o.value===store.get(k)))$(id).value=store.get(k);else $(id).value=v;$(id).addEventListener('change',()=>store.set(k,$(id).value))}
+$('tsee').addEventListener('click',()=>{$('tdlg').close();if(D.snd)showFlow(true);else{videoText();pickSub(D.subs.findIndex(x=>x.asr));showSubBar(true)}D.media.play().catch(()=>{})});
+$('tfile').addEventListener('click',()=>$('sfile').click());
+$('tcopy').addEventListener('click',async()=>{const s=T.cues.map(c=>c.t).join('\n');$('tmsg').textContent=await copy(s)?'글을 복사했습니다.':'복사하지 못했습니다.'});
+$('tsrt').addEventListener('click',async()=>{await asrMod();$('tdlg').close();offer({blob:new Blob(['\ufeff'+Asr.srt(T.cues)],{type:'application/x-subrip'}),ext:'srt',only:true},stem(D.file.name),'자막 파일(SRT)로 저장합니다. 메모장이나 자막 편집기에서 고친 뒤 "자막 파일 붙이기"로 다시 붙일 수 있습니다.')});
+let delT=0;$('tdel').addEventListener('click',async()=>{if(Date.now()-delT>4000){delT=Date.now();$('tmsg').textContent='이 파일의 글을 지웁니다. 한 번 더 누르면 지워집니다.';return}delT=0;await idb('asr:'+D.key,null).catch(()=>{});T=null;showFlow(false,true);$('tmsg').textContent='지웠습니다.';textDlg()});
+$('tforget').addEventListener('click',async()=>{await Asr.forget();$('tmsg').textContent='음성 인식 모델을 지웠습니다. 받아쓴 글은 그대로 있습니다.';textDlg()});
+$('tstop').addEventListener('click',()=>stopJob());$('tdark').addEventListener('click',()=>{$('tdlg').close();dark(true)});
+let jobLock=null;const wakeJob=()=>{if(Job&&!document.hidden)navigator.wakeLock?.request('screen').then(l=>{if(Job)jobLock=l;else l.release()}).catch(()=>{})};document.addEventListener('visibilitychange',wakeJob);
+function stopJob(){const j=Job;if(!j)return;j.off=true;Job=null;Asr.stop();endJob();$('tmsg').textContent='멈췄습니다. 받아쓴 데까지 남아 있어 이어서 할 수 있습니다.';if(isV()&&D.key===j.key)T=j.rec;textBtn();textDlg()}
+function endJob(){jobLock?.release?.().catch(()=>{});jobLock=null;tInfo=null}
+$('tgo').addEventListener('click',async()=>{
+  if(Job||Get||!isV())return;const lang=$('tlang').value,model=$('tmodel').value,pace=$('tpace').value,fresh=[D.file,D.ftype,D.key],again=!!T&&(T.done||T.model==='file');
+  const list=!$('tall').parentNode.hidden&&$('tall').checked?[...Q.list.slice(Q.i),...Q.list.slice(0,Q.i)].map(x=>[x[0],x[2],null]):[fresh];list[0]=fresh;$('tmsg').textContent='';
+  const bad=[];let made=0;const j0=Job={off:false,rec:{t:0,cues:[]},key:'',f:D.file};tInfo='준비하는 중…';textDlg();textBtn();wakeJob();
+  try{
+    await asrMod();
+    for(const[i,[f,type,k]]of list.entries()){
+      if(j0.off)return;const key=k||await idOf([[f]]),old=await idb('asr:'+key).catch(()=>null);if(j0.off)return;if(old?.done&&(i||!again))continue;
+      const rec=old&&!old.done&&old.lang===lang&&old.model===model?old:{name:f.name,dur:0,t:0,cues:[],lang,model,done:false,at:Date.now()};Object.assign(j0,{key,f,rec});if(isV()&&D.key===key){T=rec;drawFlow(true)}
+      const head=list.length>1?`${i+1}/${list.length} · `:'';let ratio=0;
+      const on=s=>{if(j0.off)return;const left=ratio&&rec.dur?(rec.dur-rec.t)*ratio*(pace==='slow'?2:1.2):0;
+        tInfo=head+(s.k==='read'?'파일을 살펴보는 중…':s.k==='boot'?'음성 인식 모델을 준비하는 중…':s.k==='down'?`음성 인식 모델을 받는 중… ${Math.floor(s.p*100)}% (약 ${s.mb}MB, 처음 한 번만)`:s.k==='cool'?`폰이 뜨거워진 듯해 쉬는 중… ${s.left}초`:`${clock(rec.t)} / ${clock(rec.dur)} (${pctOf(rec)}%)${s.k==='rest'?' · 식히는 중':' · 받아쓰는 중'}${left>60?` · 약 ${spanKo(left)} 남음`:''}`);
+        if(s.k==='got'){ratio=ratio?ratio*.7+s.q*.3:s.q;if(isV()&&D.key===key){T=rec;if(D.snd){if($('flow').hidden){if(flowOn&&!$('tdlg').open)showFlow(true,true)}else drawFlow()}else videoText()}}
+        textBtn();if($('tdlg').open){$('tst').textContent=isV()&&D.key===key?tInfo:`다른 파일을 받아쓰는 중입니다: ${f.name} (${pctOf(rec)}%)`;$('tp').style.width=pctOf(rec)+'%';$('tsee').disabled=!(isV()&&D.key===key&&rec.cues.length)}};
+      try{await Asr.run({f,type,rec,lang,model,pace,on,alive:()=>!j0.off,save:()=>idb('asr:'+key,rec)});if(!j0.off)made++}
+      catch(e){if(j0.off||e.message==='cancel')return;console.error(e);if(list.length===1||e?.constructor?.name==='AsrError'&&!e.skip)throw e;bad.push(f.name)}
+    }
+    if(j0.off)return;Job=null;endJob();Asr.stop();const m=(made?`받아쓰기를 마쳤습니다. "텍스트 보며 듣기"를 누르세요.`:'새로 받아쓸 파일이 없습니다.')+(bad.length?` 받아쓰지 못한 파일: ${bad.join(', ')}`:'');if($('tdlg').open)$('tmsg').textContent=m;else say(m);
+  }catch(e){if(j0.off)return;console.error(e);Job=null;endJob();if(typeof Asr!=='undefined')Asr.stop();const m=e instanceof Fail||['AsrError','CutError'].includes(e?.constructor?.name)?e.message:`받아쓰지 못했습니다(${String(e.message||e).slice(0,100)}). 받아쓴 데까지는 남아 있습니다.`;if($('tdlg').open)$('tmsg').textContent=m;else say(m)}
+  if(isV())await loadText();textBtn();if($('tdlg').open)textDlg();
+});
+
 $('dark').addEventListener('click',e=>{if(e.timeStamp-tapT<450){tapT=0;dark(false)}else{tapT=e.timeStamp;hint('두 번 터치하면 돌아갑니다')}});
 // 화면이 꺼진 사이 재생이 끊겼으면 까닭과 대책을 알린다
 let was=null;
@@ -435,10 +534,10 @@ document.addEventListener('visibilitychange',()=>{
 $('help').addEventListener('click',async()=>{
   try{const t=(await(await fetch(at('lib/manual.json'))).json()).md;await open([new File([t],'사용법.md')]);$('home').hidden=false}catch(e){console.error(e);say('사용법을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 누르세요.')}});
 $('home').addEventListener('click',()=>{
-  job++;savePos();posKey='';lastPos=null;clearTimeout(pt);io.disconnect();V.forEach(drop);V=[];close(D);D=null;P=[];Q=null;full=null;hits=[];marks=[];if(marking)setMarking(false);if(!$('fbar').hidden)$('find').click();
+  showFlow(false,true);job++;savePos();posKey='';lastPos=null;clearTimeout(pt);io.disconnect();V.forEach(drop);V=[];close(D);D=null;P=[];Q=null;full=null;hits=[];marks=[];if(marking)setMarking(false);if(!$('fbar').hidden)$('find').click();
   pages.replaceChildren();text.replaceChildren();$('css').replaceChildren();pages.hidden=text.hidden=true;$('plist').hidden=$('rbar').hidden=true;$('bar').hidden=true;$('empty').hidden=false;document.body.dataset.kind='';say('');main.scrollTop=0;
 });
-$('dir').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';openDir(l)});
+$('dir').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';if(!l.length)return say('폴더에서 파일을 받지 못했습니다. "파일 열기"에서 첫 파일을 길게 눌러 여러 개를 고르세요.');openDir(l)});
 // 직전 폴더: 어느 폴더의 몇 번째를 듣던 중인지 기억한다(파일 자체는 저장하지 않는다)
 const pathOf=f=>f.webkitRelativePath||f.name,rootOf=f=>f.webkitRelativePath?.split('/')[0]||'',dirs=()=>{try{return JSON.parse(store.get('dirs'))||[]}catch{return[]}};
 function keepDir(){const f=Q.list[Q.i][0],d=rootOf(f);store.set('dirs',JSON.stringify([{d,f:pathOf(f),i:Q.i+1,n:Q.list.length},...dirs().filter(x=>d?x.d!==d:x.d||!Q.list.some(y=>pathOf(y[0])===x.f))].slice(0,30)));showDir()}
@@ -451,21 +550,28 @@ function showDir(){
   $('redir').hidden=!lastDir;if(lastDir)$('redir').textContent=`지난 폴더 열기: ${n}`;showTunes();
   $('lastd').hidden=!x||tunes.some(k=>k.list.some(f=>f.p===x.f));if(x)$('lastd').textContent=`${lastDir?'':`지난 폴더: ${n?n+' · ':''}`}${x.f.split('/').pop()} (${x.i}/${x.n})${lastDir?'':' — 같은 폴더를 고르면 여기부터 이어집니다.'}`;
 }
-async function walk(h,path,out,deep=0){
-  const jobs=[];for await(const e of h.values()){if(e.name.startsWith('.'))continue;const p=path+'/'+e.name;
-    if(e.kind==='directory'){if(deep<8)jobs.push(walk(e,p,out,deep+1))}else jobs.push(e.getFile().then(f=>{Object.defineProperty(f,'webkitRelativePath',{value:p});out.push(f)}).catch(()=>{}))}
-  await Promise.all(jobs);return out;
+// 안드로이드에서는 폴더 안 파일을 한꺼번에 달라고 하면 멈추거나 실패할 수 있어, 몇 개씩 시간 제한을 두고 읽는다
+const within=(p,s)=>{let t;return Promise.race([p,new Promise((_,no)=>t=setTimeout(()=>no(new DOMException('','TimeoutError')),s*1000))]).finally(()=>clearTimeout(t))};
+async function walk(h,path,out,bad,deep=0){
+  const fs=[],ds=[],it=h.values();for(;;){const{value:e,done}=await within(it.next(),20);if(done)break;if(!e.name.startsWith('.'))(e.kind==='directory'?ds:fs).push(e)}
+  const one=async()=>{for(let e;e=fs.shift();)try{const f=await within(e.getFile(),15);Object.defineProperty(f,'webkitRelativePath',{value:path+'/'+e.name});out.push(f)}catch(x){bad.push(x)}};
+  await Promise.all([one(),one(),one(),one()]);if(deep<8)for(const d of ds)try{await walk(d,path+'/'+d.name,out,bad,deep+1)}catch(x){bad.push(x)}return out;
 }
-async function useDir(h){say('폴더를 살펴보는 중…',true);const l=await walk(h,h.name,[]);lastDir=h;idb('dir',h).catch(e=>console.error(e));showDir();if(!l.length)return say('이 폴더에는 파일이 없습니다.');return openDir(l)}
+async function useDir(h){say('폴더를 살펴보는 중…',true);const bad=[],l=await walk(h,h.name,[],bad);if(!l.length&&bad.length)throw bad[0];lastDir=h;idb('dir',h).catch(e=>console.error(e));showDir();if(!l.length)return say('이 폴더에는 파일이 없습니다.');await openDir(l);if(bad.length&&isV())say(`읽지 못한 파일 ${bad.length}개를 뺐습니다.`)}
+// 새 방식(폴더를 기억함)이 실패하면 다음 누름부터 예전 방식(기억하지 못함)으로 연다. 두 번 거푸 실패한 기기는 처음부터 예전 방식을 쓴다
+let oldWay=+store.get('dirfail')>1;
 if(canKeep){
-  document.querySelectorAll('label[for=dir]').forEach(b=>b.addEventListener('click',async e=>{e.preventDefault();let h;try{h=await showDirectoryPicker({id:'media',mode:'read'})}catch(x){if(x.name!=='AbortError'){console.error(x);$('dir').click()}return}try{await useDir(h)}catch(x){console.error(x);say('폴더를 읽지 못했습니다. 다른 폴더를 고르거나 파일을 직접 고르세요.')}}));
+  document.querySelectorAll('label[for=dir]').forEach(b=>b.addEventListener('click',async e=>{if(oldWay)return;e.preventDefault();
+    try{await useDir(await showDirectoryPicker({id:'media',mode:'read'}));store.set('dirfail',0)}
+    catch(x){console.error(x);oldWay=true;store.set('dirfail',(+store.get('dirfail')||0)+1);say(`폴더를 받지 못했습니다(${x.name}). "오디오 폴더 열기"를 한 번 더 누르면 다른 방식으로 엽니다. 그래도 안 되면 "파일 열기"에서 첫 파일을 길게 눌러 여러 개를 고르세요.`)}}));
+  $('dir').addEventListener('cancel',()=>say('폴더를 받지 못했습니다. "파일 열기"에서 첫 파일을 길게 눌러 여러 개를 고르면 이어서 들을 수 있습니다.'));
   idb('dir').then(h=>{if(h){lastDir=h;showDir()}}).catch(()=>{});
 }
 $('redir').addEventListener('click',async()=>{const h=lastDir;if(!h)return;
   try{if(await h.queryPermission({mode:'read'})!=='granted'&&await h.requestPermission({mode:'read'})!=='granted')return say('폴더를 볼 수 있게 허용해야 다시 열 수 있습니다.');await useDir(h)}
-  catch(e){console.error(e);say('지난 폴더를 열지 못했습니다. 폴더가 옮겨졌거나 지워졌을 수 있습니다. "음악 폴더 열기"로 다시 고르세요.')}});
+  catch(e){console.error(e);say('지난 폴더를 열지 못했습니다. 폴더가 옮겨졌거나 지워졌을 수 있습니다. "오디오 폴더 열기"로 다시 고르세요.')}});
 // 링크에서는 폴더를 다시 열 권한이 없으므로, 원하는 사람만 파일 사본을 이 브라우저 안에 보관해 두고 바로 연다
-// 음악·동영상 보관: 목록마다 {id, pre(파일 열쇠의 앞부분), name, size, list, t(마지막으로 연 때), f(듣던 곡)}
+// 오디오·동영상 보관: 목록마다 {id, pre(파일 열쇠의 앞부분), name, size, list, t(마지막으로 연 때), f(듣던 곡)}
 const media=()=>!isV()||canKeep&&Q?.dir?[]:Q?[...Q.list.map(x=>x[0]),...(Q.subs||[])]:source||[],sign=l=>l.map(f=>pathOf(f)+'|'+f.size+'|'+f.lastModified).join('\n'),tuneNow=()=>{const l=media();if(!l.length)return null;const c=Q||D;return tunes.find(k=>k.id===c.kept)||tunes.find(k=>k.sign===sign(l))};
 const saveTunes=()=>idb('tunes',tunes),wipe=async(pre,n)=>{for(let i=0;i<n;i++)await idb(pre+i,null).catch(()=>{})};
 function keepBtn(){const n=media().reduce((a,f)=>a+f.size,0),y=!!tuneNow();$('keep').hidden=!n;$('keep').disabled=keeping||y;if(!keeping)$('keep').textContent=y?'보관됨':`보관 (${mb(n)})`}
@@ -741,12 +847,12 @@ $('jgo').addEventListener('click',()=>{if(J.length<2)return;const L=[...J];retur
   const r=await Cut.make(C);return()=>{$('jdlg').close();return offer({blob:r.blob,ext:r.ext,play:true},stem(L[0].f.name)+'_합침',`${L.length}개를 이어 ${span(r.dur)}, ${mb(r.blob.size)}입니다. 원본은 그대로 있습니다.`)}})});
 
 // ---- 자료 옮기기: 이 브라우저에 저장된 것을 파일 하나로 내보내고, 다른 주소나 기기에서 지금 자료에 합친다
-let mvBusy=false;const SETS=['subk','loop','olang'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
+let mvBusy=false;const SETS=['subk','loop','olang','flow','flowk','asrl','asrm','asrp'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
 const mvSay=t=>{$('vmsg').textContent=t;$('vmsg').hidden=!t},mvLock=on=>{mvBusy=on;for(const i of['vout','vfile','vdoc','vmed','vx'])$(i).disabled=on;$('vin').style.opacity=on?.5:'';if(!on)mvShow()};
 async function mvShow(){
-  const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,L=[];
-  if(n)L.push(`주목 표시 ${n}곳`);if(notes.length)L.push(`쓰던 글 ${notes.length}개`);if(w?.n)L.push(`저장하지 않은 수정 ${w.n}곳`);if(p)L.push(`읽던 위치 ${p}개`);
-  $('vsum').textContent=L.length?`함께 담는 것: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`보관한 문서 ${docs.length}개 (${mb(s(docs))})`:'보관한 문서 없음';$('vmt').textContent=tunes.length?`보관한 음악·동영상 ${tunes.length}개 (${mb(s(tunes))})`:'보관한 음악·동영상 없음';
+  const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,x=Object.keys(await asrAll()).length,L=[];
+  if(n)L.push(`주목 표시 ${n}곳`);if(x)L.push(`오디오 텍스트 ${x}개`);if(notes.length)L.push(`쓰던 글 ${notes.length}개`);if(w?.n)L.push(`저장하지 않은 수정 ${w.n}곳`);if(p)L.push(`읽던 위치 ${p}개`);
+  $('vsum').textContent=L.length?`함께 담는 것: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`보관한 문서 ${docs.length}개 (${mb(s(docs))})`:'보관한 문서 없음';$('vmt').textContent=tunes.length?`보관한 오디오·동영상 ${tunes.length}개 (${mb(s(tunes))})`:'보관한 오디오·동영상 없음';
   if(!mvBusy){$('vdoc').disabled=!docs.length;$('vmed').disabled=!tunes.length;$('vout').disabled=!(L.length||docs.length||tunes.length)}
 }
 $('move').addEventListener('click',()=>{mvSay('');mvShow();$('vdlg').showModal()});$('vx').addEventListener('click',()=>$('vdlg').close());$('vdlg').addEventListener('cancel',e=>{if(mvBusy)e.preventDefault()});
@@ -755,8 +861,8 @@ $('vout').addEventListener('click',async()=>{
   try{
     const p=await phone();if(!p)throw new Fail('이 화면에서는 파일로 저장할 수 없습니다. 모아킷을 Chrome(아이폰은 Safari)에서 열어 내보내세요.');
     await script(at('move.js'));const D1=$('vdoc').checked?await idb('docs')||[]:[],T1=$('vmed').checked?await idb('tunes')||[]:[];
-    if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail('클로드 앱은 200MB까지만 저장합니다. 음악·동영상을 빼거나, 큰 문서의 보관을 지운 뒤 내보내세요.');
-    const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,docs:[],tunes:[]};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
+    if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail('클로드 앱은 200MB까지만 저장합니다. 오디오·동영상을 빼거나, 큰 문서의 보관을 지운 뒤 내보내세요.');
+    const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,docs:[],tunes:[],texts:await asrAll()};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
     for(const[i,d]of D1.entries()){const v=await idb('d'+d.id);if(!v){lost++;continue}o.docs.push({...d,files:v.map((x,j)=>{const z=`docs/${i+1}/${v.length>1?j+1+' ':''}${Move.safe(x.n)}`;files.push([z,x.b]);return{n:x.n,t:x.t,m:x.m,z}})})}
     for(const[i,k]of T1.entries()){const l=[];let ok=true;for(const[j,x]of k.list.entries()){const b=await idb(k.pre+j);if(!b){ok=false;break}l.push([`media/${i+1}/${j+1} ${Move.safe(x.n)}`,b])}if(!ok){lost++;continue}files.push(...l);const{pre,...r}=k;o.tunes.push({...r,list:k.list.map((x,j)=>({...x,z:l[j][0]}))})}
     const z=await Move.pack([['moakit.json',new Blob([JSON.stringify(o)],{type:'application/json'})],...files],x=>mvSay(`내보낼 파일을 만드는 중… ${Math.round(x*100)}%`)),t=new Date(),n2=x=>String(x).padStart(2,'0');
@@ -780,6 +886,7 @@ $('vfile').addEventListener('change',async ev=>{
     // 쓰던 글: 지금 글은 건드리지 않고, 같은 글을 나중에 고친 것이 있으면 따로 더한다
     {const a=await idb('notes')||[],b=[];for(const x of arr(o.notes)){if(!x||typeof x.text!=='string'||!x.text.trim())continue;const y=a.find(n=>n.id===x.id);if([...a,...b].some(n=>n.text===x.text)||y&&y.t>=num(x.t)){same++;continue}b.push({id:y||!/^n\d{1,20}$/.test(x.id)?'n'+(Date.now()+b.length):x.id,title:str(x.title),text:x.text,t:num(x.t)||Date.now()})}if(b.length){notes=[...a,...b].sort((x,y)=>y.t-x.t);await idb('notes',notes);got.note=b.length}}
     {const w=o.draft,a=await idb('draft');if(w&&typeof w.id==='string'&&w.n>0&&w.m&&typeof w.m==='object'){if(!a){await idb('draft',w);got.draft=w.n}else if(a.id===w.id&&JSON.stringify(a.m)===JSON.stringify(w.m))same++;else left.push('저장하지 않은 수정은 이 앱에도 하나가 있어 가져오지 않았습니다.')}}
+    for(const[k,r]of Object.entries(obj(o.texts))){const C=arr(r?.cues).filter(c=>c&&Number.isFinite(c.s)&&Number.isFinite(c.e)&&typeof c.t==='string').map(c=>({s:c.s,e:c.e,t:c.t.slice(0,5000)}));if(!C.length||k.length>300)continue;const a=await idb('asr:'+k);if(a&&(a.done||a.t>=num(r.t))){same++;continue}await idb('asr:'+k,{name:str(r.name),dur:num(r.dur),t:num(r.t),cues:C,lang:str(r.lang,8),model:str(r.model,8),done:!!r.done,at:num(r.at)||Date.now()});got.text=(got.text||0)+1}
     // 보관한 문서와 음악: 사본을 먼저 넣고 목록에 올린다. 하나가 실패해도 나머지는 계속한다
     const DL=arr(o.docs),TL=arr(o.tunes),all=[...DL.flatMap(d=>arr(d?.files)),...TL.flatMap(k=>arr(k?.list))].reduce((a,x)=>a+z.size(x?.z),0),on=(()=>{let d=0;return n=>mvSay(`가져오는 중… ${Math.min(99,Math.round((d+=n)/(all||1)*100))}% (앱을 닫지 마세요)`)})();if(all)navigator.storage?.persist?.().catch(()=>{});
     const fetchAll=async L=>{const v=[];for(const x of L)v.push(new Blob([await(await z.get(x.z,'',on)).arrayBuffer()],{type:str(x.t,100)}));return v},fail=(e,n)=>{console.error(e);if(e?.name==='QuotaExceededError')full=true;left.push(`"${n}" 보관은 가져오지 못했습니다.`)};
@@ -791,7 +898,7 @@ $('vfile').addEventListener('change',async ev=>{
       catch(e){await wipe(pre,i+1);await idb('mpart',null).catch(()=>{});fail(e,str(k.name))}}
     docs=await idb('docs')||[];tunes=await idb('tunes')||[];subK=Math.min(2.5,Math.max(.6,+store.get('subk')||1));loop=+store.get('loop')||0;if(LANG[store.get('olang')])$('olang').value=store.get('olang');
     showDocs();showNotes();showDir();
-    const G=[];if(got.doc)G.push(`문서 ${got.doc}개`);if(got.tune)G.push(`음악·동영상 목록 ${got.tune}개`);if(got.mark)G.push(`주목 표시 ${got.mark}곳`);if(got.note)G.push(`쓰던 글 ${got.note}개`);if(got.draft)G.push(`저장하지 않은 수정 ${got.draft}곳`);if(got.pos)G.push(`읽던 위치 ${got.pos}개`);
+    const G=[];if(got.doc)G.push(`문서 ${got.doc}개`);if(got.tune)G.push(`오디오·동영상 목록 ${got.tune}개`);if(got.mark)G.push(`주목 표시 ${got.mark}곳`);if(got.note)G.push(`쓰던 글 ${got.note}개`);if(got.text)G.push(`오디오 텍스트 ${got.text}개`);if(got.draft)G.push(`저장하지 않은 수정 ${got.draft}곳`);if(got.pos)G.push(`읽던 위치 ${got.pos}개`);
     mvSay([G.length?`가져왔습니다: ${G.join(', ')}.`:left.length?'':'새로 가져올 것이 없습니다. 모두 이미 있습니다.',G.length&&same?`이미 있던 ${same}개는 건너뛰었습니다.`:'',full?'저장 공간이 모자라 일부를 가져오지 못했습니다.':'',...left.slice(0,4)].filter(Boolean).join(' '));
   }catch(e){console.error(e);mvSay(typeof Move!=='undefined'&&e instanceof Move.MoveError||e instanceof Fail?e.message:'가져오지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}
   mvLock(false);
@@ -809,7 +916,7 @@ async function openDir(l,was){
 
 async function open(files,q){
   files=[...(files||[])];const given=files;const subs=files.filter(x=>Sub.isName(x.name));files=files.filter(x=>!subs.includes(x));
-  if(subs.length&&!files.length)return isV()&&!D.snd?addSubs(subs):say('자막 파일입니다. 동영상과 자막을 함께 고르거나, 동영상을 연 뒤 "자막" 단추로 여세요.');
+  if(subs.length&&!files.length)return isV()&&!D.snd?addSubs(subs):isV()?addText(subs[0]):say('자막 파일입니다. 오디오나 동영상과 함께 고르거나, 먼저 연 뒤 여세요.');
   if(q?.dir)q={dir:true,at:q.at};const step=q&&!q.dir;let f=files[0],friends=[];if(!f)return;let media=null,more='',nq=null;
   try{
     const kinds=await Promise.all(files.map(async x=>[x,sniff(new Uint8Array(await x.slice(0,64).arrayBuffer()),x.name)]));
@@ -839,8 +946,8 @@ async function open(files,q){
     $('css').replaceChildren(...(d.css||[]));pages.className=text.className=d.kind+(d.kind==='docx'?' docx-wrapper':'');
     if(d.kind==='docx')counters();
     $('empty').hidden=true;$('bar').hidden=false;$('home').hidden=true;$('read').parentNode.scrollLeft=0;$('name').textContent=f.name+more;$('of').textContent='/ '+P.length;$('pg').max=P.length;$('nav').hidden=tabs();$('tab').hidden=!tabs();$('half').hidden=isE()&&!d.book.fixed;if(isE())$('tab').replaceChildren(...d.book.toc.map((x,i)=>{const o=el('option');o.value=i;o.textContent='\u2003'.repeat(Math.min(3,x.lv))+x.t;return o}));if(isX())$('tab').replaceChildren(...P.map(p=>{const o=el('option');o.value=p.n;o.textContent=p.name;return o}));
-    loadMarks(key);$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
-    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(d.kind==='video'&&!d.snd)innerSubs(d);if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`종류가 다른 파일은 함께 열 수 없어 ${media.left}개는 열지 않았습니다.`,'brief');else if(d.failed)say(`그림 ${d.failed}장은 열지 못했습니다.`,'brief');
+    d.key=key;loadMarks(key);$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
+    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(sb.length&&d.snd)await addText(sb[0],true);if(d.kind==='video'){if(!d.snd)innerSubs(d);loadText()}if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`종류가 다른 파일은 함께 열 수 없어 ${media.left}개는 열지 않았습니다.`,'brief');else if(d.failed)say(`그림 ${d.failed}장은 열지 못했습니다.`,'brief');
   }catch(e){
     if(!alive())return;if(e?.message==='cancel')return say('');console.error(e);
     if(step&&Q){(Q.bad??=new Set()).add(q.i);const i=near(1);tools();if(q.play&&Q.list[i]&&!Q.bad.has(i))return playAt(i)}

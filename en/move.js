@@ -5,7 +5,7 @@ const Move=(()=>{
   const safe=n=>(n||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^\.+/,'_').slice(-120)||'file';
   // list: [[이름, Blob]] → Blob
   async function pack(list,prog){
-    const all=list.reduce((a,x)=>a+x[1].size,0);if(all>MAX||list.length>60000)throw new MoveError("There is too much data for one file. Leave out music and video, then export.");
+    const all=list.reduce((a,x)=>a+x[1].size,0);if(all>MAX||list.length>60000)throw new MoveError("There is too much data for one file. Leave out audio and video, then export.");
     let done=0,off=0;const out=[],dir=[],d=new Date(),dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xFFFF,tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1;
     for(const[n,b]of list){
       const name=new TextEncoder().encode(n),c=await crc(b,x=>prog?.((done+=x)/(all||1)));
