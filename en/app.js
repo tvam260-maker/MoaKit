@@ -361,7 +361,8 @@ for(const[id,x]of[['ssmall',-.15],['sbig',.15]])$(id).addEventListener('click',(
 document.addEventListener('fullscreenchange',()=>setTimeout(styleSubs,60));
 
 let Q=null,rate=1,loop=+store.get('loop')||0; // Q: {list:[[파일,종류,형식]], i}, loop: 0 안 함 · 1 전체 · 2 한 곡
-const LOOP=()=>["Repeat off",Q?.dir?"Repeat folder":"Repeat all","Repeat one"];let ab={},byUser=false;
+const LOOP=()=>["Repeat off",Q?.dir?"Repeat folder":"Repeat all","Repeat one"];let ab={},sent=-1,byUser=false; // sent: 되풀이하는 문장의 번호
+
 function setRate(x){rate=x;$('rate').value=x;if(isV()){D.media.defaultPlaybackRate=D.media.playbackRate=x}}
 function skipBy(x){if(!isV())return;const v=D.media,L=v.duration;v.currentTime=Math.max(0,isFinite(L)?Math.min(L-.05,v.currentTime+x):v.currentTime+x)}
 function playAt(i,play=true){if(!Q||!Q.list[i])return;Q.want=i;return open([Q.list[i][0]],{i,play,pre:Q.pre?.i===i?Q.pre:null})}
@@ -384,10 +385,23 @@ const clk1=t=>clock(t)+'.'+Math.floor(t*10%10);
 function showAb(){const{a,b}=ab;$('abtn').textContent=b!=null?"Clear A–B":a!=null?"Set B (end)":"Set A (start)";$('abtn').setAttribute('aria-pressed',a!=null);$('abt').hidden=a==null;$('abt').textContent=a==null?'':b==null?`From ${clk1(a)} …`:`Repeating ${clk1(a)}–${clk1(b)}`}
 $('abtn').addEventListener('click',()=>{
   if(!isV())return;const t=D.media.currentTime;if(ab.b!=null)ab={};else if(ab.a==null)ab={a:t};else if(t<ab.a+.5)return say("The end must come after the start. Listen a little longer, then press again.",'brief');else{ab.b=t;D.media.currentTime=ab.a}showAb()});
-function lap(){if(ab.b!=null&&isV()&&D.media.currentTime>=ab.b-.02)D.media.currentTime=ab.a}
-setInterval(()=>{if(ab.b!=null&&isV()&&!D.media.paused)lap()},60);
+function lap(){if(ab.b!=null&&isV()&&D.media.currentTime>=ab.b-.02)D.media.currentTime=ab.a;else if(sent>=0)lapSent()}
+// 문장 반복: 지금 문장만 되풀이한다. 멀리 옮겨 들으면 옮긴 곳의 문장으로 바꾼다
+function lapSent(){
+  const c=isV()&&T?.cues[sent];if(!c)return;const v=D.media,t=v.currentTime,z=Math.max(c.s+.3,Math.min(c.e,T.cues[sent+1]?.s??c.e));
+  if(t<c.s-.5||t>z+1.5){sent=Math.max(0,cueAt(T.cues,t));follow(true)}else if(t>=z-.02)v.currentTime=c.s}
+function setSent(k){sent=k;if(k>=0){ab={};showAb()}$('trep').setAttribute('aria-pressed',k>=0)}
+function goCue(k,play=true){const c=T?.cues[k];if(!c||!isV())return;hold=0;if(sent>=0)sent=k;D.media.currentTime=c.s+.01;if(play)D.media.play().catch(()=>{});follow(true)}
+const nowCue=()=>sent>=0?sent:T?cueAt(T.cues,D.media.currentTime):-1;
+$('trep').addEventListener('click',()=>{if(!isV()||!T?.cues.length)return;if(sent>=0)return setSent(-1);const k=Math.max(0,nowCue());setSent(k);goCue(k)});
+$('tprev').addEventListener('click',()=>goCue(Math.max(0,nowCue()-1)));$('tnext').addEventListener('click',()=>goCue(nowCue()+1));
+// 글을 보며 들을 때의 자판: 스페이스 재생·멈춤, ←→ 앞뒤 문장, R 문장 반복
+addEventListener('keydown',e=>{
+  if($('flow').hidden||!isV()||E||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||document.querySelector('dialog[open]')||!$('dark').hidden||e.target.closest?.('input,textarea,select,audio,video,button,a,label'))return;
+  const v=D.media,f={Space:()=>v.paused?v.play().catch(()=>{}):v.pause(),ArrowLeft:()=>goCue(Math.max(0,nowCue()-1)),ArrowRight:()=>goCue(nowCue()+1),KeyR:()=>$('trep').click()}[e.code];if(f){e.preventDefault();f()}});
+setInterval(()=>{if((ab.b!=null||sent>=0)&&isV()&&!D.media.paused)lap()},60);
 main.addEventListener('timeupdate',e=>{if(!isV()||e.target!==D.media)return;lap();const v=D.media;if(Q&&loop!==2&&ab.b==null&&v.duration-v.currentTime<40)ready(near(1))},true);
-main.addEventListener('ended',e=>{if(!isV()||e.target!==D.media)return;const v=D.media;if(ab.b!=null||loop===2){v.currentTime=ab.b!=null?ab.a:0;v.play().catch(()=>{})}else if(Q&&Q.list[near(1)])playAt(near(1))},true);
+main.addEventListener('ended',e=>{if(!isV()||e.target!==D.media)return;const v=D.media;if(sent>=0&&T?.cues[sent]){v.currentTime=T.cues[sent].s;v.play().catch(()=>{})}else if(ab.b!=null||loop===2){v.currentTime=ab.b!=null?ab.a:0;v.play().catch(()=>{})}else if(Q&&Q.list[near(1)])playAt(near(1))},true);
 async function ready(i){
   const q=Q,x=q?.list[i];if(!x||q.pre?.i===i||i===q.i)return;const p=q.pre={i};
   try{const key=await idOf([x]);let blob=null;if(['WMA','AMR','AIFF'].includes(x[2]))blob=await Aud.toWav(x[0],x[2],()=>{},()=>Q===q&&q.pre===p);p.key=key;p.blob=blob}catch(e){if(e?.message!=='cancel')console.error(e)}
@@ -408,19 +422,19 @@ const asrAll=()=>new Promise(ok=>{const o=indexedDB.open('viewer',1),R={};o.onup
 const asrMod=async()=>{await cutter();await script(at('en/asr.js'))},canAsr=(()=>{try{return top===self&&'Worker'in window&&'OfflineAudioContext'in window}catch{return false}})();
 let T=null,Job=null,flowOn=store.get('flow')!=='0',flowK=Math.min(1.8,Math.max(.7,+store.get('flowk')||1)),fi=-1,hold=0,tInfo=null;
 const pctOf=r=>r?.dur?Math.min(100,Math.floor(r.t/r.dur*100)):0,cueAt=(C,t)=>{let a=0,b=C.length-1,k=-1;while(a<=b){const m=a+b>>1;if(C[m].s<=t+.05){k=m;a=m+1}else b=m-1}return k};
-async function loadText(){const d=D;T=null;const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r?.cues.length&&r.cues.every(c=>/^[\s!！]*$/.test(c.t))?null:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
+async function loadText(){const d=D;T=null;setSent(-1);const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r?.cues.length&&r.cues.every(c=>/^[\s!！]*$/.test(c.t))?null:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
 function videoText(){const d=D;if(!T?.cues.length||d.textN===T.cues.length)return;d.textN=T.cues.length;const old=d.subs?.findIndex(x=>x.asr)??-1;if(old>=0){const tr=d.subs[old].tr;for(const c of[...tr.cues||[]])tr.removeCue(c);tr.mode='hidden';d.subs.splice(old,1)}
   const k=putSubs([{label:"Transcript",lang:T.lang||'',cues:T.cues}]);d.subs[k].asr=true;pickSub(k)}
 async function addText(f,quiet){
   const d=D;let l=[];try{l=Sub.parse(new Uint8Array(await f.arrayBuffer()),f.name)}catch(e){console.error(e)}if(D!==d)return;
   const C=l[0]?.cues.filter(c=>c.t.trim()).map(c=>({s:c.s,e:c.e,t:c.t.replace(/\s*\n\s*/g,' ').trim()}));if(!C?.length)return say(`Subtitles could not be read: ${f.name}. Only SMI, SRT, VTT and ASS subtitles can be opened.`);
   if(Job?.key===d.key)return say("This file is being transcribed. Stop first, then attach a subtitle file.");
-  T={name:d.file.name,dur:d.media.duration||C.at(-1).e,t:0,cues:C,lang:l[0].lang||'',model:'file',done:true,at:Date.now()};T.t=T.dur;await idb('asr:'+d.key,T).catch(()=>{});
+  setSent(-1);T={name:d.file.name,dur:d.media.duration||C.at(-1).e,t:0,cues:C,lang:l[0].lang||'',model:'file',done:true,at:Date.now()};T.t=T.dur;await idb('asr:'+d.key,T).catch(()=>{});
   textBtn();if($('tdlg').open)$('tdlg').close();showFlow(true,quiet);if(!quiet)say(`Subtitles attached. Lines: ${C.length.toLocaleString()}`,'brief')}
-function textBtn(){$('tbtn').textContent=Job?`Text ${pctOf(Job.rec)}%`:"Text";$('tbtn').setAttribute('aria-pressed',!$('flow').hidden)}
+function textBtn(){dispatchEvent(new Event('moaside'));$('tbtn').textContent=Job?`Text ${pctOf(Job.rec)}%`:"Text";$('tbtn').setAttribute('aria-pressed',!$('flow').hidden)}
 function showFlow(on,quiet){
   const v=on&&isV()&&D.snd&&T?.cues.length>0;if(!quiet){flowOn=on;store.set('flow',on?'1':'0')}
-  $('flow').hidden=$('tbar').hidden=!v;document.body.classList.toggle('flowing',!!v);textBtn();if(!v){fi=-1;return}
+  $('flow').hidden=$('tbar').hidden=!v;document.body.classList.toggle('flowing',!!v);textBtn();if(!v){fi=-1;setSent(-1);return}
   drawFlow(true);
 }
 function drawFlow(all){
@@ -429,12 +443,12 @@ function drawFlow(all){
   follow(true);
 }
 function follow(force){
-  if($('flow').hidden||!isV())return;const k=cueAt(T.cues,D.media.currentTime);if(k===fi&&!force)return;const F=$('flow').children;F[fi]?.classList.remove('on');fi=k;const p=F[k];if(!p)return;p.classList.add('on');
+  if($('flow').hidden||!isV())return;const k=nowCue();if(k===fi&&!force)return;const F=$('flow').children;F[fi]?.classList.remove('on');fi=k;const p=F[k];if(!p)return;p.classList.add('on');
   if(Date.now()<hold&&!force)return;const m=main.getBoundingClientRect(),r=p.getBoundingClientRect(),top=$('pages').offsetHeight,y=main.scrollTop+r.top-m.top-top-Math.max(20,(m.height-top)*.3);main.scrollTo({top:Math.max(0,y),behavior:force||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 for(const k of['touchmove','wheel'])main.addEventListener(k,()=>{if(!$('flow').hidden)hold=Date.now()+6000},{passive:true});
-main.addEventListener('timeupdate',e=>{if(isV()&&e.target===D.media)follow()},true);main.addEventListener('seeked',e=>{if(isV()&&e.target===D.media){hold=0;follow(true)}},true);
-$('flow').addEventListener('click',e=>{const p=e.target.closest('p');if(!p||String(getSelection()))return;hold=0;D.media.currentTime=T.cues[+p.dataset.i].s+.01;D.media.play().catch(()=>{})});
+main.addEventListener('timeupdate',e=>{if(isV()&&e.target===D.media)follow()},true);main.addEventListener('seeked',e=>{if(isV()&&e.target===D.media){if(sent>=0)return follow();hold=0;follow(true)}},true);
+$('flow').addEventListener('click',e=>{const p=e.target.closest('p');if(!p||String(getSelection()))return;goCue(+p.dataset.i)});
 for(const[id,x]of[['tless',-.1],['tmore',.1]])$(id).addEventListener('click',()=>{flowK=Math.min(1.8,Math.max(.7,+(flowK+x).toFixed(1)));store.set('flowk',flowK);$('flow').style.fontSize=Math.round(20*flowK)+'px';follow(true)});
 $('tnow').addEventListener('click',()=>{hold=0;follow(true)});$('toff').addEventListener('click',()=>showFlow(false));
 let Get=null;
@@ -548,7 +562,7 @@ function keepBtn(){const n=media().reduce((a,f)=>a+f.size,0),y=!!tuneNow();$('ke
 function showTunes(){
   keepBtn();$('mbox').hidden=!tunes.length;
   $('tlist').replaceChildren(...[...tunes].sort((a,b)=>b.t-a.t).map(k=>{
-    const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small'),i=k.list.filter(f=>!Sub.isName(f.n)),c=i.findIndex(f=>f.p===k.f);n.textContent=k.name;z.textContent=`${i.length>1?(c>=0?`${i[c].n.replace(/\.\w{2,4}$/,'')} (${c+1}/${i.length})`:i.length+' files')+' · ':''}${mb(k.size)}`;o.append(n,z);x.textContent="Delete";x.setAttribute('aria-label',k.name+": delete the kept copy");
+    const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small'),i=k.list.filter(f=>!Sub.isName(f.n)),c=i.findIndex(f=>f.p===k.f);li.dataset.id=k.id;n.textContent=k.name;z.textContent=`${i.length>1?(c>=0?`${i[c].n.replace(/\.\w{2,4}$/,'')} (${c+1}/${i.length})`:i.length+' files')+' · ':''}${mb(k.size)}`;o.append(n,z);x.textContent="Delete";x.setAttribute('aria-label',k.name+": delete the kept copy");
     o.onclick=()=>openTune(k);x.onclick=async()=>{tunes=tunes.filter(y=>y!==k);showDir();try{await saveTunes();await wipe(k.pre,k.list.length)}catch(e){console.error(e)}say("The kept copy was deleted. Your original file is unchanged.",'brief')};li.append(o,x);return li}));
 }
 function trackTune(){const k=Q?.kept&&tunes.find(y=>y.id===Q.kept);if(!k)return;k.f=pathOf(Q.list[Q.i][0]);k.t=Date.now();saveTunes().catch(()=>{});showTunes()}
@@ -581,7 +595,7 @@ const saveDocs=()=>idb('docs',docs);
 function showDocs(){
   docBtn();$('dbox').hidden=!docs.length;
   $('dlist').replaceChildren(...[...docs].sort((a,b)=>b.t-a.t).map(d=>{
-    const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small');n.textContent=d.name;z.textContent=mb(d.size);o.append(n,z);x.textContent="Delete";x.setAttribute('aria-label',d.name+": delete the kept copy");
+    const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small');li.dataset.id=d.id;n.textContent=d.name;z.textContent=mb(d.size);o.append(n,z);x.textContent="Delete";x.setAttribute('aria-label',d.name+": delete the kept copy");
     o.onclick=()=>openDoc(d);x.onclick=async()=>{docs=docs.filter(k=>k!==d);showDocs();try{await saveDocs();await idb('d'+d.id,null)}catch(e){console.error(e)}say("The kept copy was deleted. Your original file is unchanged.",'brief')};li.append(o,x);return li}));
 }
 async function openDoc(d){
@@ -1616,3 +1630,6 @@ if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
 }
 
 window.openFiles=open;
+// 넓은 화면의 자료 목록(side.js)이 쓴다
+window.moaSide={open,playAt,clock,pct:pctOf,isSub:n=>Sub.isName(n),get D(){return D},get Q(){return Q},get T(){return D?T:null},get Job(){return Job},get key(){return D&&mkey?mkey.slice(5):''},get now(){return !D?null:Q?Q.list[Q.i][0]:isV()?D.file:source?.[0]||null}};
+for(const i of['dlist','tlist'])new MutationObserver(()=>dispatchEvent(new Event('moaside'))).observe($(i),{childList:true});

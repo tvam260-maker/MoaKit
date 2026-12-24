@@ -42,7 +42,7 @@ button:disabled{opacity:.4}button:not(:disabled):active,.fold:active{background:
  </div>
  <div class="row" id="fbar" role="search" hidden><textarea class="one" id="q" rows="1" wrap="off" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="찾을 단어를 적으세요" aria-label="본문에서 찾기"></textarea><span id="hits" aria-live="polite"></span><button type="button" id="prev" aria-label="이전 결과">↑</button><button type="button" id="next" aria-label="다음 결과">↓</button></div>
  <div class="row" id="abar" hidden><button id="aprev" hidden>이전 곡</button><button id="aback" aria-label="10초 뒤로">−10초</button><button id="afwd" aria-label="10초 앞으로">＋10초</button><button id="anext" hidden>다음 곡</button><select id="rate" aria-label="재생 속도"><option value="0.5">0.5배</option><option value="0.75">0.75배</option><option value="1" selected>1배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option><option value="1.75">1.75배</option><option value="2">2배</option></select><button id="aloop"></button><button id="abtn" aria-pressed="false">구간 시작</button><span id="abt" aria-live="polite" hidden></span><button id="tbtn" aria-pressed="false" hidden>텍스트</button><button id="acut" hidden>자르기</button><button id="ajoin" hidden>합치기</button><button id="adark" hidden>검은 화면</button><label class="fold" for="dir">폴더 열기</label><button id="keep" hidden></button></div>
- <div class="row" id="tbar" hidden><button id="tnow">지금 위치</button><button id="tless" aria-label="글자 작게">가−</button><button id="tmore" aria-label="글자 크게">가＋</button><button id="toff">글 닫기</button></div>
+ <div class="row" id="tbar" hidden><button id="tprev">이전 문장</button><button id="trep" aria-pressed="false">문장 반복</button><button id="tnext">다음 문장</button><button id="tnow">지금 위치</button><button id="tless" aria-label="글자 작게">가−</button><button id="tmore" aria-label="글자 크게">가＋</button><button id="toff">글 닫기</button><span id="tstat" hidden></span></div>
  <div class="row" id="sbar" hidden><select id="slist" aria-label="자막 고르기"></select><button id="sadd">다른 자막</button><span class="sg">크기 <button id="ssmall" aria-label="자막 작게">−</button><button id="sbig" aria-label="자막 크게">＋</button></span><span class="sg">시간 <button id="searly" aria-label="자막 0.5초 빠르게">빠르게</button><span id="sat">0초</span><button id="slate" aria-label="자막 0.5초 늦게">늦게</button></span></div>
  <div class="row" id="mbar" hidden><span id="mn" aria-live="polite"></span><button id="mnow" hidden>이 장면 표시</button><button id="mprev" aria-label="이전 표시">↑</button><button id="mnext" aria-label="다음 표시">↓</button><button id="mlist">목록</button><button id="mundo">되돌리기</button></div>
  <div class="row" id="obar" hidden><span id="ohint">추출할 부분을 네모로 그리세요</span><button id="oall">이 쪽 전체</button></div>
@@ -158,6 +158,26 @@ html.tr body{visibility:hidden}html.en h1 small{display:none}h1 small{display:bl
 #mdlg>button{margin-top:8px}
 #qcp{position:fixed;z-index:8;right:12px;bottom:76px;background:var(--sky);border-color:var(--sky);color:var(--dark);box-shadow:0 8px 24px #0006}#qcs{display:flex;gap:6px;margin-top:14px}#qcs button{flex:1;margin:0;padding:0 4px;font-size:15px;white-space:normal;line-height:1.2}#qcpart{width:100%;height:44px;margin-top:8px;font:inherit;font-size:15px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}#qcq{display:block;box-sizing:border-box;width:100%;margin-top:10px;padding:11px 12px;font:inherit;line-height:1.4;resize:vertical;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}#qct{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#qct button{width:auto;margin:0;padding:0 11px;font-size:14px;font-weight:400}#qcn{margin-top:12px;color:#ffd9a6}#qcd>button{margin-top:8px}
 ::highlight(hit){background:#ffd54a80}::highlight(cur){background:#ff5c8a99}
+</style>
+<style>
+@media(min-width:1000px) and (min-height:481px){#pages:has(.vd.snd){zoom:1!important;width:100%!important}#pages .pg:has(.vd.snd){width:min(760px,100%)!important}#pages .full-w:has(>.vd.snd),#pages .vd.snd{width:100%!important}}
+#tstat{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}#tbar{flex-wrap:wrap}#tbar button{font-size:15px;font-weight:500;padding:0 11px}
+.sided{--side:320px;padding-left:var(--side)}.sided.full{padding-left:0}.full #side{display:none}
+.sided :is(#rbar,#mpop){left:calc(var(--side) + 12px)}
+#side{position:fixed;left:0;top:0;bottom:0;width:320px;z-index:5;display:flex;flex-direction:column;background:var(--bar);border-right:1px solid var(--line)}
+#side .stop{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}#side .stop>label{padding:0 8px}#side .stop>.fold{font-size:16px}
+#side .slist{flex:1;overflow:auto;padding:12px;display:grid;gap:20px;align-content:start}
+#side h2{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--sub);overflow-wrap:anywhere}#side .stip{margin:0;font-size:14px;color:var(--sub);word-break:keep-all;overflow-wrap:anywhere}
+#sideq{display:block;width:100%;height:44px;margin:0 0 8px;padding:0 12px;font:inherit;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}
+#side .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#side .chips button{min-height:36px;min-width:0;padding:0 11px;font-size:14px;font-weight:500}
+#side ul,#side ol{list-style:none;margin:0 -12px;padding:0}#side #plist{border:0;border-radius:0}#side li{display:flex;align-items:center;content-visibility:auto;contain-intrinsic-size:auto 58px}
+#side li button{border:0;border-radius:0;background:none;min-height:48px;outline-offset:-3px}#side #plist button{padding:10px 12px;font-size:15px}#side .dgo{display:block;flex:1;min-width:0;text-align:left;padding:8px 12px;font-size:15px;font-weight:500;line-height:1.4;white-space:normal}
+#side .dgo span{display:block;overflow-wrap:anywhere}#side small{font-size:13px;font-weight:400;color:var(--sub)}#side .dx{flex:none;font-size:14px;font-weight:400;color:var(--sub);padding:0 12px}
+#side li.sd{padding:12px 12px 4px;font-size:13px;font-weight:600;color:var(--sub);contain-intrinsic-size:auto 36px;overflow-wrap:anywhere}
+#side li.on,#side li:has(>.on){background:var(--up)}#side li.on .dgo,#side #plist .on{color:var(--sky);font-weight:600}
+@media(hover:hover){#side li button:hover{background:#ffffff0d}}
+#side.flowing #plist,.flowing #side #plist{display:block}
+#sjob{padding:10px 12px;border-top:1px solid var(--line)}#sjob p:first-child{margin:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}#sjob .stip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sjob .track{margin:8px 0 2px}
 </style>
 <div id="msg" role="status" hidden></div><div id="bub" hidden></div>
 <dialog id="dlg" aria-labelledby="dname"><h2 id="dname"></h2>
