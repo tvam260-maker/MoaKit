@@ -28,6 +28,14 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 | Audio | MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, AIFF, AMR |
 | Subtitles | SMI, SRT, VTT, ASS |
 
+**Library on a computer.** When the window is wide (about 1000 pixels or more), a file list appears on the left and the file you choose opens on the right. It does not appear on phones.
+
+- Press **Open folder** at the top left. The documents, books, audio, video and pictures in the folder and its subfolders are listed. If Chrome asks whether to upload the files, that is its standard wording: they stay on your device.
+- Find a file by name, or show only one kind, such as **Docs** or **Audio**.
+- Audio and video play on through the files of the same kind in that folder. A subtitle file with the same name as the audio file is attached.
+- Notes and kept files are listed there too. Once a file is open, **Library** in the menu hides or shows the list.
+- The folder is not remembered. Choose it again the next time you open the app.
+
 ## 2. Read
 
 Swipe the menu row sideways to see all buttons. Buttons that do not apply to a file are hidden.
@@ -67,9 +75,10 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 - **Open audio folder** plays every audio and video file in a folder in name order. On Android, go into the folder that holds the audio files (such as Music), then tap **Use this folder**. The top of the storage and the Download folder are blocked by Android. If Chrome asks whether to upload the files, tap **Upload**: this is Chrome's standard wording, and the files stay on your device. If the folder does not open, tap **Open audio folder** again, or tap **Open file** and press and hold the first file to choose several.
 - **Set A** and **Set B** repeat one part. **Repeat** goes through one file, all files or a folder.
-- **Text** turns speech into text, in the installed version only. Choose the language, the model (**small** is more accurate, **base** is lighter) and the pace, then press **Start**. The first time, press **Download the model** (about 300 MB for small, so use Wi-Fi; some phones need about 250 MB more). Nothing is downloaded before that. **With breaks** keeps the phone cooler. You can stop and continue later. Keep the screen on, or press **Continue with a dark screen**.
+- **Text** turns speech into text, in the installed version only. Choose the language, the model (**small** is more accurate, **base** is lighter) and the pace, then press **Start**. The first time, press **Download the model** (about 300 MB for small, so use Wi-Fi; some phones need about 250 MB more). Nothing is downloaded before that. **With breaks** keeps the phone cooler. You can stop and continue later. The progress is shown above the text, such as "35% · transcribed to 0:14". Keep the screen on, or press **Continue with a dark screen**.
 - On a PC with a good graphics card, the most accurate model **turbo** (about 760 MB) also appears. Move the text to your phone with **Move my data**. Keep the audio file name the same. If the phone already has a different text, press **Replace with the imported text**.
 - **Listen with text** highlights the line being spoken. Tap a line to play from there. You can also attach a subtitle file or save the text as SRT. A machine wrote the text, so check it before you quote it.
+- **Repeat line** plays the current line again and again. Press it again to stop. **Previous line** and **Next line** move between lines, and the repeat moves with you. On a computer, use Space to play or pause, ← and → to change lines, and R to repeat. If the keys do not respond, click an empty part of the text first. The start and end of a line are set by a machine, so a word may be cut slightly.
 - **Black screen** keeps the sound playing on phones that stop it when the screen turns off.
 - **Subtitles** loads a subtitle file. Text subtitles inside MP4 and MKV files appear by themselves.
 
