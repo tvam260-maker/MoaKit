@@ -34,7 +34,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 
 - **Reading** fits the text to your screen. **Original** shows the pages as they are. In a PDF, headings, lists, tables and pictures are rebuilt from where the letters and lines are. Swipe a wide table sideways. If a page looks wrong, use **Original**.
 - **Half page** splits a page that holds two pages side by side.
-- **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back.
+- **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back. The Back button of your phone goes back one step at a time, down to the home screen.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
 - **Highlight**: swipe sideways over the text. Use ↑ ↓ to go from one highlight to the next.
 - **Read text**: press and hold, or draw a box, to read text inside a picture or a scan. It reads Korean, Hanja and English. Check numbers against the original.

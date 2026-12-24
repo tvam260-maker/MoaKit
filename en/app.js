@@ -1550,4 +1550,25 @@ addEventListener('keydown',e=>{
 new ResizeObserver(()=>{if(fit&&(isV()||isI()&&isFull()))refit()}).observe(main);
 let wasW=innerWidth;addEventListener('resize',()=>{if(innerWidth===wasW)return;wasW=innerWidth;if(!loaded())return;clearTimeout(pt);pt=null;const o=lastPos;if(fit)setZoom(1);if(o&&!isV()&&o.m===mode)goPos(o);else if(fit&&!isV())main.scrollTop=0});
 
+if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
+  const shown=i=>!$(i).hidden,natFull=()=>!!document.fullscreenElement,oldDlg=!('CloseWatcher'in window);let depth=0,skip=false,again=false,warnT=0,t;
+  // 위에 있는 것부터: [열려 있나, 닫기]
+  const L=[[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>shown('mpop'),()=>$('mpop').hidden=true],
+    [()=>picking,()=>setPicking(false)],[()=>marking,()=>setMarking(false)],[()=>shown('sbar'),()=>showSubBar(false)],[()=>shown('fbar'),()=>$('find').click()],[()=>shown('flow'),()=>showFlow(false,true)],[()=>!!D&&!shown('ed')||shown('bar'),()=>$('home').click()],
+    [()=>!!(Job||Get)&&Date.now()>warnT,()=>{warnT=Date.now()+4000;say("Transcription is running and stops if you close the app. Press Back again to close it.",'brief');setTimeout(sync,4100)}]];
+  const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.filter(x=>x[0]()).length+(oldDlg&&dlg()?1:0);
+  function sync(){
+    clearTimeout(t);t=setTimeout(()=>{if(skip){again=true;return}const n=need();
+      if(depth<n)while(depth<n)history.pushState({d:++depth},'');else if(depth>n){skip=true;history.go(n-depth);setTimeout(()=>{if(skip){skip=false;depth=history.state?.d||0;sync()}},1500)}},60);
+  }
+  addEventListener('popstate',e=>{
+    const d=e.state?.d||0,back=d<depth;depth=d;if(skip){skip=false;if(again){again=false;sync()}return}
+    if(back){const g=dlg();if(g){if(g.dispatchEvent(new Event('cancel',{cancelable:true})))g.close()}else L.find(x=>x[0]())?.[1]()}sync();
+  });
+  if(history.state?.d){depth=history.state.d;skip=true;history.go(-depth);setTimeout(()=>skip=false,1500)}
+  const mo=new MutationObserver(sync);for(const i of['dark','ed','mpop','sbar','fbar','flow','bar','tprep'])mo.observe($(i),{attributes:true,attributeFilter:['hidden']});mo.observe(document.body,{attributes:true,attributeFilter:['class']});mo.observe(document.body,{childList:true});
+  if(oldDlg)for(const g of document.querySelectorAll('dialog'))mo.observe(g,{attributes:true,attributeFilter:['open']});
+  document.addEventListener('fullscreenchange',sync);addEventListener('click',sync);
+}
+
 window.openFiles=open;
