@@ -463,7 +463,9 @@ async function prep(g,run){
 }
 $('tget').addEventListener('click',async()=>{
   if(Get||Job)return;const j=Get={},m=$('tmodel').value;$('tgp').style.width='0';$('tgs').textContent='';$('tmsg').textContent='';let l=null;navigator.wakeLock?.request('screen').then(x=>Get===j?l=x:x.release()).catch(()=>{});await textDlg();
-  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?s.cpu&&j.was?`The graphics processor did not work properly. Downloading another version of the model… ${p}%`:`Downloading… ${p}%`:"Downloaded. Starting it…":s.k==='test'?(j.was=true,"Testing with a short recording…"):"Connecting…"});if(Get===j)$('tmsg').textContent="Ready. Press \"Start\"."}
+  // 내려받은 뒤의 준비와 시험은 진행률을 알 수 없으므로 걸린 시간을 보여 준다
+  let say0='',t0=0;const tick=setInterval(()=>{if(Get!==j)return clearInterval(tick);if(t0)$('tgs').textContent=say0+` ${clock((Date.now()-t0)/1000)}`+(Date.now()-t0>3e4?' · The first time can take a few minutes. It stops by itself after 4 minutes.':'')},1000);
+  try{await Asr.ready(m,s=>{if(Get!==j)return;setTimeout(()=>{if(Get!==j)return;const on=s.k==='test'||s.k==='down'&&s.p>=1;if(!on)t0=0;else if($('tgs').textContent.indexOf(say0)||!t0){say0=$('tgs').textContent;t0=Date.now()}});const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?s.cpu&&j.was?`The graphics processor did not work properly. Downloading another version of the model… ${p}%`:`Downloading… ${p}%`:"Downloaded. Starting it…":s.k==='test'?(j.was=true,"Testing with a short recording…"):"Connecting…"});if(Get===j)$('tmsg').textContent="Ready. Press \"Start\"."}
   catch(e){if(Get===j&&e.message!=='cancel'){console.error(e);$('tmsg').textContent=e?.constructor?.name==='AsrError'?e.message:"The speech model could not be downloaded. Check your Wi-Fi and start again."}}
   l?.release?.().catch(()=>{});if(Get!==j)return;Get=null;$('tmodel').disabled=false;$('tgs').textContent='';if(!Job)Asr.stop();textDlg();
 });

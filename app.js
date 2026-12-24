@@ -490,7 +490,9 @@ async function prep(g,run){
 }
 $('tget').addEventListener('click',async()=>{
   if(Get||Job)return;const j=Get={},m=$('tmodel').value;$('tgp').style.width='0';$('tgs').textContent='';$('tmsg').textContent='';let l=null;navigator.wakeLock?.request('screen').then(x=>Get===j?l=x:x.release()).catch(()=>{});await textDlg();
-  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?s.cpu&&j.was?`그래픽 장치로는 제대로 되지 않아 다른 방식의 모델을 받는 중… ${p}%`:`받는 중… ${p}%`:'받았습니다. 켜 보는 중…':s.k==='test'?(j.was=true,'짧은 녹음으로 시험하는 중…'):'연결하는 중…'});if(Get===j)$('tmsg').textContent='준비가 끝났습니다. "받아쓰기 시작"을 누르세요.'}
+  // 내려받은 뒤의 준비와 시험은 진행률을 알 수 없으므로 걸린 시간을 보여 준다
+  let say0='',t0=0;const tick=setInterval(()=>{if(Get!==j)return clearInterval(tick);if(t0)$('tgs').textContent=say0+` ${clock((Date.now()-t0)/1000)}`+(Date.now()-t0>3e4?' · 처음에는 몇 분 걸릴 수 있습니다. 4분 동안 끝나지 않으면 저절로 멈춥니다.':'')},1000);
+  try{await Asr.ready(m,s=>{if(Get!==j)return;setTimeout(()=>{if(Get!==j)return;const on=s.k==='test'||s.k==='down'&&s.p>=1;if(!on)t0=0;else if($('tgs').textContent.indexOf(say0)||!t0){say0=$('tgs').textContent;t0=Date.now()}});const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?s.cpu&&j.was?`그래픽 장치로는 제대로 되지 않아 다른 방식의 모델을 받는 중… ${p}%`:`받는 중… ${p}%`:'받았습니다. 켜 보는 중…':s.k==='test'?(j.was=true,'짧은 녹음으로 시험하는 중…'):'연결하는 중…'});if(Get===j)$('tmsg').textContent='준비가 끝났습니다. "받아쓰기 시작"을 누르세요.'}
   catch(e){if(Get===j&&e.message!=='cancel'){console.error(e);$('tmsg').textContent=e?.constructor?.name==='AsrError'?e.message:'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.'}}
   l?.release?.().catch(()=>{});if(Get!==j)return;Get=null;$('tmodel').disabled=false;$('tgs').textContent='';if(!Job)Asr.stop();textDlg();
 });

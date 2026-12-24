@@ -39,21 +39,24 @@ const Asr=(()=>{
   let W=null,have='',wait=null,down=null;
   const ask=(m,move=[])=>new Promise((ok,no)=>{wait={ok,no};W.postMessage(m,move)});
   let gen=0;
-  function kill(){W?.terminate();W=null;have='';down=null;const w=wait;wait=null;w?.no(Error('cancel'))}
+  function kill(){rest();W?.terminate();W=null;have='';down=null;const w=wait;wait=null;w?.no(Error('cancel'))}
   function stop(){gen++;kill()}
   async function gpu(){if(ls('asrgpu')==='bad')return 0;try{return await navigator.gpu?.requestAdapter()?1:0}catch{return 0}}
   // 큰 모델은 그래픽 장치가 넉넉한 PC에서만 쓴다
   const PC=(()=>{const u=navigator.userAgent,d=navigator.userAgentData;return!(d?d.mobile||/Android/i.test(d.platform||''):/Android|iPhone|iPad|iPod|Mobile/i.test(u)||/Mac/.test(u)&&navigator.maxTouchPoints>1)})();
   async function roomy(){if(!PC||!await gpu())return false;try{const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});return!!a&&!a.info?.isFallbackAdapter&&a.limits.maxStorageBufferBindingSize>=4e8&&a.limits.maxBufferSize>=4e8}catch{return false}}
+  // 진행 소식이 LIMIT초 동안 없으면 멈춘 것으로 본다. small·base는 그래픽 장치 대신 CPU로 다시 해 보고, turbo는 받은 파일을 남긴 채 알린다
+  const LIMIT=240;let dog=0;
+  const rest=()=>clearTimeout(dog),watch=(model,cfg)=>{rest();dog=setTimeout(()=>{const w=wait;if(!w)return;wait=null;kill();w.no(MODELS[model].big?new AsrError('이 PC에서 turbo 준비가 4분 넘게 끝나지 않아 멈췄습니다. 받은 파일은 남겨 두었습니다. small을 고르세요. 다시 해 보려면 "모델 받기"를 누르세요.'):cfg.gpu?Error('slow'):new AsrError('음성 인식 모델 준비가 너무 오래 걸려 멈췄습니다. base를 고르거나, 다른 앱을 닫고 다시 하세요.'))},LIMIT*1000)};
   async function boot(model,cfg,on){
     const M=MODELS[model],need=(cfg.gpu?M.gpu:M.cpu)*1e6;kill();on({k:'boot'});
     W=new Worker(new URL('asr-w.js',document.baseURI),{type:'module'});
     await new Promise((ok,no)=>{wait={ok,no};W.onerror=e=>{e.preventDefault?.();const w=wait;wait=null;W?.terminate();W=null;have='';w?.no(new AsrError('음성 인식 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시작하세요.'))};
-      W.onmessage=e=>{const m=e.data;if(m.k==='down')return down?.(Math.min(1,m.n/need));if(m.k==='ready')return down?.(1);const w=wait;wait=null;if(m.k==='fail'){w?.no(Error(m.m))}else w?.ok(m)}});
-    down=p=>on({k:'down',p,mb:Math.round(need/1e6),cpu:!cfg.gpu});await ask({k:'load',id:M.id,hi:PC,...cfg});down=null;have=model;
+      W.onmessage=e=>{const m=e.data;if(down)watch(model,cfg);if(m.k==='down')return down?.(Math.min(1,m.n/need));if(m.k==='ready')return down?.(1);const w=wait;wait=null;if(m.k==='fail'){w?.no(Error(m.m))}else w?.ok(m)}});
+    down=p=>on({k:'down',p,mb:Math.round(need/1e6),cpu:!cfg.gpu});watch(model,cfg);await ask({k:'load',id:M.id,hi:PC,...cfg});down=null;rest();have=model;
   }
   // 짧은 영어 녹음으로 제대로 알아듣는지 확인한다. 녹음을 받지 못하면 건너뛴다
-  async function probe(){let x;try{const r=await fetch(SAMPLE);if(!r.ok)return true;x=await pcm(await r.blob())}catch{return true}const r=await ask({k:'run',pcm:x,lang:'en'});return/country|fellow|american/i.test(r.text)&&!junk(r.text)}
+  async function probe(model,cfg){let x;try{const r=await fetch(SAMPLE,{signal:AbortSignal.timeout?.(20000)});if(!r.ok)return true;x=await pcm(await r.blob())}catch{return true}if(!W)throw Error('cancel');watch(model,cfg);const r=await ask({k:'run',pcm:x,lang:'en'});rest();return/country|fellow|american/i.test(r.text)&&!junk(r.text)}
   async function ready(model,on){
     if(W&&have===model)return;const my=gen,M=MODELS[model],live=()=>{if(gen!==my)throw Error('cancel')},net=e=>/fetch|network/i.test(e.message);
     const say=e=>{console.error(e);kill();return e instanceof AsrError?e:new AsrError(net(e)?'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.':`이 기기에서 음성 인식 모델을 켜지 못했습니다(${e.message.slice(0,80)}). ${M.big?'small을 고르세요.':'모델을 base로 바꾸어 보세요.'}`)};
@@ -61,7 +64,7 @@ const Asr=(()=>{
     const g=await gpu();navigator.storage?.persist?.().catch(()=>{});
     for(const cfg of M.big?[GPU]:g?[GPU,CPU]:[CPU]){
       live();const s=await navigator.storage?.estimate?.().catch(()=>null),need=(cfg.gpu?M.gpu:M.cpu)*1e6;if(s?.quota&&s.quota-s.usage<need*1.3)throw new AsrError(`저장 공간이 모자라 음성 인식 모델(약 ${Math.round(need/1e6)}MB)을 받을 수 없습니다.`);
-      let ok=false;try{await boot(model,cfg,on);live();on({k:'test'});ok=await probe()}catch(e){live();if(e.message==='cancel')throw e;if(!cfg.gpu||e instanceof AsrError||net(e))throw say(e);console.error(e)}
+      let ok=false;try{await boot(model,cfg,on);live();on({k:'test'});ok=await probe(model,cfg)}catch(e){live();if(e.message==='cancel')throw e;if(!cfg.gpu||e instanceof AsrError||net(e))throw say(e);console.error(e)}
       if(!ok&&M.big){live();kill();await drop(model);throw new AsrError('이 PC의 그래픽 장치에서는 turbo가 제대로 되지 않습니다. 받은 파일은 지웠습니다. small을 고르세요.')}
       live();if(ok||!cfg.gpu){const c=await caches.open('moakit-asr').catch(()=>null);await c?.put('/'+model,new Response(JSON.stringify(cfg)));await clean(M.id,cfg);if(!ok)console.warn('probe failed on cpu');return}
       ls('asrgpu','bad');kill();
