@@ -1,6 +1,6 @@
 const Asr=(()=>{
   class AsrError extends Error{}
-  const WIN=30,RATE=16000,MODELS={small:{id:'onnx-community/whisper-small',gpu:300,cpu:250},base:{id:'onnx-community/whisper-base',gpu:143,cpu:77}};
+  const WIN=30,RATE=16000,MODELS={small:{id:'onnx-community/whisper-small',gpu:300,cpu:250},base:{id:'onnx-community/whisper-base',gpu:143,cpu:77},turbo:{id:'onnx-community/whisper-large-v3-turbo',gpu:760,big:true}};
   // 16비트(fp16) 계산은 일부 폰의 그래픽 장치에서 깨져 "!"만 나온다. 4비트 모델을 쓰고, 그래도 안 되면 CPU로 바꾼다
   const GPU={gpu:true,dtype:{encoder_model:'q4',decoder_model_merged:'q4'}},CPU={gpu:false,dtype:'q8'},SAMPLE='https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/jfk.wav';
   const junk=t=>/^[\s!！]{2,}$/.test(t||'')||/!{12,}/.test(t||''),ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
@@ -41,29 +41,34 @@ const Asr=(()=>{
   function kill(){W?.terminate();W=null;have='';down=null;const w=wait;wait=null;w?.no(Error('cancel'))}
   function stop(){gen++;kill()}
   async function gpu(){if(ls('asrgpu')==='bad')return 0;try{return await navigator.gpu?.requestAdapter()?1:0}catch{return 0}}
+  // 큰 모델은 그래픽 장치가 넉넉한 PC에서만 쓴다
+  const PC=(()=>{const u=navigator.userAgent,d=navigator.userAgentData;return!(d?d.mobile||/Android/i.test(d.platform||''):/Android|iPhone|iPad|iPod|Mobile/i.test(u)||/Mac/.test(u)&&navigator.maxTouchPoints>1)})();
+  async function roomy(){if(!PC||!await gpu())return false;try{const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});return!!a&&!a.info?.isFallbackAdapter&&a.limits.maxStorageBufferBindingSize>=4e8&&a.limits.maxBufferSize>=4e8}catch{return false}}
   async function boot(model,cfg,on){
     const M=MODELS[model],need=(cfg.gpu?M.gpu:M.cpu)*1e6;kill();on({k:'boot'});
     W=new Worker(new URL('asr-w.js',document.baseURI),{type:'module'});
     await new Promise((ok,no)=>{wait={ok,no};W.onerror=e=>{e.preventDefault?.();const w=wait;wait=null;W?.terminate();W=null;have='';w?.no(new AsrError("The speech module could not be loaded. Check your internet connection and start again."))};
       W.onmessage=e=>{const m=e.data;if(m.k==='down')return down?.(Math.min(1,m.n/need));if(m.k==='ready')return down?.(1);const w=wait;wait=null;if(m.k==='fail'){w?.no(Error(m.m))}else w?.ok(m)}});
-    down=p=>on({k:'down',p,mb:Math.round(need/1e6),cpu:!cfg.gpu});await ask({k:'load',id:M.id,...cfg});down=null;have=model;
+    down=p=>on({k:'down',p,mb:Math.round(need/1e6),cpu:!cfg.gpu});await ask({k:'load',id:M.id,hi:PC,...cfg});down=null;have=model;
   }
   // 짧은 영어 녹음으로 제대로 알아듣는지 확인한다. 녹음을 받지 못하면 건너뛴다
   async function probe(){let x;try{const r=await fetch(SAMPLE);if(!r.ok)return true;x=await pcm(await r.blob())}catch{return true}const r=await ask({k:'run',pcm:x,lang:'en'});return/country|fellow|american/i.test(r.text)&&!junk(r.text)}
   async function ready(model,on){
     if(W&&have===model)return;const my=gen,M=MODELS[model],live=()=>{if(gen!==my)throw Error('cancel')},net=e=>/fetch|network/i.test(e.message);
-    const say=e=>{console.error(e);kill();return e instanceof AsrError?e:new AsrError(net(e)?"The speech model could not be downloaded. Check your Wi-Fi and start again.":`The speech model could not run on this device (${e.message.slice(0,80)}). Try the base model.`)};
+    const say=e=>{console.error(e);kill();return e instanceof AsrError?e:new AsrError(net(e)?"The speech model could not be downloaded. Check your Wi-Fi and start again.":`The speech model could not run on this device (${e.message.slice(0,80)}). ${M.big?"Choose small.":"Try the base model."}`)};
     const old=await kept(model);if(old){try{await boot(model,old,on);return}catch(e){if(e.message==='cancel')throw e;throw say(e)}}
     const g=await gpu();navigator.storage?.persist?.().catch(()=>{});
-    for(const cfg of g?[GPU,CPU]:[CPU]){
+    for(const cfg of M.big?[GPU]:g?[GPU,CPU]:[CPU]){
       live();const s=await navigator.storage?.estimate?.().catch(()=>null),need=(cfg.gpu?M.gpu:M.cpu)*1e6;if(s?.quota&&s.quota-s.usage<need*1.3)throw new AsrError(`There is not enough storage for the speech model (about ${Math.round(need/1e6)} MB).`);
       let ok=false;try{await boot(model,cfg,on);live();on({k:'test'});ok=await probe()}catch(e){live();if(e.message==='cancel')throw e;if(!cfg.gpu||e instanceof AsrError||net(e))throw say(e);console.error(e)}
+      if(!ok&&M.big){live();kill();await drop(model);throw new AsrError("Turbo does not work properly on this computer's graphics processor. The downloaded files were removed. Choose small.")}
       live();if(ok||!cfg.gpu){const c=await caches.open('moakit-asr').catch(()=>null);await c?.put('/'+model,new Response(JSON.stringify(cfg)));await clean(M.id,cfg);if(!ok)console.warn('probe failed on cpu');return}
       ls('asrgpu','bad');kill();
     }
   }
   // 쓰지 않는 형식의 모델 파일은 지운다
   async function clean(id,cfg){try{const c=await caches.open('transformers-cache'),keep=cfg.gpu?/_q4\.onnx/:/_quantized\.onnx/;for(const r of await c.keys())if(r.url.includes(id)&&/\.onnx/.test(r.url)&&!keep.test(r.url))await c.delete(r)}catch(e){console.error(e)}}
+  const drop=async model=>{try{await(await caches.open('moakit-asr')).delete('/'+model);const c=await caches.open('transformers-cache');for(const r of await c.keys())if(r.url.includes(MODELS[model].id+'/'))await c.delete(r)}catch(e){console.error(e)}};
   const kept=async model=>{try{const r=await(await caches.open('moakit-asr')).match('/'+model);if(!r)return null;const c=JSON.parse(await r.text());return c&&typeof c==='object'?c:null}catch{return null}};
   const forget=async()=>{stop();ls('asrgpu','');await caches.delete('transformers-cache');await caches.delete('moakit-asr')};
   // job: {f, type, rec, lang, model, pace, on, save, alive}
@@ -76,15 +81,15 @@ const Asr=(()=>{
       const a=rec.t,z=Math.min(S.dur,a+WIN),end=z>=S.dur-.05;on({k:'work',p:a/S.dur});const{x,at:from}=await S.get(a,z);if(!alive())return;
       const skip=Math.max(0,Math.round((a-from)*RATE)),X=x.slice(skip,skip+WIN*RATE),len=Math.min(z-a,X.length/RATE);let e=0;for(let i=0;i<X.length;i+=8)e+=X[i]*X[i];
       if(X.length<RATE*.2||Math.sqrt(e*8/X.length)<.0015){rec.t=z}
-      else{const t0=performance.now(),r=await ask({k:'run',pcm:X,lang:job.lang},[X.buffer]),took=(performance.now()-t0)/1000;if(junk(r.text)){ls('asrgpu','bad');kill();await(await caches.open('moakit-asr')).delete('/'+job.model);throw new AsrError("Transcription does not work properly on this phone's graphics processor. Press \"Download the model\" again to switch to another method.")}const{L,next}=settle(r.L,len,end);
+      else{const t0=performance.now(),r=await ask({k:'run',pcm:X,lang:job.lang},[X.buffer]),took=(performance.now()-t0)/1000;if(junk(r.text)){if(MODELS[job.model].big){kill();await drop(job.model);throw new AsrError("Turbo does not work properly on this computer's graphics processor. The downloaded files were removed. Choose small.")}ls('asrgpu','bad');kill();await(await caches.open('moakit-asr')).delete('/'+job.model);throw new AsrError("Transcription does not work properly on this phone's graphics processor. Press \"Download the model\" again to switch to another method.")}const{L,next}=settle(r.L,len,end);
         const last=rec.cues.at(-1)?.e||0;for(const c of L){const s=Math.max(last,a+c.s);if(a+c.e>s)rec.cues.push({s:+s.toFixed(2),e:+(a+c.e).toFixed(2),t:c.t})}
         rec.t=end?S.dur:a+Math.max(1,next);const q=took/Math.max(5,len);n++;rec.spent=(rec.spent||0)+took;
         if(n>2){best=best?Math.min(best,q):q;hot=q>best*1.7?hot+1:0}
         await job.save();on({k:'got',p:rec.t/S.dur,q});if(rec.t>=S.dur-.3)break;
-        if(hot>1){hot=0;await nap(60,'cool')}else await nap(job.pace==='slow'?Math.max(2,took):Math.max(.2,took*.2),'rest')}
+        if(hot>1&&!PC){hot=0;await nap(60,'cool')}else await nap(job.pace==='slow'?Math.max(2,took):Math.max(.2,took*.2),'rest')}
     }
     if(rec.t>=S.dur-.3){rec.done=true;await job.save()}
   }
   const srt=C=>{const T=t=>{const m=Math.round(t*1000),p=(x,n=2)=>String(x).padStart(n,'0');return`${p(Math.floor(m/36e5))}:${p(Math.floor(m/6e4)%60)}:${p(Math.floor(m/1000)%60)},${p(m%1000,3)}`};return C.map((c,i)=>`${i+1}\n${T(c.s)} --> ${T(c.e)}\n${c.t}\n`).join('\n')};
-  return{run,ready,stop,junk,srt,settle,tidy,source,gpu,kept,forget,MODELS,AsrError};
+  return{run,ready,stop,roomy,PC,junk,srt,settle,tidy,source,gpu,kept,forget,MODELS,AsrError};
 })();

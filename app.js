@@ -464,9 +464,14 @@ $('tnow').addEventListener('click',()=>{hold=0;follow(true)});$('toff').addEvent
 // 메뉴 창
 // 모델을 받기 전에는 용량과 주의할 점을 알리고, 받은 뒤에야 받아쓰기 단추를 보인다
 let Get=null;
+// turbo는 그래픽 장치가 넉넉한 PC에서만 목록에 보인다
+let turboP;const turboOpt=()=>turboP??=(async()=>{
+  if(Asr.PC&&!store.get('asrp'))$('tpace').value='fast';if(!await Asr.roomy())return;
+  const o=el('option');o.value='turbo';o.textContent='turbo 가장 정확하게 (PC용)';$('tmodel').prepend(o);if(store.get('asrm')==='turbo')$('tmodel').value='turbo';
+})();
 async function prep(g,run){
   const m=$('tmodel').value,M=Asr.MODELS[m],have=await Asr.kept(m);$('tprep').hidden=run||have;if(!have)$('tgo').hidden=true;if(run||have)return;
-  const n=g?M.gpu:M.cpu;$('tneed').textContent=`소리를 글로 바꾸는 음성 인식 모델(${m}, 약 ${n}MB)을 이 기기에 내려받아야 합니다.`;$('tget').textContent=`모델 받기 (약 ${n}MB)`;$('tcell').hidden=navigator.connection?.type!=='cellular';
+  const n=g?M.gpu:M.cpu;$('tneed').textContent=`소리를 글로 바꾸는 음성 인식 모델(${m}, 약 ${n}MB)을 이 기기에 내려받아야 합니다.`;$('tget').textContent=`모델 받기 (약 ${n}MB)`;$('tmore2').hidden=!!M.big;$('tcell').hidden=navigator.connection?.type!=='cellular';
   $('tget').hidden=!!Get;$('tgx').hidden=!Get;$('tgp').parentNode.hidden=!Get;$('tmodel').disabled=!!Get;
 }
 $('tget').addEventListener('click',async()=>{
@@ -485,7 +490,7 @@ async function textDlg(){
   $('tset').hidden=run||!canAsr;$('tno').hidden=canAsr;$('tall').parentNode.hidden=!Q||Q.list.length<2;
   $('tgo').hidden=run||!canAsr;$('tgo').textContent=gen&&!r.done&&r.t>0?'이어서 받아쓰기':r?'처음부터 다시 받아쓰기':'받아쓰기 시작';$('tgo').classList.toggle('pick',!r?.done);$('tstop').hidden=$('tdark').hidden=!run;
   $('tsee').disabled=!n;$('tsee').classList.toggle('pick',!!r?.done);$('tsrt').disabled=$('tcopy').disabled=$('tdel').disabled=!n||mine;
-  if(canAsr)try{await asrMod();const g=await Asr.gpu();$('tgpu').hidden=!!g;$('tforget').hidden=run||!!Get||!(await Asr.kept('small')||await Asr.kept('base'));await prep(g,run)}catch(e){console.error(e)}
+  if(canAsr)try{await asrMod();const g=await Asr.gpu();await turboOpt();$('tgpu').hidden=!!g;$('tforget').hidden=run||!!Get||!(await Asr.kept('small')||await Asr.kept('base'));await prep(g,run)}catch(e){console.error(e)}
 }
 $('tbtn').addEventListener('click',()=>{if(!isV())return;$('tmsg').textContent='';$('tname').textContent=D.file.name;textDlg();$('tdlg').showModal()});
 $('tx').addEventListener('click',()=>$('tdlg').close());
@@ -847,7 +852,7 @@ $('jgo').addEventListener('click',()=>{if(J.length<2)return;const L=[...J];retur
   const r=await Cut.make(C);return()=>{$('jdlg').close();return offer({blob:r.blob,ext:r.ext,play:true},stem(L[0].f.name)+'_합침',`${L.length}개를 이어 ${span(r.dur)}, ${mb(r.blob.size)}입니다. 원본은 그대로 있습니다.`)}})});
 
 // ---- 자료 옮기기: 이 브라우저에 저장된 것을 파일 하나로 내보내고, 다른 주소나 기기에서 지금 자료에 합친다
-let mvBusy=false;const SETS=['subk','loop','olang','flow','flowk','asrl','asrm','asrp'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
+let swap=[];let mvBusy=false;const SETS=['subk','loop','olang','flow','flowk','asrl'],lsMarks=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mark:')){const v=JSON.parse(store.get(k)||'[]');if(Array.isArray(v)&&v.length)o[k.slice(5)]=v}}}catch(e){console.error(e)}return o};
 const mvSay=t=>{$('vmsg').textContent=t;$('vmsg').hidden=!t},mvLock=on=>{mvBusy=on;for(const i of['vout','vfile','vdoc','vmed','vx'])$(i).disabled=on;$('vin').style.opacity=on?.5:'';if(!on)mvShow()};
 async function mvShow(){
   const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,x=Object.keys(await asrAll()).length,L=[];
@@ -855,7 +860,8 @@ async function mvShow(){
   $('vsum').textContent=L.length?`함께 담는 것: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`보관한 문서 ${docs.length}개 (${mb(s(docs))})`:'보관한 문서 없음';$('vmt').textContent=tunes.length?`보관한 오디오·동영상 ${tunes.length}개 (${mb(s(tunes))})`:'보관한 오디오·동영상 없음';
   if(!mvBusy){$('vdoc').disabled=!docs.length;$('vmed').disabled=!tunes.length;$('vout').disabled=!(L.length||docs.length||tunes.length)}
 }
-$('move').addEventListener('click',()=>{mvSay('');mvShow();$('vdlg').showModal()});$('vx').addEventListener('click',()=>$('vdlg').close());$('vdlg').addEventListener('cancel',e=>{if(mvBusy)e.preventDefault()});
+$('move').addEventListener('click',()=>{mvSay('');swap=[];$('vswap').hidden=$('vswt').hidden=true;mvShow();$('vdlg').showModal()});$('vx').addEventListener('click',()=>$('vdlg').close());$('vdlg').addEventListener('cancel',e=>{if(mvBusy)e.preventDefault()});
+$('vswap').addEventListener('click',async()=>{const S=swap;swap=[];$('vswap').hidden=$('vswt').hidden=true;let n=0;for(const[k,r]of S)if(Job?.key!==k)try{await idb('asr:'+k,r);n++}catch(e){console.error(e)}mvSay(`오디오 텍스트 ${n}개를 바꾸었습니다.`);if(isV())loadText()});
 $('vout').addEventListener('click',async()=>{
   if(mvBusy)return;mvLock(true);mvSay('내보낼 준비를 하는 중…');
   try{
@@ -872,7 +878,7 @@ $('vout').addEventListener('click',async()=>{
   mvLock(false);
 });
 $('vfile').addEventListener('change',async ev=>{
-  const f=ev.target.files[0];ev.target.value='';if(!f||mvBusy)return;mvLock(true);mvSay('파일을 확인하는 중…');
+  const f=ev.target.files[0];ev.target.value='';if(!f||mvBusy)return;mvLock(true);mvSay('파일을 확인하는 중…');swap=[];$('vswap').hidden=true;
   const got={doc:0,mark:0,note:0,tune:0,draft:0,pos:0},left=[];let same=0,full=false;const arr=x=>Array.isArray(x)?x:[],obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},str=(x,n=400)=>typeof x==='string'?x.slice(0,n):'',num=x=>Number.isFinite(x)?x:0,put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{full=true;return false}};
   try{
     await script(at('move.js'));const z=await Move.read(f),o=z.data;
@@ -886,7 +892,7 @@ $('vfile').addEventListener('change',async ev=>{
     // 쓰던 글: 지금 글은 건드리지 않고, 같은 글을 나중에 고친 것이 있으면 따로 더한다
     {const a=await idb('notes')||[],b=[];for(const x of arr(o.notes)){if(!x||typeof x.text!=='string'||!x.text.trim())continue;const y=a.find(n=>n.id===x.id);if([...a,...b].some(n=>n.text===x.text)||y&&y.t>=num(x.t)){same++;continue}b.push({id:y||!/^n\d{1,20}$/.test(x.id)?'n'+(Date.now()+b.length):x.id,title:str(x.title),text:x.text,t:num(x.t)||Date.now()})}if(b.length){notes=[...a,...b].sort((x,y)=>y.t-x.t);await idb('notes',notes);got.note=b.length}}
     {const w=o.draft,a=await idb('draft');if(w&&typeof w.id==='string'&&w.n>0&&w.m&&typeof w.m==='object'){if(!a){await idb('draft',w);got.draft=w.n}else if(a.id===w.id&&JSON.stringify(a.m)===JSON.stringify(w.m))same++;else left.push('저장하지 않은 수정은 이 앱에도 하나가 있어 가져오지 않았습니다.')}}
-    for(const[k,r]of Object.entries(obj(o.texts))){const C=arr(r?.cues).filter(c=>c&&Number.isFinite(c.s)&&Number.isFinite(c.e)&&typeof c.t==='string').map(c=>({s:c.s,e:c.e,t:c.t.slice(0,5000)}));if(!C.length||k.length>300)continue;const a=await idb('asr:'+k);if(a&&(a.done||a.t>=num(r.t))){same++;continue}await idb('asr:'+k,{name:str(r.name),dur:num(r.dur),t:num(r.t),cues:C,lang:str(r.lang,8),model:str(r.model,8),done:!!r.done,at:num(r.at)||Date.now()});got.text=(got.text||0)+1}
+    for(const[k,r]of Object.entries(obj(o.texts))){const C=arr(r?.cues).filter(c=>c&&Number.isFinite(c.s)&&Number.isFinite(c.e)&&typeof c.t==='string').map(c=>({s:c.s,e:c.e,t:c.t.slice(0,5000)}));if(!C.length||k.length>300)continue;const a=await idb('asr:'+k);const n={name:str(r.name),dur:num(r.dur),t:num(r.t),cues:C,lang:str(r.lang,8),model:str(r.model,8),done:!!r.done,at:num(r.at)||Date.now()};if(a&&(a.done||a.t>=n.t)){if(JSON.stringify(a.cues)===JSON.stringify(C))same++;else swap.push([k,n]);continue}await idb('asr:'+k,n);got.text=(got.text||0)+1}
     // 보관한 문서와 음악: 사본을 먼저 넣고 목록에 올린다. 하나가 실패해도 나머지는 계속한다
     const DL=arr(o.docs),TL=arr(o.tunes),all=[...DL.flatMap(d=>arr(d?.files)),...TL.flatMap(k=>arr(k?.list))].reduce((a,x)=>a+z.size(x?.z),0),on=(()=>{let d=0;return n=>mvSay(`가져오는 중… ${Math.min(99,Math.round((d+=n)/(all||1)*100))}% (앱을 닫지 마세요)`)})();if(all)navigator.storage?.persist?.().catch(()=>{});
     const fetchAll=async L=>{const v=[];for(const x of L)v.push(new Blob([await(await z.get(x.z,'',on)).arrayBuffer()],{type:str(x.t,100)}));return v},fail=(e,n)=>{console.error(e);if(e?.name==='QuotaExceededError')full=true;left.push(`"${n}" 보관은 가져오지 못했습니다.`)};
@@ -899,7 +905,8 @@ $('vfile').addEventListener('change',async ev=>{
     docs=await idb('docs')||[];tunes=await idb('tunes')||[];subK=Math.min(2.5,Math.max(.6,+store.get('subk')||1));loop=+store.get('loop')||0;if(LANG[store.get('olang')])$('olang').value=store.get('olang');
     showDocs();showNotes();showDir();
     const G=[];if(got.doc)G.push(`문서 ${got.doc}개`);if(got.tune)G.push(`오디오·동영상 목록 ${got.tune}개`);if(got.mark)G.push(`주목 표시 ${got.mark}곳`);if(got.note)G.push(`쓰던 글 ${got.note}개`);if(got.text)G.push(`오디오 텍스트 ${got.text}개`);if(got.draft)G.push(`저장하지 않은 수정 ${got.draft}곳`);if(got.pos)G.push(`읽던 위치 ${got.pos}개`);
-    mvSay([G.length?`가져왔습니다: ${G.join(', ')}.`:left.length?'':'새로 가져올 것이 없습니다. 모두 이미 있습니다.',G.length&&same?`이미 있던 ${same}개는 건너뛰었습니다.`:'',full?'저장 공간이 모자라 일부를 가져오지 못했습니다.':'',...left.slice(0,4)].filter(Boolean).join(' '));
+    mvSay([G.length?`가져왔습니다: ${G.join(', ')}.`:left.length||swap.length?'':'새로 가져올 것이 없습니다. 모두 이미 있습니다.',G.length&&same?`이미 있던 ${same}개는 건너뛰었습니다.`:'',full?'저장 공간이 모자라 일부를 가져오지 못했습니다.':'',...left.slice(0,4)].filter(Boolean).join(' '));
+    if(swap.length){$('vswap').hidden=false;$('vswap').textContent=`오디오 텍스트 ${swap.length}개를 가져온 글로 바꾸기`;$('vswt').textContent=`이 기기에 이미 다른 글이 있는 오디오가 ${swap.length}개 있어 그대로 두었습니다: ${swap.slice(0,3).map(([,r])=>`${r.name}${r.model&&r.model!=='file'?` (${r.model})`:''}`).join(', ')}${swap.length>3?' …':''}`}$('vswt').hidden=!swap.length;
   }catch(e){console.error(e);mvSay(typeof Move!=='undefined'&&e instanceof Move.MoveError||e instanceof Fail?e.message:'가져오지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}
   mvLock(false);
 });

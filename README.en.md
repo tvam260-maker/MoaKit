@@ -67,6 +67,7 @@ Files split from a password-protected PDF have no password. Digital signatures s
 - **Open audio folder** plays every audio and video file in a folder in name order. On Android, go into the folder that holds the audio files (such as Music), then tap **Use this folder**. The top of the storage and the Download folder are blocked by Android. If Chrome asks whether to upload the files, tap **Upload**: this is Chrome's standard wording, and the files stay on your device. If the folder does not open, tap **Open audio folder** again, or tap **Open file** and press and hold the first file to choose several.
 - **Set A** and **Set B** repeat one part. **Repeat** goes through one file, all files or a folder.
 - **Text** turns speech into text, in the installed version only. Choose the language, the model (**small** is more accurate, **base** is lighter) and the pace, then press **Start**. The first time, press **Download the model** (about 300 MB for small, so use Wi-Fi; some phones need about 250 MB more). Nothing is downloaded before that. **With breaks** keeps the phone cooler. You can stop and continue later. Keep the screen on, or press **Continue with a dark screen**.
+- On a PC with a good graphics card, the most accurate model **turbo** (about 760 MB) also appears. Move the text to your phone with **Move my data**. Keep the audio file name the same. If the phone already has a different text, press **Replace with the imported text**.
 - **Listen with text** highlights the line being spoken. Tap a line to play from there. You can also attach a subtitle file or save the text as SRT. A machine wrote the text, so check it before you quote it.
 - **Black screen** keeps the sound playing on phones that stop it when the screen turns off.
 - **Subtitles** loads a subtitle file. Text subtitles inside MP4 and MKV files appear by themselves.
@@ -99,7 +100,7 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 | JSZip | Packed documents | MIT |
 | pako | Unpacking | MIT |
 | Tesseract, tesseract.js-core, tessdata_fast | Reading text | Apache-2.0 |
-| Transformers.js, Whisper (small, base) | Audio to text | Apache-2.0 |
+| Transformers.js, Whisper (small, base, large-v3-turbo) | Audio to text | Apache-2.0 |
 | heic2any | HEIC pictures | MIT |
 | UTIF.js | TIFF pictures | MIT |
 | @audio/decode-amr (opencore-amr) | AMR audio | Apache-2.0 |
