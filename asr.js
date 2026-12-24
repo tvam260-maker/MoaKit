@@ -1,7 +1,10 @@
 // 소리를 글로 받아쓰기: 30초쯤씩 잘라 하나씩 읽고, 사이사이 쉬어 발열을 줄인다. 어디까지 했는지 남겨 두고 이어서 한다
 const Asr=(()=>{
   class AsrError extends Error{}
-  const WIN=30,RATE=16000,MODELS={small:{id:'onnx-community/whisper-small',gpu:410,cpu:250},base:{id:'onnx-community/whisper-base',gpu:165,cpu:77}};
+  const WIN=30,RATE=16000,MODELS={small:{id:'onnx-community/whisper-small',gpu:300,cpu:250},base:{id:'onnx-community/whisper-base',gpu:143,cpu:77}};
+  // 16비트(fp16) 계산은 일부 폰의 그래픽 장치에서 깨져 "!"만 나온다. 4비트 모델을 쓰고, 그래도 안 되면 CPU로 바꾼다
+  const GPU={gpu:true,dtype:{encoder_model:'q4',decoder_model_merged:'q4'}},CPU={gpu:false,dtype:'q8'},SAMPLE='https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/jfk.wav';
+  const junk=t=>/^[\s!！]{2,}$/.test(t||'')||/!{12,}/.test(t||''),ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
   const bytes=async(f,a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer());
   async function pcm(blob){
     const c=new OfflineAudioContext(1,RATE,RATE),b=await c.decodeAudioData(await blob.arrayBuffer()),n=b.numberOfChannels,o=new Float32Array(b.length);
@@ -35,23 +38,35 @@ const Asr=(()=>{
   }
   let W=null,have='',wait=null,down=null;
   const ask=(m,move=[])=>new Promise((ok,no)=>{wait={ok,no};W.postMessage(m,move)});
-  function stop(){W?.terminate();W=null;have='';wait?.no(Error('cancel'));wait=null}
-  async function gpu(){try{const a=await navigator.gpu?.requestAdapter();return a?a.features.has('shader-f16')?2:1:0}catch{return 0}}
-  async function ready(model,on){
-    if(W&&have===model)return;stop();const g=await gpu(),M=MODELS[model],need=(g?M.gpu:M.cpu)*1e6;
-    if(!await kept(model)){const s=await navigator.storage?.estimate?.().catch(()=>null);if(s?.quota&&s.quota-s.usage<need*1.3)throw new AsrError(`저장 공간이 모자라 음성 인식 모델(약 ${Math.round(need/1e6)}MB)을 받을 수 없습니다.`)}
-    navigator.storage?.persist?.().catch(()=>{});
-    on({k:'boot'});W=new Worker(new URL('asr-w.js',document.baseURI),{type:'module'});
+  let gen=0;
+  function kill(){W?.terminate();W=null;have='';down=null;const w=wait;wait=null;w?.no(Error('cancel'))}
+  function stop(){gen++;kill()}
+  async function gpu(){if(ls('asrgpu')==='bad')return 0;try{return await navigator.gpu?.requestAdapter()?1:0}catch{return 0}}
+  async function boot(model,cfg,on){
+    const M=MODELS[model],need=(cfg.gpu?M.gpu:M.cpu)*1e6;kill();on({k:'boot'});
+    W=new Worker(new URL('asr-w.js',document.baseURI),{type:'module'});
     await new Promise((ok,no)=>{wait={ok,no};W.onerror=e=>{e.preventDefault?.();const w=wait;wait=null;W?.terminate();W=null;have='';w?.no(new AsrError('음성 인식 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시작하세요.'))};
       W.onmessage=e=>{const m=e.data;if(m.k==='down')return down?.(Math.min(1,m.n/need));if(m.k==='ready')return down?.(1);const w=wait;wait=null;if(m.k==='fail'){w?.no(Error(m.m))}else w?.ok(m)}});
-    down=p=>on({k:'down',p,mb:Math.round(need/1e6)});
-    try{await ask({k:'load',id:M.id,gpu:!!g,dtype:g?{encoder_model:g>1?'fp16':'q4',decoder_model_merged:'q4'}:'q8'})}
-    catch(e){if(e.message==='cancel'||e instanceof AsrError)throw e;console.error(e);stop();throw new AsrError(/fetch|network|load/i.test(e.message)?'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.':`이 기기에서 음성 인식 모델을 켜지 못했습니다(${e.message.slice(0,80)}). 모델을 base로 바꾸어 보세요.`)}
-    finally{down=null}
-    have=model;await caches.open('moakit-asr').then(c=>c.put('/'+model,new Response('1'))).catch(()=>{});
+    down=p=>on({k:'down',p,mb:Math.round(need/1e6),cpu:!cfg.gpu});await ask({k:'load',id:M.id,...cfg});down=null;have=model;
   }
-  const kept=async model=>{try{return!!await(await caches.open('moakit-asr')).match('/'+model)}catch{return false}};
-  const forget=async()=>{stop();await caches.delete('transformers-cache');await caches.delete('moakit-asr')};
+  // 짧은 영어 녹음으로 제대로 알아듣는지 확인한다. 녹음을 받지 못하면 건너뛴다
+  async function probe(){let x;try{const r=await fetch(SAMPLE);if(!r.ok)return true;x=await pcm(await r.blob())}catch{return true}const r=await ask({k:'run',pcm:x,lang:'en'});return/country|fellow|american/i.test(r.text)&&!junk(r.text)}
+  async function ready(model,on){
+    if(W&&have===model)return;const my=gen,M=MODELS[model],live=()=>{if(gen!==my)throw Error('cancel')},net=e=>/fetch|network/i.test(e.message);
+    const say=e=>{console.error(e);kill();return e instanceof AsrError?e:new AsrError(net(e)?'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.':`이 기기에서 음성 인식 모델을 켜지 못했습니다(${e.message.slice(0,80)}). 모델을 base로 바꾸어 보세요.`)};
+    const old=await kept(model);if(old){try{await boot(model,old,on);return}catch(e){if(e.message==='cancel')throw e;throw say(e)}}
+    const g=await gpu();navigator.storage?.persist?.().catch(()=>{});
+    for(const cfg of g?[GPU,CPU]:[CPU]){
+      live();const s=await navigator.storage?.estimate?.().catch(()=>null),need=(cfg.gpu?M.gpu:M.cpu)*1e6;if(s?.quota&&s.quota-s.usage<need*1.3)throw new AsrError(`저장 공간이 모자라 음성 인식 모델(약 ${Math.round(need/1e6)}MB)을 받을 수 없습니다.`);
+      let ok=false;try{await boot(model,cfg,on);live();on({k:'test'});ok=await probe()}catch(e){live();if(e.message==='cancel')throw e;if(!cfg.gpu||e instanceof AsrError||net(e))throw say(e);console.error(e)}
+      live();if(ok||!cfg.gpu){const c=await caches.open('moakit-asr').catch(()=>null);await c?.put('/'+model,new Response(JSON.stringify(cfg)));await clean(M.id,cfg);if(!ok)console.warn('probe failed on cpu');return}
+      ls('asrgpu','bad');kill();
+    }
+  }
+  // 쓰지 않는 형식의 모델 파일은 지운다
+  async function clean(id,cfg){try{const c=await caches.open('transformers-cache'),keep=cfg.gpu?/_q4\.onnx/:/_quantized\.onnx/;for(const r of await c.keys())if(r.url.includes(id)&&/\.onnx/.test(r.url)&&!keep.test(r.url))await c.delete(r)}catch(e){console.error(e)}}
+  const kept=async model=>{try{const r=await(await caches.open('moakit-asr')).match('/'+model);if(!r)return null;const c=JSON.parse(await r.text());return c&&typeof c==='object'?c:null}catch{return null}};
+  const forget=async()=>{stop();ls('asrgpu','');await caches.delete('transformers-cache');await caches.delete('moakit-asr')};
   // job: {f, type, rec, lang, model, pace, on, save, alive}
   async function run(job){
     const{rec,on,alive}=job,nap=async(s,k)=>{for(const z=Date.now()+s*1000;Date.now()<z&&alive();){on({k,left:Math.ceil((z-Date.now())/1000)});await new Promise(r=>setTimeout(r,Math.min(1000,Math.max(50,z-Date.now()))))}};
@@ -62,7 +77,7 @@ const Asr=(()=>{
       const a=rec.t,z=Math.min(S.dur,a+WIN),end=z>=S.dur-.05;on({k:'work',p:a/S.dur});const{x,at:from}=await S.get(a,z);if(!alive())return;
       const skip=Math.max(0,Math.round((a-from)*RATE)),X=x.slice(skip,skip+WIN*RATE),len=Math.min(z-a,X.length/RATE);let e=0;for(let i=0;i<X.length;i+=8)e+=X[i]*X[i];
       if(X.length<RATE*.2||Math.sqrt(e*8/X.length)<.0015){rec.t=z}
-      else{const t0=performance.now(),r=await ask({k:'run',pcm:X,lang:job.lang},[X.buffer]),took=(performance.now()-t0)/1000,{L,next}=settle(r.L,len,end);
+      else{const t0=performance.now(),r=await ask({k:'run',pcm:X,lang:job.lang},[X.buffer]),took=(performance.now()-t0)/1000;if(junk(r.text)){ls('asrgpu','bad');kill();await(await caches.open('moakit-asr')).delete('/'+job.model);throw new AsrError('이 폰의 그래픽 장치에서는 받아쓰기가 제대로 되지 않습니다. "모델 받기"를 다시 누르면 다른 방식으로 바꿉니다.')}const{L,next}=settle(r.L,len,end);
         const last=rec.cues.at(-1)?.e||0;for(const c of L){const s=Math.max(last,a+c.s);if(a+c.e>s)rec.cues.push({s:+s.toFixed(2),e:+(a+c.e).toFixed(2),t:c.t})}
         rec.t=end?S.dur:a+Math.max(1,next);const q=took/Math.max(5,len);n++;rec.spent=(rec.spent||0)+took;
         if(n>2){best=best?Math.min(best,q):q;hot=q>best*1.7?hot+1:0}
@@ -72,5 +87,5 @@ const Asr=(()=>{
     if(rec.t>=S.dur-.3){rec.done=true;await job.save()}
   }
   const srt=C=>{const T=t=>{const m=Math.round(t*1000),p=(x,n=2)=>String(x).padStart(n,'0');return`${p(Math.floor(m/36e5))}:${p(Math.floor(m/6e4)%60)}:${p(Math.floor(m/1000)%60)},${p(m%1000,3)}`};return C.map((c,i)=>`${i+1}\n${T(c.s)} --> ${T(c.e)}\n${c.t}\n`).join('\n')};
-  return{run,ready,stop,srt,settle,tidy,source,gpu,kept,forget,MODELS,AsrError};
+  return{run,ready,stop,junk,srt,settle,tidy,source,gpu,kept,forget,MODELS,AsrError};
 })();

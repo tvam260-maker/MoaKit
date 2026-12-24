@@ -431,7 +431,7 @@ const asrAll=()=>new Promise(ok=>{const o=indexedDB.open('viewer',1),R={};o.onup
 const asrMod=async()=>{await cutter();await script(at('asr.js'))},canAsr=(()=>{try{return top===self&&'Worker'in window&&'OfflineAudioContext'in window}catch{return false}})();
 let T=null,Job=null,flowOn=store.get('flow')!=='0',flowK=Math.min(1.8,Math.max(.7,+store.get('flowk')||1)),fi=-1,hold=0,tInfo=null;
 const pctOf=r=>r?.dur?Math.min(100,Math.floor(r.t/r.dur*100)):0,cueAt=(C,t)=>{let a=0,b=C.length-1,k=-1;while(a<=b){const m=a+b>>1;if(C[m].s<=t+.05){k=m;a=m+1}else b=m-1}return k};
-async function loadText(){const d=D;T=null;const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
+async function loadText(){const d=D;T=null;const r=await idb('asr:'+d.key).catch(()=>null);if(D!==d)return;T=Job&&Job.key===d.key?Job.rec:r?.cues.length&&r.cues.every(c=>/^[\s!！]*$/.test(c.t))?null:r||null;textBtn();if(T?.cues.length){if(d.snd)showFlow(flowOn,true);else videoText()}else showFlow(false,true);if($('tdlg').open)textDlg()}
 function videoText(){const d=D;if(!T?.cues.length||d.textN===T.cues.length)return;d.textN=T.cues.length;const old=d.subs?.findIndex(x=>x.asr)??-1;if(old>=0){const tr=d.subs[old].tr;for(const c of[...tr.cues||[]])tr.removeCue(c);tr.mode='hidden';d.subs.splice(old,1)}
   const k=putSubs([{label:'받아쓴 글',lang:T.lang||'',cues:T.cues}]);d.subs[k].asr=true;pickSub(k)}
 async function addText(f,quiet){
@@ -471,7 +471,7 @@ async function prep(g,run){
 }
 $('tget').addEventListener('click',async()=>{
   if(Get||Job)return;const j=Get={},m=$('tmodel').value;$('tgp').style.width='0';$('tgs').textContent='';$('tmsg').textContent='';let l=null;navigator.wakeLock?.request('screen').then(x=>Get===j?l=x:x.release()).catch(()=>{});await textDlg();
-  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?`받는 중… ${p}%`:'받았습니다. 켜 보는 중…':'연결하는 중…'});if(Get===j)$('tmsg').textContent='준비가 끝났습니다. "받아쓰기 시작"을 누르세요.'}
+  try{await Asr.ready(m,s=>{if(Get!==j)return;const p=s.k==='down'?Math.floor(s.p*100):0;$('tgp').style.width=p+'%';$('tgs').textContent=s.k==='down'?p<100?s.cpu&&j.was?`그래픽 장치로는 제대로 되지 않아 다른 방식의 모델을 받는 중… ${p}%`:`받는 중… ${p}%`:'받았습니다. 켜 보는 중…':s.k==='test'?(j.was=true,'짧은 녹음으로 시험하는 중…'):'연결하는 중…'});if(Get===j)$('tmsg').textContent='준비가 끝났습니다. "받아쓰기 시작"을 누르세요.'}
   catch(e){if(Get===j&&e.message!=='cancel'){console.error(e);$('tmsg').textContent=e?.constructor?.name==='AsrError'?e.message:'음성 인식 모델을 내려받지 못했습니다. 와이파이 연결을 확인하고 다시 시작하세요.'}}
   l?.release?.().catch(()=>{});if(Get!==j)return;Get=null;$('tmodel').disabled=false;$('tgs').textContent='';if(!Job)Asr.stop();textDlg();
 });
@@ -507,17 +507,17 @@ $('tgo').addEventListener('click',async()=>{
   try{
     await asrMod();
     for(const[i,[f,type,k]]of list.entries()){
-      if(j0.off)return;const key=k||await idOf([[f]]),old=await idb('asr:'+key).catch(()=>null);if(j0.off)return;if(old?.done&&(i||!again))continue;
+      if(j0.off)return;const key=k||await idOf([[f]]),old=await idb('asr:'+key).then(r=>r?.cues.length&&r.cues.every(c=>/^[\s!！]*$/.test(c.t))?null:r).catch(()=>null);if(j0.off)return;if(old?.done&&(i||!again))continue;
       const rec=old&&!old.done&&old.lang===lang&&old.model===model?old:{name:f.name,dur:0,t:0,cues:[],lang,model,done:false,at:Date.now()};Object.assign(j0,{key,f,rec});if(isV()&&D.key===key){T=rec;drawFlow(true)}
       const head=list.length>1?`${i+1}/${list.length} · `:'';let ratio=0;
       const on=s=>{if(j0.off)return;const left=ratio&&rec.dur?(rec.dur-rec.t)*ratio*(pace==='slow'?2:1.2):0;
-        tInfo=head+(s.k==='read'?'파일을 살펴보는 중…':s.k==='boot'?'음성 인식 모델을 준비하는 중…':s.k==='down'?`음성 인식 모델을 받는 중… ${Math.floor(s.p*100)}% (약 ${s.mb}MB, 처음 한 번만)`:s.k==='cool'?`폰이 뜨거워진 듯해 쉬는 중… ${s.left}초`:`${clock(rec.t)} / ${clock(rec.dur)} (${pctOf(rec)}%)${s.k==='rest'?' · 식히는 중':' · 받아쓰는 중'}${left>60?` · 약 ${spanKo(left)} 남음`:''}`);
+        tInfo=head+(s.k==='read'?'파일을 살펴보는 중…':s.k==='boot'?'음성 인식 모델을 준비하는 중…':s.k==='down'?`음성 인식 모델을 받는 중… ${Math.floor(s.p*100)}% (약 ${s.mb}MB, 처음 한 번만)`:s.k==='test'?'짧은 녹음으로 시험하는 중…':s.k==='cool'?`폰이 뜨거워진 듯해 쉬는 중… ${s.left}초`:`${clock(rec.t)} / ${clock(rec.dur)} (${pctOf(rec)}%)${s.k==='rest'?' · 식히는 중':' · 받아쓰는 중'}${left>60?` · 약 ${spanKo(left)} 남음`:''}`);
         if(s.k==='got'){ratio=ratio?ratio*.7+s.q*.3:s.q;if(isV()&&D.key===key){T=rec;if(D.snd){if($('flow').hidden){if(flowOn&&!$('tdlg').open)showFlow(true,true)}else drawFlow()}else videoText()}}
         textBtn();if($('tdlg').open){$('tst').textContent=isV()&&D.key===key?tInfo:`다른 파일을 받아쓰는 중입니다: ${f.name} (${pctOf(rec)}%)`;$('tp').style.width=pctOf(rec)+'%';$('tsee').disabled=!(isV()&&D.key===key&&rec.cues.length)}};
       try{await Asr.run({f,type,rec,lang,model,pace,on,alive:()=>!j0.off,save:()=>idb('asr:'+key,rec)});if(!j0.off)made++}
       catch(e){if(j0.off||e.message==='cancel')return;console.error(e);if(list.length===1||e?.constructor?.name==='AsrError'&&!e.skip)throw e;bad.push(f.name)}
     }
-    if(j0.off)return;Job=null;endJob();Asr.stop();const m=(made?`받아쓰기를 마쳤습니다. "텍스트 보며 듣기"를 누르세요.`:'새로 받아쓸 파일이 없습니다.')+(bad.length?` 받아쓰지 못한 파일: ${bad.join(', ')}`:'');if($('tdlg').open)$('tmsg').textContent=m;else say(m);
+    if(j0.off)return;Job=null;endJob();Asr.stop();const m=(made?`받아쓰기를 마쳤습니다. "텍스트 보며 듣기"를 누르세요.`:'새로 받아쓸 파일이 없습니다.')+(bad.length?` 받아쓰지 못한 파일: ${bad.join(', ')}`:'');if($('tdlg').open)$('tmsg').textContent=m;else say($('flow').hidden?m:m.replace(' "텍스트 보며 듣기"를 누르세요.',''),bad.length?true:'brief');
   }catch(e){if(j0.off)return;console.error(e);Job=null;endJob();if(typeof Asr!=='undefined')Asr.stop();const m=e instanceof Fail||['AsrError','CutError'].includes(e?.constructor?.name)?e.message:`받아쓰지 못했습니다(${String(e.message||e).slice(0,100)}). 받아쓴 데까지는 남아 있습니다.`;if($('tdlg').open)$('tmsg').textContent=m;else say(m)}
   if(isV())await loadText();textBtn();if($('tdlg').open)textDlg();
 });
