@@ -150,9 +150,18 @@ function layout(){
 }
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
-const content=p=>p.tc??=p.page.getTextContent().then(t=>{p.its=t.items.filter(i=>i.str!==undefined);return t});
+const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
+  if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
+  p.its=t.items.filter(i=>i.str!==undefined);return t});
+// 글자 정보가 없는 기호(『』 등)가 있는 PDF: 처음 몇 쪽에서 생김새를 익힌 뒤 나머지 쪽은 앞뒤 글자를 보고 바꾼다
+const signs=new WeakMap();
+async function unhide(p,t){
+  const k=p.page._transport||p.page;let s=signs.get(k);if(!s)signs.set(k,s={pair:{},n:0,q:Promise.resolve()});
+  await(s.q=s.q.then(async()=>{const L=await lib();await script(at('p2d.js'));const un=t.items.some(i=>[...i.str||''].some(c=>P2d.PUA.test(c)&&!s.pair[c]));let S=null;if(un&&s.n<8){s.n++;S=await P2d.learn(p.page,L.OPS);Object.assign(s.pair,P2d.pairs(S))}P2d.mend(t.items,S,s.pair)}));
+}
+const JOSA=/^(이|가|을|를|은|는|에|의|로|으로|와|과|도|만|에서|에는|에도|에게|부터|까지|라는|이라는|이란|처럼|보다|마다|이나|이며|이고|이다|입니다|인)(?=[\s,.)]|$)/;
 function toLines(tc,p){
-  let out=[],l=null;
+  let out=[],l=null,z=null; // z: 앞의 글자 조각
   // 펼친 면(한 쪽에 두 면): 가운데를 가로지르는 글자가 거의 없으면 왼쪽 면을 먼저 읽는다
   const its=tc.items.filter(i=>i.str?.trim()),mid=(p.page.view[0]+p.page.view[2])/2;
   const spread=p.page.rotate%360===0&&p.w>p.h&&its.filter(i=>i.transform[4]<mid-2&&i.transform[4]+i.width>mid+2).length<=its.length*.02;
@@ -162,7 +171,8 @@ function toLines(tc,p){
     if(i.str.trim()){
       if(l&&(Math.abs(y-l.y)>Math.max(h,l.h)*.6||spread&&(l.x0<mid)!==(x<mid)))l=null;
       if(!l)out.push(l={t:'',x0:x,x1:x,y,h});
-      l.t+=i.str;l.x0=Math.min(l.x0,x);l.x1=Math.max(l.x1,x+i.width);if(h>l.h){l.h=h;l.y=y}
+      if(z&&l.t.endsWith(' ')&&z.fontName!==i.fontName&&x-z.transform[4]-z.width<h*.3&&/[A-Za-z0-9.)\]%”’"']$/.test(z.str)&&JOSA.test(i.str))l.t=l.t.slice(0,-1);z=i;
+  if(/^[」』]/.test(i.str)||/[「『]\s*$/.test(l.t))l.t=l.t.trimEnd();l.t+=i.str;l.x0=Math.min(l.x0,x);l.x1=Math.max(l.x1,x+i.width);if(h>l.h){l.h=h;l.y=y}
     }else if(l&&i.str)l.t+=' ';
     if(i.hasEOL)l=null;
   }
@@ -172,14 +182,17 @@ function toLines(tc,p){
 const HEAD=/^\s*(\d{1,3}[.)]\s|\(\d{1,3}\)|[가-하][.)]\s|[①-⑳㉠-㉻]|[■□◆◇●○▶▷▪◦•※☞ㅇ]|[-–]\s|제\s?\d+\s?[조장절항])/;
 // 줄이 단어 중간에서 바뀌었는지 판단: 줄 끝 공백 기록 → 문서의 다른 곳에 나온 단어 → 문서 전체 경향 순
 const KO=/^[가-힣]/,KOE=/[가-힣]$/,bare=w=>w.replace(/^[^가-힣A-Za-z0-9]+|[^가-힣A-Za-z0-9]+$/g,'');
+const BOUND=/^(다|에|를|을|은|는|의|로|으로|와|에서|에게|에는|에도|에서는|으로는|부터|까지|라는|라고|이라는|이라고|이라|이란|이다|이며|이고|이었다|이었던|이나|습니다|입니다|니다|었다|였다|하였다|였으며|었으며|였고|었고|에서의|에의|만을|만이|들은|들이|들의|들을)$/,ENDS=/(를|을|은|는|의|에|와|과|에서|으로|에게|부터|까지|하고|하며|하여|되어|하였고|라고|대한|위한|통한|의한|관한|따른|있던|했던)$/;
 function joiner(pagesLines){
   const L=pagesLines.flat(),words=new Set(),trail=L.filter(l=>/\s$/.test(l.t)).length>L.length*.15;
   for(const l of L)for(const w of l.t.trim().split(/\s+/).slice(1,-1))words.add(bare(w));
-  const guess=(a,b)=>{const x=bare(a.trim().split(/\s+/).at(-1)),y=bare(b.trim().split(/\s+/)[0]);if(words.has(x+y))return 1;return words.has(x)&&words.has(y)?-1:0};
-  let glue=0,gap=0;
-  for(const p of pagesLines)for(let i=1;i<p.length;i++)if(KOE.test(p[i-1].t)&&KO.test(p[i].t)){const g=guess(p[i-1].t,p[i].t);if(g>0)glue++;else if(g<0)gap++}
-  const rest=glue>gap*.5&&glue>1;
-  return(a,b)=>{if(!KOE.test(a)||!KO.test(b))return false;if(trail)return true;const g=guess(a,b);return g?g>0:rest};
+  const cut=(a,b)=>[bare(a.trim().split(/\s+/).at(-1)),bare(b.trim().split(/\s+/)[0])],sure=(x,y)=>words.has(x+y)||BOUND.test(y);
+  // 낱말 중간에서도 줄을 바꾸는 문서인가: 줄 사이에 걸친 낱말이나 조사가 확실히 보이는 비율로 정한다
+  let glue=0,gap=0;for(const p of pagesLines)for(let i=1;i<p.length;i++)if(KOE.test(p[i-1].t)&&KO.test(p[i].t))sure(...cut(p[i-1].t,p[i].t))?glue++:gap++;
+  const split=glue>(glue+gap)*.12&&(glue>1||gap<9&&glue>0);
+  // 앞 조각과 뒤 조각의 길이, 그리고 각각 문서의 다른 곳에 나온 낱말인지로 고른다(논문 200쪽의 글로 맞춘 규칙)
+  return(a,b)=>{if(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]$/.test(a)&&/^[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(b))return true;if(!KOE.test(a)||!KO.test(b))return false;if(trail)return true;const[x,y]=cut(a,b);if(sure(x,y))return true;if(!split)return false;
+    const X=words.has(x),Y=words.has(y);if(x.length===1)return!(X&&Y);if(x.length===2)return X?y.length===1&&!Y:!ENDS.test(x)||!Y;return y.length===1&&!X&&!ENDS.test(x)};
 }
 function toParas(lines,glued){
   const gaps=lines.slice(1).map((l,i)=>lines[i].y-l.y).filter(g=>g>0).sort((a,b)=>a-b),mid=gaps[gaps.length>>1]||0,out=[];let a=null;
@@ -207,7 +220,7 @@ async function pdfText(){
   for(const p of P){if(id!==job)throw Error('stale');all.push(toLines(await content(p),p));if(P.length>20&&p.n%10===0)say(`글자를 읽는 중… ${p.n}/${P.length}쪽`,true)}
   if(P.length>20)say('');
   const g=joiner(all);
-  all.forEach((l,i)=>P[i].paras=toParas(l,g));
+  all.forEach((l,i)=>P[i].paras=toParas(l,g));if(D){D.glue=g;const H=D.hist={};for(const l of all.flat()){const k=Math.round(l.h*2)/2;H[k]=(H[k]||0)+l.t.length}}
 }
 // 읽기용 화면을 만들고, 그 글자로 글자수를 세고 복사한다
 async function flowText(){
@@ -228,6 +241,32 @@ const hasText=()=>strings().length>0;
 function fillText(){
   if(!isPdf()||text.childNodes.length)return;
   for(const p of P){const s=el('div','rs');s.dataset.n=p.n;label(s,p.n);for(const t of p.paras){const q=el('p');q.textContent=t;s.append(q)}p.sec=s;text.append(s)}
+  const d=D,n=P.length,K=[];for(let a=0;a<n;a+=10)K.push([a,Math.min(n,a+10)]);if(K.length>1&&K.at(-1)[1]-K.at(-1)[0]<4){K.pop();K.at(-1)[1]=n}d.rich={K,done:[],q:Promise.resolve(),run:false};
+}
+// PDF 읽기: 먼저 글자만 이어 보여 주고, 보고 있는 곳부터 10쪽 안팎씩 제목·목록·표·그림을 되살린 모양으로 바꾼다
+const chunk=n=>D.rich.K.findIndex(([a,b])=>n>a&&n<=b),still=async d=>{for(let i=0;i<150&&D===d&&(drag||pinch||marking&&picked||!getSelection().isCollapsed);i++)await new Promise(r=>setTimeout(r,200))};
+function enrich(n){
+  const d=D,r=d.rich,k=chunk(n);if(k<0)return Promise.resolve();
+  return r.done[k]??=r.q=r.q.then(async()=>{
+    if(D!==d)return;const L=await lib();await script(at('p2d.js'));const S=P.slice(...r.K[k]);
+    const{model}=await P2d.model(S,{content,joiner,glue:d.glue,hist:{...d.hist},head:HEAD,OPS:L.OPS,scale:2,alive:()=>D===d,prog(){}}),H=await P2d.html(model,b=>{const u=URL.createObjectURL(new Blob([b]));(d.urls??=[]).push(u);return u});if(D!==d)return;
+    // 글자를 많이 잃었으면 바꾸지 않는다
+    const len=s=>s.replace(/\s/g,'').length,was=S.reduce((a,p)=>a+p.paras.reduce((x,t)=>x+len(t),0),0),now=[...H.values()].flat().reduce((a,e)=>a+len(e.textContent)+[...e.querySelectorAll?.('img')||[]].length*400,0);if(now<was*.7)return console.warn('읽기 모양을 되살리지 못한 쪽',r.K[k]);
+    await still(d);if(D!==d)return;const live=mode==='read'&&!text.hidden,keep=live?topText():null,h=hits[cur],ord=h?hits.filter((x,i)=>x.n===h.n&&i<cur).length:0;
+    for(const p of S){const f=H.get(p.n)||[];p.sec.replaceChildren(p.sec.firstChild,...f);p.rich=true}
+    corp=null;if(!live)return;keep?.();paintMarks();
+    if(h&&$('q').value){const t=target;await search(false);if(D!==d||!hits.length)return;const g=hits.map((x,i)=>[x,i]).filter(([x])=>x.n===h.n);cur=(g[Math.min(ord,g.length-1)]||[0,Math.max(0,hits.findIndex(x=>x.n>=h.n))])[1];$('hits').textContent=`${cur+1}/${hits.length}`;target=t&&hits[cur];paint();if(target)reveal()}
+  }).catch(e=>{if(D===d)console.error(e)});
+}
+// 화면 맨 위의 글을 기억했다가 내용이 바뀐 뒤 같은 높이에 다시 놓는 함수를 돌려준다
+function topText(){
+  const y=main.getBoundingClientRect().top+8,v=P.find(p=>p.sec.getBoundingClientRect().bottom>y);if(!v)return null;const c=s=>s.replace(/\s+/g,''),L=LEAF(v.sec),e=L.find(p=>p.getBoundingClientRect().bottom>y),R=(e||v.sec).getBoundingClientRect(),f=Math.max(0,(y-R.top)/(R.height||1)),t=e?c(e.textContent):'',i=Math.floor(t.length*f),k=t.slice(i,i+14),was=e?R.top+f*R.height:R.top;
+  return()=>{const N=k.length>3?[v,P[v.n-2]].filter(Boolean).flatMap(p=>LEAF(p.sec)).filter(p=>c(p.textContent).includes(k)):[],b=N[0];if(e?.isConnected&&!b){main.scrollTop+=e.getBoundingClientRect().top+f*e.getBoundingClientRect().height-was;return}
+    if(b){const s=c(b.textContent),r=b.getBoundingClientRect();main.scrollTop+=r.top+s.indexOf(k)/s.length*r.height-was}else{const r=v.sec.getBoundingClientRect();main.scrollTop+=r.top+(e?0:0)-Math.min(was,y)}}
+}
+async function richer(){
+  const d=D,r=d?.rich;if(!r||r.run||!isPdf())return;r.run=true;
+  try{while(D===d&&mode==='read'){const k=chunk(here()),far=P.length<=60?1e9:1;let b=-1;r.K.forEach((_,i)=>{if(!r.done[i]&&Math.abs(i-k)<=far&&(b<0||Math.abs(i-k)<Math.abs(b-k)))b=i});if(b<0)break;await enrich(r.K[b][0]+1);await new Promise(x=>setTimeout(x,60))}}finally{r.run=false}
 }
 
 /* ---------- 열기 ---------- */
@@ -919,12 +958,13 @@ $('tab').addEventListener('change',e=>{if(isE()){const x=D.book.toc[e.target.val
 function jump(n,id){const b=node(list().find(v=>v.n===n)),t=id&&[...b.querySelectorAll('[data-id]')].find(e=>e.dataset.id===id);if(t){main.scrollTop+=t.getBoundingClientRect().top-main.getBoundingClientRect().top-12;place()}else toPage(n)}
 main.addEventListener('click',e=>{const a=e.target.closest('a[data-go]');if(!a||marking)return;e.preventDefault();const [n,...i]=a.dataset.go.split('|');jump(+n,i.join('|'))});
 function place(){if(isX())$('tab').value=here();if(isE()){const n=here(),T=D.book.toc;let k=T.findLastIndex(x=>x.n<=n);if(k>=0&&T[k].n===n){const y=main.getBoundingClientRect().top+main.clientHeight*.35,b=node(list().find(v=>v.n===n));while(k>0&&T[k-1].n===n&&T[k].id){const t=b.querySelector(`[data-id="${CSS.escape(T[k].id)}"]`);if(t&&t.getBoundingClientRect().top<=y)break;k--}}$('tab').value=Math.max(0,k)}if(loaded()&&document.activeElement!==$('pg'))$('pg').value=here()}
-let sf;main.addEventListener('scroll',()=>{sf??=requestAnimationFrame(()=>{sf=null;place()})},{passive:true});
-async function setMode(m){
+let sf;main.addEventListener('scroll',()=>{sf??=requestAnimationFrame(()=>{sf=null;place();if(mode==='read'&&D?.rich&&!D.rich.run)richer()})},{passive:true});
+async function setMode(m,to){
   if(m===mode||!loaded())return;
   const n=here(),id=job;
-  if(m==='read'){try{await ensure()}catch{return}if(id!==job)return;if(isPdf()&&!hasText())return say('글자 정보가 없는 문서입니다(스캔 문서 등). 원본 보기와 반쪽보기만 할 수 있습니다.','brief');fillText()}
-  mode=m;fit=true;if(m!=='read')layout();show();toPage(n);if($('q').value)search(false);pump();
+  if(m==='read'){try{await ensure()}catch{return}if(id!==job)return;if(isPdf()&&!hasText())return say('글자 정보가 없는 문서입니다(스캔 문서 등). 원본 보기와 반쪽보기만 할 수 있습니다.','brief');fillText();
+    if(isPdf()){const w=setTimeout(()=>{if(id===job)say('표와 제목을 살펴보는 중…',true)},400);await Promise.race([enrich(to||n),new Promise(r=>setTimeout(r,5000))]);clearTimeout(w);if(id!==job)return;if($('msg').textContent==='표와 제목을 살펴보는 중…')say('')}}
+  mode=m;fit=true;if(m!=='read')layout();show();toPage(n);if($('q').value)search(false);pump();if(m==='read')richer();
 }
 
 /* ---------- 검색: 띄어쓰기와 대소문자를 무시한다 ---------- */
@@ -1109,6 +1149,7 @@ function find1(c,s,m){
 }
 function locate(c,m){
   if(!m.q)return null;const i=find1(c,m.q,m);if(i>=0)return[i,i+m.q.length];
+  {const B=/[\ue000-\uf8ff「」『』]/,w=m.q.replace(/[\ue000-\uf8ff「」『』]/g,'');if(w.length>1&&(w!==m.q||B.test(c.s))){if(!c.z){let s='';const x=[];for(let j=0;j<c.s.length;j++)if(!B.test(c.s[j])){s+=c.s[j];x.push(j)}c.z={s,x}}let b=-1,d=1e9;for(let j=c.z.s.indexOf(w),k=0;j>=0&&k++<3000;j=c.z.s.indexOf(w,j+1)){const e=Math.abs(spot(c,c.z.x[j]).u.n-m.n);if(e<d){d=e;b=j}}if(b>=0)return[c.z.x[b],c.z.x[b+w.length-1]+1]}}
   if(m.q.length<16)return null; // 쪽 사이에 각주가 끼는 등 글자가 이어지지 않으면 양 끝을 따로 찾는다
   const w=Math.min(24,m.q.length>>1),a=find1(c,m.q.slice(0,w),{...m,post:''}),b=find1(c,m.q.slice(-w),{...m,pre:''});
   return a>=0&&b>a&&b+w-a<m.q.length*1.5+600?[a,b+w]:null;
@@ -1416,7 +1457,7 @@ function posNow(){
   if(isV()){const t=D.media.currentTime,L=D.media.duration;return t>5&&!(isFinite(L)&&t>L-10)?{v:Math.floor(t)}:null}
   const y=main.getBoundingClientRect().top+TOPY,A=list();if(main.scrollTop<40)return mode==='page'?null:{m:mode,n:1,h:0,p:0,k:-1};
   let i=0;while(i<A.length-1&&node(A[i]).getBoundingClientRect().bottom<=y)i++;
-  const b=node(A[i]),R=b.getBoundingClientRect(),o={m:mode,n:A[i].n,h:A[i].k||0,p:+((y-R.top)/(R.height||1)).toFixed(4),k:-1};
+  const b=node(A[i]),R=b.getBoundingClientRect(),o={m:mode,n:A[i].n,h:A[i].k||0,p:+((y-R.top)/(R.height||1)).toFixed(4),k:-1};if(mode==='read'&&P[o.n-1]?.rich)o.r=1;
   if(!(isPdf()&&mode!=='read')){const L=LEAF(b),k=L.findIndex(e=>{const q=e.getBoundingClientRect();return q.height&&q.bottom>y});if(k>=0){const q=L[k].getBoundingClientRect();o.k=k;o.f=+Math.max(-3,(y-q.top)/q.height).toFixed(3)}}
   if(!fit){o.z=+zoom.toFixed(3);o.w=innerWidth;o.x=Math.round(main.scrollLeft)}else if(isX())o.x=Math.round(main.scrollLeft);
   return o;
@@ -1439,9 +1480,9 @@ async function resume(key,alive,skip){
   try{
     if(o?.v!==undefined&&isV()){D.media.currentTime=o.v;resumeBar(`지난번 ${D.snd?'듣던':'보던'} 곳(${clock(o.v)})입니다.`)}
     else if(o&&o.n<=P.length&&!isV()){
-      if(o.m!==mode&&!(o.m==='half'&&$('half').hidden)&&!(o.m==='read'&&isI()))await setMode(o.m);if(!alive())return;
+      if(o.m!==mode&&!(o.m==='half'&&$('half').hidden)&&!(o.m==='read'&&isI()))await setMode(o.m,o.n);if(!alive())return;
       if(o.z&&o.w===innerWidth&&mode===o.m){fit=false;setZoom(o.z)}
-      if(o.n>1||o.p>0||o.k>=0){goPos(o);if(o.x)main.scrollLeft=o.x;resumeBar(`지난번 읽던 곳${pn(o.n)?`(${pn(o.n).slice(0,24)})`:''}입니다.`)}
+      if(o.n>1||o.p>0||o.k>=0){if(mode==='read'&&isPdf()&&!P[o.n-1].rich!==!o.r)o.k=-1;goPos(o);if(o.x)main.scrollLeft=o.x;resumeBar(`지난번 읽던 곳${pn(o.n)?`(${pn(o.n).slice(0,24)})`:''}입니다.`)}
     }
   }catch(e){console.error(e)}
   if(alive()){clearTimeout(pt);pt=null;posKey=key;if(!isV())lastPos=o&&o.n<=P.length&&o.m===mode?o:null}

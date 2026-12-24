@@ -32,7 +32,7 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 
 Swipe the menu row sideways to see all buttons. Buttons that do not apply to a file are hidden.
 
-- **Reading** fits the text to your screen. **Original** shows the pages as they are.
+- **Reading** fits the text to your screen. **Original** shows the pages as they are. In a PDF, headings, lists, tables and pictures are rebuilt from where the letters and lines are. Swipe a wide table sideways. If a page looks wrong, use **Original**.
 - **Half page** splits a page that holds two pages side by side.
 - **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
