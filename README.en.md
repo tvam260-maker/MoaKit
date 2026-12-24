@@ -72,6 +72,8 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 **Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file.
 
+**Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Music and video are included only if you tick them. Importing never deletes what is already there. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
+
 ## 8. Install
 
 - **Android and computers**: open the address in Chrome and press **Install app**.
