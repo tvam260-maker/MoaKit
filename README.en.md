@@ -36,6 +36,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Half page** splits a page that holds two pages side by side.
 - **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back. The Back button of your phone goes back one step at a time, down to the home screen.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
+- **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
 - **Highlight**: swipe sideways over the text. Use ↑ ↓ to go from one highlight to the next.
 - **Read text**: press and hold, or draw a box, to read text inside a picture or a scan. It reads Korean, Hanja and English. Check numbers against the original.
 

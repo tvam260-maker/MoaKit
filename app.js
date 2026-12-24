@@ -489,7 +489,7 @@ async function textDlg(){
   const show=mine||!run?r:Job.rec;$('tp').style.width=pctOf(show)+'%';$('tp').parentNode.hidden=!show||show.model==='file';
   $('tset').hidden=run||!canAsr;$('tno').hidden=canAsr;$('tall').parentNode.hidden=!Q||Q.list.length<2;
   $('tgo').hidden=run||!canAsr;$('tgo').textContent=gen&&!r.done&&r.t>0?'이어서 받아쓰기':r?'처음부터 다시 받아쓰기':'받아쓰기 시작';$('tgo').classList.toggle('pick',!r?.done);$('tstop').hidden=$('tdark').hidden=!run;
-  $('tsee').disabled=!n;$('tsee').classList.toggle('pick',!!r?.done);$('tsrt').disabled=$('tcopy').disabled=$('tdel').disabled=!n||mine;
+  $('tsee').disabled=$('tqc').disabled=!n;$('tsee').classList.toggle('pick',!!r?.done);$('tsrt').disabled=$('tcopy').disabled=$('tdel').disabled=!n||mine;
   if(canAsr)try{await asrMod();const g=await Asr.gpu();await turboOpt();$('tgpu').hidden=!!g;$('tforget').hidden=run||!!Get||!(await Asr.kept('small')||await Asr.kept('base'));await prep(g,run)}catch(e){console.error(e)}
 }
 $('tbtn').addEventListener('click',()=>{if(!isV())return;$('tmsg').textContent='';$('tname').textContent=D.file.name;textDlg();$('tdlg').showModal()});
@@ -953,7 +953,7 @@ async function open(files,q){
     $('css').replaceChildren(...(d.css||[]));pages.className=text.className=d.kind+(d.kind==='docx'?' docx-wrapper':'');
     if(d.kind==='docx')counters();
     $('empty').hidden=true;$('bar').hidden=false;$('home').hidden=true;$('read').parentNode.scrollLeft=0;$('name').textContent=f.name+more;$('of').textContent='/ '+P.length;$('pg').max=P.length;$('nav').hidden=tabs();$('tab').hidden=!tabs();$('half').hidden=isE()&&!d.book.fixed;if(isE())$('tab').replaceChildren(...d.book.toc.map((x,i)=>{const o=el('option');o.value=i;o.textContent='\u2003'.repeat(Math.min(3,x.lv))+x.t;return o}));if(isX())$('tab').replaceChildren(...P.map(p=>{const o=el('option');o.value=p.n;o.textContent=p.name;return o}));
-    d.key=key;loadMarks(key);$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
+    d.key=key;loadMarks(key);dispatchEvent(new Event('moadoc'));$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
     if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(sb.length&&d.snd)await addText(sb[0],true);if(d.kind==='video'){if(!d.snd)innerSubs(d);loadText()}if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`종류가 다른 파일은 함께 열 수 없어 ${media.left}개는 열지 않았습니다.`,'brief');else if(d.failed)say(`그림 ${d.failed}장은 열지 못했습니다.`,'brief');
   }catch(e){
     if(!alive())return;if(e?.message==='cancel')return say('');console.error(e);
@@ -1614,6 +1614,53 @@ addEventListener('keydown',e=>{
 // 동영상은 화면 높이가 달라질 때도 꽉 차게 다시 맞춘다
 new ResizeObserver(()=>{if(fit&&(isV()||isI()&&isFull()))refit()}).observe(main);
 let wasW=innerWidth;addEventListener('resize',()=>{if(innerWidth===wasW)return;wasW=innerWidth;if(!loaded())return;clearTimeout(pt);pt=null;const o=lastPos;if(fit)setZoom(1);if(o&&!isV()&&o.m===mode)goPos(o);else if(fit&&!isV())main.scrollTop=0});
+
+// 질문 복사(qcopy.js)가 문서를 읽는 창구. 읽기만 하고 아무것도 보내지 않는다
+const askText=ps=>{let o='',tr=null,td=null;for(const p of ps){const c=p.cloneNode(true);c.querySelectorAll('.miss,rt,rp').forEach(e=>e.remove());const t=c.textContent.replace(/[ \t\u00a0]+/g,' ').trim();if(!t)continue;const r=p.closest('tr'),d=p.closest('td,th');o+=(o?r&&r===tr?d===td?' ':' | ':'\n':'')+t;tr=r;td=d}return o};
+const askSheet=s=>Xls.tsv({sheets:[s]}).split('\n').map(x=>x.replace(/\t+$/,'')).filter(x=>x).join('\n');
+const askToc=n=>isE()&&D.book.toc[n-P.length-1]; // 전자책·MD·HTML의 제목은 쪽 번호 다음 번호로 부른다
+// 질문 복사에 넣을 PDF 글: 표와 낫표를 되살린 글을 쪽마다 만든다. 화면은 바꾸지 않고, 그림은 그리지 않는다. 되살린 글에서 빠진 줄은 뒤에 붙인다
+const bareOf=s=>s.replace(/[\s\ue000-\uf8ff「」『』•\-–—|]/g,'');
+async function askRefine(ns,on,alive){
+  const d=D,out=new Map();if(!isPdf())return out;const C=[...new Set(ns.map(n=>Math.floor((n-1)/10)))],T=d.askT??={};let done=0;
+  for(const k of C){
+    if(D!==d||!alive())return null;const key=k+(full?'f':'');
+    const work=async()=>{try{
+      if(D!==d||!alive()||T[key])return;const L=await lib();await script(at('p2d.js'));const S=P.slice(k*10,k*10+10),none=()=>({promise:Promise.resolve()});
+      const W=S.map(p=>({n:p.n,p,page:new Proxy(p.page,{get:(t,x)=>{if(x==='render')return none;const v=t[x];return typeof v==='function'?v.bind(t):v}})}));
+      const{model}=await P2d.model(W,{content:q=>content(q.p),joiner,glue:d.glue,hist:d.hist&&{...d.hist},head:HEAD,OPS:L.OPS,scale:.2,alive:()=>D===d,prog(){}}),H=await P2d.html(model,()=>''),R=new Map(),seen={},LL=[],once=new Set();
+      for(const p of S){const l=toLines(await content(p),p).map(x=>x.t.replace(/\s+/g,' ').trim()).filter(Boolean);LL.push(l);for(const x of new Set(l.flatMap(x=>[x,x.replace(/\d+/g,'#')])))seen[x]=(seen[x]||0)+1}
+      const all=bareOf([...H.values()].flat().map(e=>e.textContent).join(''));
+      S.forEach((p,i)=>{const b=el('div');b.append(...H.get(p.n)||[]);const t=askText(LEAF(b)),miss=LL[i].filter(x=>{const s=bareOf(x);if(s.length<2||/^[\divxlc]+$/i.test(s)||all.includes(s)||once.has(x)||s.length<25&&seen[x]<3&&seen[x.replace(/\d+/g,'#')]>=3)return false;if(seen[x]>=3)once.add(x);return true});R.set(p.n,t+(miss.length?`${t?'\n':''}(그림 속 글자 등) ${miss.join(' / ')}`:''))});T[key]=R}catch(e){if(D===d)console.error(e)}};
+    const r=d.rich;await(r?r.q=r.q.then(work,work):d.askQ=(d.askQ||Promise.resolve()).then(work,work));
+    if(D!==d)return null;T[key]?.forEach((t,n)=>{if(t.trim())out.set(n,t)});on?.(++done,C.length);await new Promise(x=>setTimeout(x,20));
+  }
+  return out;
+}
+window.moa={refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=askToc(n);x?jump(x.n,x.id):toPage(n)},unfull:()=>setFull(false),
+  state:()=>({kind:D?.kind||'',key:D?mkey.slice(5):'',name:$('name').textContent,pages:P.length+(isE()?D.book.toc.length:0),here:D&&!isV()&&V.length?isE()?P.length+1+ +$('tab').value:here():1,full:isFull(),text:!!D&&!isI()&&!isV()}),
+  keepPlace(f){const o=loaded()&&!isV()?posNow():null;f();if(loaded()&&!isV()){if(fit)setZoom(1);if(o)goPos(o)}},
+  async page(){
+    const n=here(),name=pn(n);if(isX())return{n,name,t:askSheet(D.book.sheets[n-1])};
+    if(isPdf()){if(!full){const p=P[n-1],id=job,l=toLines(await content(p),p);if(id!==job)throw Error('stale');return{n,name,t:toParas(l,joiner([l])).join('\n')}}await ensure();return{n,name,t:P[n-1].paras.join('\n')}}
+    const b=mode==='read'?P[n-1].sec:P[n-1].node,L=LEAF(b);if(!isE())return{n,name,t:askText(L)};
+    // 전자책·MD·HTML: 한 장이 길면 지금 보는 제목 아래만 고른다
+    place();const T=D.book.toc,k=+$('tab').value,x=T[k],box=node(list().find(v=>v.n===n)),at=i=>[...box.querySelectorAll('[data-id]')].find(e=>e.dataset.id===i),LL=LEAF(box);if(!x||x.n!==n)return{n,name,t:askText(LL)};
+    const a=x.id&&at(x.id),y=T.slice(k+1).find(z=>z.n===n&&z.id&&(z.lv||0)<=(x.lv||0)),z=y&&at(y.id),before=(p,q)=>!!(p.compareDocumentPosition(q)&4);
+    const S=LL.filter(p=>(!a||p===a||p.contains(a)||a.contains(p)||before(a,p))&&(!z||p!==z&&!z.contains(p)&&!p.contains(z)&&before(p,z)));return{n:P.length+1+k,name:x.t||name,t:askText(S.length?S:LL)};
+  },
+  async all(){
+    if(isX())return D.book.sheets.map((s,i)=>({n:i+1,name:pn(i+1),t:askSheet(s)}));
+    await ensure();if(isPdf())return P.map(p=>({n:p.n,name:pn(p.n),t:p.paras.join('\n')}));
+    if(isE())return[...text.children].flatMap(s=>{const n=+s.dataset.n||1,T=D.book.toc.map((x,k)=>({x,k})).filter(o=>o.x.n===n),out=[];let i=-1,cur={n,L:[]};out.push(cur);
+      const next=()=>{i++;cur={n:P.length+1+T[i].k,L:[]};out.push(cur)};while(T[i+1]&&!T[i+1].x.id)next();const ids=new Map([...s.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]));
+      for(const p of LEAF(s)){for(;;){const o=T[i+1];if(!o)break;const e=ids.get(o.x.id);if(e&&!(e===p||e.contains(p)||p.contains(e)||e.compareDocumentPosition(p)&4))break;next()}cur.L.push(p)}
+      return out.map(o=>({n:o.n,t:askText(o.L)}))});
+    return[...text.children].map(s=>({n:+s.dataset.n||1,name:pn(+s.dataset.n||1),t:askText(LEAF(s))}));
+  }};
+// 받아쓴 글: 읽기만 한다. w초를 주면 지금 듣는 곳의 앞뒤만 준다
+window.moa.cues=w=>{if(!isV()||!T?.cues.length)return'';const t=D.media.currentTime;return T.cues.filter(c=>!w||c.e>=t-w&&c.s<=t+w).map(c=>`[${clock(c.s)}] ${c.t}`).join('\n')};
+$('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 
 // 뒤로 가기: 앱을 닫지 않고 겹쳐 연 것부터 하나씩 닫는다. 겹친 수만큼 방문 기록을 쌓아 두고, 단추로 닫으면 기록도 줄인다
 if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
