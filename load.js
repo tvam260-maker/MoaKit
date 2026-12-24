@@ -1,0 +1,8 @@
+// 언어에 맞는 코드를 순서대로 불러온다. 영어판(en/)은 i18n/tr.mjs가 한국어 원본에서 만든다
+(()=>{const en=window.UILANG==='en',d=en?'en/':'',pwa=document.currentScript.dataset.pwa,b=document.getElementById('langb');
+if(b){b.textContent=en?'한국어':'English';b.lang=en?'ko':'en';b.addEventListener('click',()=>{const l=en?'ko':'en';try{localStorage.setItem('uilang',l)}catch{window.name='lang:'+l}location.reload()})}
+if(en&&pwa)document.querySelector('link[rel=manifest]')?.setAttribute('href','manifest-en.webmanifest');
+const S=(en?['ui.js']:[]).concat(['parser.js','xlsx.js','pptx.js','epub.js','web.js','sub.js','emb.js','aud.js']),M=['app.js'].concat(pwa?['pwa.js']:[]);
+document.write(S.map(f=>`<script src="${d+f}"><\/script>`).join('')+M.map(f=>`<script type="module" src="${d+f}"><\/script>`).join(''));
+// 위 방식이 막힌 곳에서는 하나씩 붙인다
+addEventListener('DOMContentLoaded',()=>{if(typeof Hwp!=='undefined')return;for(const f of[...S,...M]){const e=document.createElement('script');if(M.includes(f))e.type='module';e.async=false;e.src=d+f;document.body.append(e)}})})();
