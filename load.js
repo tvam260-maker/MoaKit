@@ -1,6 +1,7 @@
+// 녹음 단추(rec.js)는 녹음 시험판(rec.html)을 한 번 연 브라우저에서만 기본 화면에도 나온다
 // qcopy.js는 두 언어를 함께 담은 파일 하나다
 // 언어에 맞는 코드를 순서대로 불러온다. 영어판(en/)은 i18n/tr.mjs가 한국어 원본에서 만든다
-(()=>{const en=window.UILANG==='en',d=en?'en/':'',pwa=document.currentScript.dataset.pwa,rec=document.currentScript.dataset.rec,b=document.getElementById('langb');
+(()=>{const en=window.UILANG==='en',d=en?'en/':'',pwa=document.currentScript.dataset.pwa,rec=document.currentScript.dataset.rec||pwa&&(()=>{try{return localStorage.getItem('recon')==='1'}catch{return false}})(),b=document.getElementById('langb');
 if(b){b.textContent=en?'한국어':'English';b.lang=en?'ko':'en';b.addEventListener('click',()=>{const l=en?'ko':'en';try{localStorage.setItem('uilang',l)}catch{window.name='lang:'+l}location.reload()})}
 if(en&&pwa)document.querySelector('link[rel=manifest]')?.setAttribute('href','manifest-en.webmanifest');
 const S=(en?['ui.js']:[]).concat(['parser.js','xlsx.js','pptx.js','epub.js','web.js','sub.js','emb.js','aud.js']),M=['app.js','qcopy.js','side.js'].concat(pwa?['pwa.js']:[],rec?['rec.js']:[]);

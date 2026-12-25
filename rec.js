@@ -7,6 +7,7 @@ const two=n=>String(n).padStart(2,'0'),clock=s=>{s=Math.floor(s);return(s>=3600?
 const db=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('viewer',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('kv',mode),x=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(x?.result)};t.onabort=t.onerror=()=>{o.result.close();no(t.error)}}});
 const get=k=>db('readonly',s=>s.get(k)),put=(k,v)=>db('readwrite',s=>s.put(v,k)),wipe=m=>db('readwrite',s=>{for(let i=0;i<m.n;i++)s.delete('rec:'+i);s.delete('rec')});
 const can=!!navigator.mediaDevices?.getDisplayMedia&&'AudioWorkletNode'in window&&(()=>{try{return top===self}catch{return false}})();
+const flag=v=>{try{v?localStorage.setItem('recon','1'):localStorage.removeItem('recon')}catch{}},trial=/\/rec\.html$/.test(location.pathname);
 let R=null; // 녹음 중인 상태
 
 const css=el('style');css.textContent=`#recb{grid-column:1/-1}#empty>#rech{grid-column:1/-1;order:1;min-height:56px;border-radius:16px}.sided #empty>#rech{display:none}
@@ -20,7 +21,8 @@ const dlg=el('dialog');dlg.id='recd';dlg.setAttribute('aria-labelledby','rech2')
 const bar=el('div');bar.id='recbar';bar.hidden=true;const dot=el('i'),time=el('span'),lev=el('span'),lb=el('b'),warn=el('span'),hold=el('button','',''),stopB=el('button','pick',T('멈추고 저장','Stop and save'));time.id='rect';lev.id='recl';warn.id='recw';warn.setAttribute('role','status');lev.append(lb);hold.type=stopB.type='button';bar.append(dot,time,lev,warn,hold,stopB);document.body.append(bar);
 const btn=(t,f,c)=>{const b=el('button',c,t);b.type='button';b.addEventListener('click',f);return b},head=t=>{const h=el('h2','',t);h.id='rech2';return h},show=(...x)=>{dlg.replaceChildren(...x);if(!dlg.open)dlg.showModal()},shut=()=>dlg.close();
 
-if(M){
+if(trial&&can)flag(true); // 이 브라우저의 기본 화면에도 단추를 낸다
+if(M&&(can||trial)){
   const a=btn(T('PC 소리 녹음','Record PC audio'),ask);a.id='recb';document.querySelector('#side .stop')?.append(a);
   const h=btn(T('PC 소리 녹음','Record PC audio'),ask);h.id='rech';$('newnote').before(h);
   hold.addEventListener('click',()=>{if(!R)return;R.hold=!R.hold;R.quiet=0;draw()});stopB.addEventListener('click',()=>finish());
@@ -34,7 +36,7 @@ function ask(){
   const d=new Date(),n=el('input'),l=el('label','',T('제목','Title')),o=el('ol');n.id='recn';n.type='text';n.maxLength=80;n.value=T('녹음','Recording')+` ${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}`;l.append(n);
   for(const t of[T('"녹음 시작"을 누르면 브라우저가 공유할 곳을 묻습니다.','Press "Start recording". The browser asks what to share.'),T('소리가 나는 탭을 고르는 것이 가장 깨끗합니다. 다른 프로그램의 소리는 "전체 화면"을 고릅니다.','Choosing the tab that plays the sound is cleanest. For other programs, choose the entire screen.'),T('그 창에서 오디오 공유를 켭니다. 켜지 않으면 녹음되지 않습니다.','Turn on audio sharing in that window. Without it nothing is recorded.')])o.append(el('li','',t));
   show(head(T('PC 소리 녹음','Record PC audio')),l,o,el('p','warn',T('녹음할 권리가 있는 소리만 녹음하십시오. 회의나 통화는 참여자에게 먼저 알리십시오. 녹음을 금지하는 서비스가 있으니 이용약관을 확인하십시오.','Record only what you have the right to record. Tell the people in a meeting or call first. Some services forbid recording, so check their terms.')),
-    el('p','',T('화면은 저장하지 않습니다. 소리는 이 브라우저 안에만 저장되며, 한 시간에 약 170MB를 씁니다.','The picture is not saved. The sound stays in this browser and takes about 170 MB an hour.')),btn(T('녹음 시작','Start recording'),()=>start(n.value),'pick'),btn(T('닫기','Close'),shut));
+    el('p','',T('화면은 저장하지 않습니다. 소리는 이 브라우저 안에만 저장되며, 한 시간에 약 170MB를 씁니다.','The picture is not saved. The sound stays in this browser and takes about 170 MB an hour.')),btn(T('녹음 시작','Start recording'),()=>start(n.value),'pick'),btn(T('닫기','Close'),shut),...(trial?[]:[btn(T('녹음 단추 숨기기','Hide the record button'),()=>{flag(false);$('recb')?.remove();$('rech')?.remove();shut()})]));
 }
 const fail=t=>show(head(T('녹음하지 못했습니다','Could not record')),el('p','',t),btn(T('다시 하기','Try again'),ask,'pick'),btn(T('닫기','Close'),shut));
 
