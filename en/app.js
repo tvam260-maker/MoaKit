@@ -48,19 +48,19 @@ function setZoom(z){
 }
 
 /* ---------- 원본 쪽 그리기: 화면 근처 쪽만 그리고 멀어지면 지운다 ---------- */
-let rt,busy=false;
+let rt,busy=-1;
 const later=()=>{clearTimeout(rt);rt=setTimeout(pump,180)};
 const io=new IntersectionObserver(es=>{for(const e of es){const p=V[e.target.dataset.i];if(!p||p.box!==e.target)continue;p.near=e.isIntersecting;if(!p.near)drop(p)}pump()},{root:main,rootMargin:'80% 0px'});
 function drop(p){if(!p.page)return;if(p.cv){p.cv.width=p.cv.height=0;p.cv=null}p.scale=0;p.tl=p.inner=null;p.box.replaceChildren()}
 const want=p=>Math.min(zoom*p.f*PX*Math.min(devicePixelRatio||1,3),Math.sqrt(12e6/(p.w/PX*p.vp.height)));
 async function pump(){
-  if(busy||mode==='read'||!isPdf())return;busy=true;const id=job;
+  if(busy===job||mode==='read'||!isPdf())return;const id=busy=job;
   try{for(;;){
     const mid=main.getBoundingClientRect().top+main.clientHeight/2,c=V.filter(p=>p.near&&!p.bad&&Math.abs(p.scale/want(p)-1)>.02);
     if(!c.length||id!==job||mode==='read')break;
     const dist=p=>{const r=p.box.getBoundingClientRect();return Math.max(r.top-mid,mid-r.bottom,0)};
     await draw(c.reduce((a,b)=>dist(b)<dist(a)?b:a),id).catch(e=>console.error(e));
-  }}finally{busy=false}
+  }}finally{if(busy===id)busy=-1}
   if(id!==job)pump();
 }
 async function draw(p,id){
