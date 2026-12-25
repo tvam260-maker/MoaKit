@@ -853,7 +853,7 @@ $('vfile').addEventListener('change',async ev=>{
     await script(at('en/move.js'));const z=await Move.read(f),o=z.data;
     // 주목 표시: 같은 문서의 표시를 더한다
     const sig=m=>JSON.stringify([m.n,m.q,m.pre,m.post,m.time,m.rect]);
-    for(const[k,v]of Object.entries(obj(o.marks))){if(!k||k.length>300)continue;let a=[];try{a=arr(JSON.parse(store.get('mark:'+k)||'[]'))}catch{}const S=new Set(a.map(sig)),add=arr(v).filter(m=>m&&typeof m==='object'&&typeof m.n==='number'&&!S.has(sig(m)));if(add.length&&put('mark:'+k,JSON.stringify([...a,...add])))got.mark+=add.length}
+    for(const[k,v]of Object.entries(obj(o.marks))){if(!k||k.length>300)continue;let a=[];try{a=arr(JSON.parse(store.get('mark:'+k)||'[]'))}catch{}const S=new Set(a.map(sig)),add=arr(v).filter(m=>m&&typeof m==='object'&&typeof m.n==='number'&&!S.has(sig(m)));let mm=0;for(const m of arr(v))if(typeof m?.memo==='string'&&m.memo){const y=a.find(o=>sig(o)===sig(m));if(y&&!(y.memo||'').includes(m.memo)){y.memo=y.memo?y.memo+'\n'+m.memo:m.memo;mm++}}if((add.length||mm)&&put('mark:'+k,JSON.stringify([...a,...add])))got.mark+=add.length+mm}
     // 읽던 위치: 나중에 읽은 쪽을 남긴다
     {const a=posAll();for(const[k,v]of Object.entries(obj(o.pos)))if(k.length<=300&&v&&typeof v==='object'&&num(v.t)>(a[k]?.t||0)){a[k]=v;got.pos++}const K=Object.keys(a);if(K.length>200)K.sort((x,y)=>a[x].t-a[y].t).slice(0,K.length-200).forEach(k=>delete a[k]);if(got.pos)put('pos',JSON.stringify(a))}
     {const a=dirs(),b=arr(o.dirs).filter(x=>x&&typeof x.f==='string'&&typeof x.d==='string'&&num(x.i)&&num(x.n)&&!a.some(y=>x.d?y.d===x.d:y.f===x.f));if(b.length)put('dirs',JSON.stringify([...a,...b].slice(0,30)))}
@@ -1194,7 +1194,7 @@ function loadMarks(k){mkey='mark:'+k;hist=[];corp=null;picked=null;going=null;$(
 function save(){
   try{if(marks.length)localStorage.setItem(mkey,JSON.stringify(marks));else localStorage.removeItem(mkey);saveOk=true}
   catch{if(saveOk)say("This browser cannot save highlights. They are lost when you close the document, so copy the list.");saveOk=false}
-  count();paintMarks();
+  count();paintMarks();dispatchEvent(new Event('moasave'));
 }
 function change(f){hist.push(JSON.stringify(marks));if(hist.length>50)hist.shift();f();save()}
 function count(){$('mnow').hidden=!isV();$('mn').textContent=marks.length?`Highlights: ${marks.length}`:isV()?"Scenes to see again":"Swipe to mark";for(const i of['mprev','mnext','mlist'])$(i).disabled=!marks.length;$('mundo').disabled=!hist.length}
@@ -1241,9 +1241,9 @@ function ranges(m){
 }
 function put(name,list,w){if(!window.Highlight||!CSS.highlights)return;const x=new Highlight(...list);x.priority=w;CSS.highlights.set(name,x)}
 function paintMarks(){
-  if(!D)return;put('mark',marks.flatMap(ranges),0);
+  if(!D)return;put('mark',marks.flatMap(ranges),0);put('memo',marks.filter(m=>m.memo).flatMap(ranges),1);
   document.querySelectorAll('.rm').forEach(e=>e.remove());
-  if(flat())for(const m of marks)if(m.rect)for(const v of V)if(v.n===m.n&&v.inner)v.inner.append(area(seen(m)));
+  if(flat())for(const m of marks)if(m.rect)for(const v of V)if(v.n===m.n&&v.inner){const e=area(seen(m));e.classList.toggle('memo',!!m.memo);v.inner.append(e)}
 }
 function area([x,y,w,h]){const e=el('div','rm');e.style.cssText=`left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%`;return e}
 
@@ -1264,10 +1264,10 @@ function words(c,i,j){while(i>0&&joined(c,i))i--;while(j<c.s.length&&joined(c,j)
 function raw(c,i,j){let t='';for(let k=i;k<j;k++){const a=spot(c,k);if(k>i&&!joined(c,k))t+=' ';t+=a.u.strs[a.k][a.o]}return t}
 function add(c,i,j){
   if(j<=i)return;
-  change(()=>{
+  const memo=[];change(()=>{
     // 겹치거나 맞닿은 표시는 하나로 합친다
-    marks=marks.filter(m=>{if(!m.q||flat()&&m.n!==c.units[0].n)return true;const l=locate(c,m);if(!l||l[1]<i||l[0]>j)return true;i=Math.min(i,l[0]);j=Math.max(j,l[1]);return false});
-    marks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n:spot(c,i).u.n,q:c.s.slice(i,j),pre:c.s.slice(Math.max(0,i-24),i),post:c.s.slice(j,j+24),t:raw(c,i,j)});
+    marks=marks.filter(m=>{if(!m.q||flat()&&m.n!==c.units[0].n)return true;const l=locate(c,m);if(!l||l[1]<i||l[0]>j)return true;i=Math.min(i,l[0]);j=Math.max(j,l[1]);if(m.memo)memo.push(m.memo);return false});
+    marks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n:spot(c,i).u.n,q:c.s.slice(i,j),pre:c.s.slice(Math.max(0,i-24),i),post:c.s.slice(j,j+24),t:raw(c,i,j),...(memo.length?{memo:memo.join('\n')}:{})});
   });
 }
 function setMarking(on){if(on)setPicking(false);marking=on;document.body.classList.toggle('marking',on);$('mark').setAttribute('aria-pressed',on);$('mbar').hidden=!on;$('mpop').hidden=true;drag=null;put('draw',[],2);count();if(on&&!saveOk)save()}
@@ -1305,7 +1305,7 @@ main.addEventListener('pointerup',e=>{
   if(isFull()||Math.hypot(e.clientX-g.x,e.clientY-g.y)>12)return;
   let m;if(g.v){const b=g.v.inner.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;m=marks.findLast(m=>{if(!m.rect||m.n!==g.v.n)return false;const q=seen(m);return x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3]})}
   else m=marks.find(m=>ranges(m).some(r=>[...r.getClientRects()].some(q=>e.clientX>=q.left-2&&e.clientX<=q.right+2&&e.clientY>=q.top-2&&e.clientY<=q.bottom+2)));
-  if(m){picked=m.id;$('mtxt').textContent=m.t||"Picture area";$('mpop').hidden=false}
+  if(m){picked=m.id;$('mtxt').textContent=m.t||"Picture area";$('mpop').hidden=false;dispatchEvent(new Event('moapick'))}
 });
 main.addEventListener('click',e=>{if(marking&&e.target.closest('a')){e.preventDefault();e.stopPropagation()}},true);
 main.addEventListener('contextmenu',e=>{if(marking)e.preventDefault()});
@@ -1340,12 +1340,12 @@ $('mprev').addEventListener('click',()=>hop(-1));$('mnext').addEventListener('cl
 async function listMarks(){
   const l=await order();$('mh').textContent=`Highlights: ${l.length}`;$('mclear').textContent="Delete all";$('mclear').dataset.sure='';
   $('ml').replaceChildren(...l.map(m=>{const li=el('li'),go=el('button','mgo'),x=el('button','mx'),n=el('b');n.textContent=pn(m.n);go.append(n,document.createTextNode(m.t||"Picture area"));x.textContent="Delete";x.ariaLabel=pn(m.n)+": delete highlight";
-    go.addEventListener('click',()=>{$('mdlg').close();visit(m)});x.addEventListener('click',()=>{change(()=>marks=marks.filter(y=>y.id!==m.id));listMarks()});li.append(go,x);return li}));
+    go.addEventListener('click',()=>{$('mdlg').close();visit(m)});x.addEventListener('click',()=>{change(()=>marks=marks.filter(y=>y.id!==m.id));listMarks()});li.dataset.id=m.id;li.append(go,x);return li}));dispatchEvent(new Event('moalist'));
 }
 $('mlist').addEventListener('click',async()=>{await listMarks();$('mdlg').showModal()});
 $('mdx').addEventListener('click',()=>$('mdlg').close());$('mdlg').addEventListener('click',e=>{if(e.target===$('mdlg'))$('mdlg').close()});
 $('mclear').addEventListener('click',()=>{const b=$('mclear');if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Press again to delete all";return}change(()=>marks=[]);$('mdlg').close();say("All deleted. Press \"Undo\" to bring them back.",'brief')});
-$('mcopy').addEventListener('click',async()=>{const l=await order();try{await navigator.clipboard.writeText($('name').textContent+'\n'+l.map(m=>isV()?m.t:`[${pn(m.n)}] ${m.t||"Picture area"}`).join('\n'));$('mcopy').textContent="Copied"}catch{$('mcopy').textContent="Copying was blocked"}setTimeout(()=>$('mcopy').textContent="Copy list",1500)});
+$('mcopy').addEventListener('click',async()=>{const l=await order();try{await navigator.clipboard.writeText($('name').textContent+'\n'+l.map(m=>(isV()?m.t:`[${pn(m.n)}] ${m.t||"Picture area"}`)+(m.memo?'\n  → '+m.memo.replace(/\n/g,'\n    '):'')).join('\n'));$('mcopy').textContent="Copied"}catch{$('mcopy').textContent="Copying was blocked"}setTimeout(()=>$('mcopy').textContent="Copy list",1500)});
 
 /* ---------- 글자 추출(OCR) ----------
    누를 때만, 고른 영역만 이 기기 안에서 인식한다. 엔진과 언어 데이터도 이때 처음 받는다. */
@@ -1633,7 +1633,25 @@ if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
 
 window.openFiles=open;
 // 넓은 화면의 자료 목록(side.js)이 쓴다
-window.moaSide={open,playAt,clock,pct:pctOf,isSub:n=>Sub.isName(n),get D(){return D},get Q(){return Q},get T(){return D?T:null},get Job(){return Job},get key(){return D&&mkey?mkey.slice(5):''},get now(){return !D?null:Q?Q.list[Q.i][0]:isV()?D.file:source?.[0]||null}};async function shelfRead(id){
+window.moaSide={open,playAt,clock,pct:pctOf,isSub:n=>Sub.isName(n),get D(){return D},get Q(){return Q},get T(){return D?T:null},get Job(){return Job},get key(){return D&&mkey?mkey.slice(5):''},get now(){return !D?null:Q?Q.list[Q.i][0]:isV()?D.file:source?.[0]||null}};
+async function markText(){
+  const id=job;if(!isPdf())return[corpora()[0]];const o=[];
+  for(const p of P){await content(p);if(id!==job)return null;const c=pageCorpus(p.n);if(c?.s)o.push(c);if(p.n%10===0)await new Promise(r=>setTimeout(r))}return o;
+}
+function markFind(C,m){
+  if(!m?.q||typeof m.q!=='string')return null;const pre=m.pre||'',post=m.post||'',N=m.q.length;let best=null,k=0;
+  for(const c of C)for(let i=c.s.indexOf(m.q);i>=0&&k++<3000;i=c.s.indexOf(m.q,i+1)){
+    let a=0,b=0;while(a<pre.length&&c.s[i-1-a]===pre[pre.length-1-a])a++;while(b<post.length&&c.s[i+N+b]===post[b])b++;
+    const v=a+b,d=Math.abs(spot(c,i).u.n-m.n);if(!best||v>best.v||v===best.v&&d<best.d)best={c,i,j:i+N,v,d};
+  }
+  if(!best&&N>=30)L:for(const w of[Math.min(24,N>>1),12])for(const c of C)for(let i=c.s.indexOf(m.q.slice(0,w));i>=0;i=c.s.indexOf(m.q.slice(0,w),i+1)){const j=c.s.indexOf(m.q.slice(-w),i+w)+w;if(j>=i+2*w&&j-i>N*.6&&j-i<N*1.5+20){best={c,i,j,v:0,d:0,part:true};break L}}
+  return best&&N+best.v>=Math.min(20,N+pre.length+post.length)&&N+best.v>=6?{...best,sure:N+best.v}:null;
+}
+const markAt=(m,f)=>({...m,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n:spot(f.c,f.i).u.n,q:f.c.s.slice(f.i,f.j),pre:f.c.s.slice(Math.max(0,f.i-24),f.i),post:f.c.s.slice(f.j,f.j+24),t:f.part?raw(f.c,f.i,f.j):m.t});
+window.moaMark={text:markText,find:markFind,at:markAt,all:lsMarks,pn,get list(){return marks},get picked(){return picked},get key(){return D&&mkey?mkey.slice(5):''},get docs(){return docs},get ok(){return!!D&&!isI()&&!isV()},get pages(){return isPdf()?P.length:0},
+  memo(id,t){if(!marks.some(m=>m.id===id&&(m.memo||'')!==t))return;change(()=>marks=marks.map(m=>{if(m.id!==id)return m;const{memo,...r}=m;return t?{...r,memo:t}:r}));if($('mdlg').open)listMarks()},
+  add(L){L=L.filter(x=>!marks.some(m=>m.n===x.n&&m.q===x.q&&m.pre===x.pre));if(L.length)change(()=>marks.push(...L));return L.length}};
+async function shelfRead(id){
   const v=await idb('d'+id);if(!v)throw Error('none');const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m})),w=F.filter(x=>Web.typeOf(x.name)),f=w.length===1?w[0]:F[0];
   if(sniff(new Uint8Array(await f.slice(0,64).arrayBuffer()),f.name))return{pages:[]};
   const buf=await f.arrayBuffer(),b=new Uint8Array(buf);let d;
