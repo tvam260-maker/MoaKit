@@ -1648,7 +1648,7 @@ function markFind(C,m){
   return best&&N+best.v>=Math.min(20,N+pre.length+post.length)&&N+best.v>=6?{...best,sure:N+best.v}:null;
 }
 const markAt=(m,f)=>({...m,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n:spot(f.c,f.i).u.n,q:f.c.s.slice(f.i,f.j),pre:f.c.s.slice(Math.max(0,f.i-24),f.i),post:f.c.s.slice(f.j,f.j+24),t:f.part?raw(f.c,f.i,f.j):m.t});
-window.moaMark={text:markText,find:markFind,at:markAt,all:lsMarks,pn,get list(){return marks},get picked(){return picked},get key(){return D&&mkey?mkey.slice(5):''},get docs(){return docs},get ok(){return!!D&&!isI()&&!isV()},get pages(){return isPdf()?P.length:0},
+window.moaMark={get kind(){return D?.kind||''},get file(){return source?.[0]},load:f=>script(at(f)),offer,stem,parse:b=>Hwp.parse(b),text:markText,find:markFind,at:markAt,all:lsMarks,pn,get list(){return marks},get picked(){return picked},get key(){return D&&mkey?mkey.slice(5):''},get docs(){return docs},get ok(){return!!D&&!isI()&&!isV()},get pages(){return isPdf()?P.length:0},
   memo(id,t){if(!marks.some(m=>m.id===id&&(m.memo||'')!==t))return;change(()=>marks=marks.map(m=>{if(m.id!==id)return m;const{memo,...r}=m;return t?{...r,memo:t}:r}));if($('mdlg').open)listMarks()},
   add(L){L=L.filter(x=>!marks.some(m=>m.n===x.n&&m.q===x.q&&m.pre===x.pre));if(L.length)change(()=>marks.push(...L));return L.length}};
 async function shelfRead(id){

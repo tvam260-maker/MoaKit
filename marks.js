@@ -27,6 +27,21 @@ if(A&&$('mpop')){
   addEventListener('moapick',()=>{const m=A.list.find(x=>x.id===A.picked);if(!m)return;pop.textContent=word(m);if(m.memo)$('mtxt').textContent=m.memo.replace(/\s+/g,' ')});
   addEventListener('moalist',()=>{for(const li of $('ml').children){const m=A.list.find(x=>x.id===li.dataset.id);if(!m)continue;const b=el('button','mx',word(m));b.type='button';b.addEventListener('click',()=>edit(m.id));li.lastChild.before(b);if(m.memo)li.append(el('p','mm',m.memo))}});
 
+  /* ---------- Word 메모로 저장 ---------- */
+  const wb=btn('mword',T('Word 메모로 저장','Save as Word comments'));$('mcopy').before(wb);let making=false;
+  addEventListener('moalist',()=>{wb.hidden=!/^(docx|hwp)$/.test(A.kind)||!A.list.length;if(!making)wb.textContent=T('Word 메모로 저장','Save as Word comments')});
+  wb.addEventListener('click',async()=>{
+    const f=A.file,key=A.key,L=A.list,hwp=A.kind==='hwp';if(!f||making)return;making=true;wb.disabled=true;wb.textContent=T('만드는 중…','Working…');
+    try{
+      await A.load('lib/jszip.min.js');await A.load('wmemo.js');let buf=await f.arrayBuffer();
+      if(hwp){await A.load('lib/pako.min.js');await A.load((en?'en/':'')+'conv.js');buf=await(await Conv.docx(await A.parse(buf),A.stem(f.name))).blob.arrayBuffer()}
+      const C=await A.text(),all=C.reduce((n,c)=>n+c.s.length,0)||1,M=L.map(m=>{const x=A.find(C,m);return{...m,at:x?x.i/all:0}}),r=await WMemo.make(buf,M,T('모아킷','MoaKit'));if(key!==A.key)return;
+      if(!r.put){wb.textContent=T('표시한 자리를 찾지 못했습니다','Could not locate the highlights');return}
+      $('mdlg').close();const n=r.lost.length;
+      await A.offer({blob:r.blob,ext:'docx',only:true},A.stem(f.name)+T('_메모','_comments'),T(`표시 ${r.put}곳을 형광펜으로, 메모 ${r.memos}개를 Word 메모로 넣은 사본입니다. 원본은 그대로 있습니다.`,`A copy with ${r.put} highlight${r.put>1?'s':''} and ${r.memos} Word comment${r.memos===1?'':'s'}. The original is unchanged.`)+(hwp?T(' 한글 문서는 Word 문서로 바꾸었으므로 모양이 조금 다를 수 있습니다.',' The Hangul document was converted to Word, so its layout may differ.'):'')+(n?T(` ${n}곳은 글상자, 각주, 그림 등에 있어 넣지 못했습니다.`,` ${n} could not be placed (text boxes, footnotes or images).`):''));
+    }catch(e){console.error(e);wb.textContent=T('만들지 못했습니다','Could not create the file')}finally{making=false;wb.disabled=false}
+  });
+
   /* ---------- 예전 판의 표시 ---------- */
   // 표시에는 파일 이름이 없으므로, 안내에 보일 이름을 따로 적어 둔다
   const name=()=>{const n=$('name').textContent,k=A.key;if(!k||!A.list.length)return;const o=get('mnames',{});if(o[k]===n)return;delete o[k];o[k]=n;const K=Object.keys(o);for(const x of K.slice(0,Math.max(0,K.length-300)))delete o[x];put('mnames',o)};
