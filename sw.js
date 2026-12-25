@@ -1,5 +1,5 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
-const VERSION='3112eee15f',CACHE='app-'+VERSION,LATER='later';
+const VERSION='30655260a2',CACHE='app-'+VERSION,LATER='later';
 const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js"];
 // Word 표시 모듈은 미리 받아 두고(실패해도 설치는 된다), OCR·HEIC·TIFF 모듈은 처음 쓸 때 저장한다
 const EXTRA=['https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js'];

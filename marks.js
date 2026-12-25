@@ -7,7 +7,7 @@ const btn=(id,t)=>{const b=el('button','',t);b.type='button';b.id=id;return b};
 const AUTO=100; // 이보다 쪽이 많은 PDF는 단추를 눌렀을 때만 찾는다
 
 if(A&&$('mpop')){
-  const css=el('style');css.textContent=`::highlight(memo){text-decoration:underline 2px #3f7d00}.rm.memo{border-bottom:3px solid #3f7d00}
+  const css=el('style');css.textContent=`#mbar #mn{flex:1 0 auto;white-space:nowrap}::highlight(memo){text-decoration:underline 2px #3f7d00}.rm.memo{border-bottom:3px solid #3f7d00}
 #ml li{flex-wrap:wrap}#ml .mgo{min-width:0;padding-left:10px}#ml .mm{flex-basis:100%;margin:0 0 6px;padding:0 0 0 12px;border-left:2px solid var(--sky);color:var(--ink);font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
 #memot{display:block;box-sizing:border-box;width:100%;min-height:120px;margin-top:12px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.5;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);resize:vertical}#memoq{max-height:6em;overflow:auto;overflow-wrap:anywhere}#memod button{margin-top:10px}
 #mib{position:fixed;z-index:5;left:12px;right:12px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 12px 12px 16px;border-radius:12px;background:var(--bar);border:1px solid var(--sky)}#mib[hidden]{display:none}#mib p{flex:1 1 240px;margin:0;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}.sided #mib{left:calc(var(--side) + 12px)}.full #mib{display:none}`;document.head.append(css);
@@ -34,6 +34,8 @@ if(A&&$('mpop')){
   if(!inWide){
     const bar=el('div');bar.id='mib';bar.hidden=true;bar.setAttribute('role','status');const msg=el('p'),yes=btn('mibok',T('가져오기','Bring over')),nope=btn('mibno',T('아니요','No'));yes.className='pick';bar.append(msg,yes,nope);document.body.append(bar);
     const look=btn('mfind',T('예전 표시 찾기','Find older highlights'));look.hidden=true;$('mundo').after(look);
+    // 좁은 화면에서 개수를 가리지 않게, 표시가 있으면 단추를 목록 창에 두고 없을 때만 도구 줄에 둔다
+    const place=()=>{const on=A.list.length>0;if(on)$('mcopy').before(look);else $('mundo').after(look);look.hidden=!A.ok||!others().length};addEventListener('moasave',place);
     let offer=null,timer=0,run=0,off=0;
     const others=()=>Object.entries(A.all()).filter(([k,v])=>k!==A.key&&v.some(m=>m.q)),pair=o=>A.key+'|'+o;
     const show=(t,ask)=>{clearTimeout(off);msg.textContent=t;yes.hidden=!ask;nope.textContent=ask?T('아니요','No'):T('닫기','Close');bar.hidden=false;if(!ask)off=setTimeout(()=>bar.hidden=true,7000)};
@@ -60,8 +62,8 @@ if(A&&$('mpop')){
     }
     yes.addEventListener('click',()=>{const b=offer;offer=null;if(!b||b.key!==A.key)return void(bar.hidden=true);const n=A.add(b.hit.map(([m,f])=>A.at(m,f)));show(n?T(`표시 ${n}곳을 가져왔습니다. 예전 문서의 표시는 그대로 있습니다. 취소하려면 "주목"에서 "되돌리기"를 누르세요.`,`Brought over ${n}. The older highlights are kept. To cancel, press Highlight, then Undo.`):T('이미 모두 있는 표시입니다.','They are already here.'))});
     nope.addEventListener('click',()=>{const b=offer;offer=null;bar.hidden=true;if(b)put('mno',[...get('mno',[]).filter(x=>x!==b.key+'|'+b.k),b.key+'|'+b.k].slice(-200))});
-    look.addEventListener('click',()=>check(false));
-    addEventListener('moadoc',()=>{clearTimeout(timer);run++;offer=null;bar.hidden=true;name();look.hidden=!A.ok||!others().length;
+    look.addEventListener('click',()=>{if($('mdlg').open)$('mdlg').close();check(false)});
+    addEventListener('moadoc',()=>{clearTimeout(timer);run++;offer=null;bar.hidden=true;name();place();
       if(A.ok&&!A.list.length&&A.pages<=AUTO&&others().length){const k=A.key;timer=setTimeout(()=>{if(k===A.key&&!A.list.length)check(true)},1500)}});
   }
 }

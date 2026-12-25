@@ -48,7 +48,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
 - **Highlight**: swipe sideways over the text. Use ↑ ↓ to go from one highlight to the next.
 - **Highlight notes**: tap a highlight, then **Note**, or use **Note** in the highlight **List**. Highlights with notes are underlined, and notes are included in **Copy list**.
-- **Carry highlights over**: when you open a changed version of a document, the app offers to bring over highlights from the older one if it finds the same text. If nothing is offered, tap **Highlight**, then **Find older highlights**. Highlights on deleted text and boxes on scans cannot be moved. The older highlights are kept.
+- **Carry highlights over**: when you open a changed version of a document, the app offers to bring over highlights from the older one if it finds the same text. If nothing is offered, tap **Highlight**, then **Find older highlights** (inside **List** if the document already has highlights). Highlights on deleted text and boxes on scans cannot be moved. The older highlights are kept.
 - **Read text**: press and hold, or draw a box, to read text inside a picture or a scan. It reads Korean, Hanja and English. Check numbers against the original.
 
 MoaKit remembers where you were in each file.
