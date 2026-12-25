@@ -43,6 +43,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Reading** fits the text to your screen. **Original** shows the pages as they are. In a PDF, headings, lists, tables and pictures are rebuilt from where the letters and lines are. Swipe a wide table sideways. If a page looks wrong, use **Original**.
 - **Half page** splits a page that holds two pages side by side.
 - **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back. The Back button of your phone goes back one step at a time, down to the home screen.
+- **Search kept documents**: type a word in **Search kept documents** on the home screen (the left panel on a PC) to search the text of every document you kept. Click a result to go to it. The first search takes longer because each document is read once. Scans, password-protected PDFs and documents you have not kept cannot be searched. The text stays on this device and is deleted with the kept copy.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
 - **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
 - **Highlight**: swipe sideways over the text. Use ↑ ↓ to go from one highlight to the next.

@@ -598,7 +598,7 @@ function showDocs(){
   docBtn();$('dbox').hidden=!docs.length;
   $('dlist').replaceChildren(...[...docs].sort((a,b)=>b.t-a.t).map(d=>{
     const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small');li.dataset.id=d.id;n.textContent=d.name;z.textContent=mb(d.size);o.append(n,z);x.textContent="Delete";x.setAttribute('aria-label',d.name+": delete the kept copy");
-    o.onclick=()=>openDoc(d);x.onclick=async()=>{docs=docs.filter(k=>k!==d);showDocs();try{await saveDocs();await idb('d'+d.id,null)}catch(e){console.error(e)}say("The kept copy was deleted. Your original file is unchanged.",'brief')};li.append(o,x);return li}));
+    o.onclick=()=>openDoc(d);x.onclick=async()=>{docs=docs.filter(k=>k!==d);showDocs();try{await saveDocs();await idb('d'+d.id,null);await idb('txt:'+d.id,null)}catch(e){console.error(e)}say("The kept copy was deleted. Your original file is unchanged.",'brief')};li.append(o,x);return li}));
 }
 async function openDoc(d){
   say("Opening the kept document…",true);
@@ -931,10 +931,10 @@ async function open(files,q){
   }
 }
 function close(d){if(!d)return;if(d.media){d.media.pause();d.media.removeAttribute('src');d.media.load()}d.urls?.forEach(u=>URL.revokeObjectURL(u));d.task?.destroy();if(d.model)Hwp.release(d.model);if(d.deck)Ppt.release(d.deck);if(d.kind==='epub')Epub.release(d.book)}
-async function openPdf(b,alive){
+async function openPdf(b,alive,quiet){
   L=await lib();
   const task=L.getDocument({data:b,isEvalSupported:false,enableXfa:false,cMapUrl:at('lib/'),cMapPacked:true,standardFontDataUrl:at('lib/'),wasmUrl:at('lib/'),BinaryDataFactory:Data,useWorkerFetch:false});
-  task.onPassword=(cb,why)=>askPw(cb,why===2,task);
+  task.onPassword=(cb,why)=>{if(quiet){task.cancelled=true;task.destroy()}else askPw(cb,why===2,task)};
   try{
     const pdf=await task.promise,ps=[];
     for(let n=1;n<=pdf.numPages;n+=50)ps.push(...await Promise.all(Array.from({length:Math.min(50,pdf.numPages-n+1)},(_,i)=>pdf.getPage(n+i))));
@@ -962,7 +962,7 @@ async function openWeb(b,name,type,friends){
   const z=await Web.pack(b,name,type,friends),k=await Epub.parse(z);if(z.levels.length===k.toc.length)k.toc.forEach((x,i)=>x.lv=z.levels[i]);
   const d=openBook(k);d.web=type;d.pages[0].node.classList.add('web');return d;
 }
-async function openZip(buf){
+async function openZip(buf,plain){
   await script(at('lib/jszip.min.js'));
   const zip=await JSZip.loadAsync(buf),has=r=>Object.keys(zip.files).some(n=>r.test(n));
   if(has(/^moakit\.json$/))throw new Fail("This is a data file exported from MoaKit. On the home screen, press \"Move my data\", then \"Import\".");
@@ -973,7 +973,7 @@ async function openZip(buf){
   if(has(/^xl\/workbook\.xml$/)){const d=bookOf(await Xls.parse(zip));d.meta=await props(zip);return d}
   if(!has(/^word\/document\d*\.xml$/))throw new Fail("Only PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB and CSV files can be opened.");
   await script('https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js');
-  const d={kind:'docx',buf:await spaced(zip,buf),meta:await props(zip)};
+  const d={kind:'docx',plain,buf:await spaced(zip,buf),meta:await props(zip)};
   await docxPrint(d);return d;
 }
 async function props(zip){
@@ -983,7 +983,7 @@ async function props(zip){
 }
 async function docxPages(d,read){
   const body=el('div'),css=el('div');
-  await docx.renderAsync(d.buf.slice(0),body,css,{ignoreWidth:read,ignoreHeight:read,breakPages:true,ignoreLastRenderedPageBreak:false,renderHeaders:!read,renderFooters:!read,renderChanges:changes,renderAltChunks:false,useBase64URL:true});
+  await docx.renderAsync(d.buf.slice(0),body,css,{ignoreWidth:read,ignoreHeight:read,breakPages:true,ignoreLastRenderedPageBreak:false,renderHeaders:!read,renderFooters:!read,renderChanges:changes&&!d.plain,renderAltChunks:false,useBase64URL:true});
   body.querySelectorAll('script,iframe,object,embed').forEach(e=>e.remove());
   body.querySelectorAll('a[href]').forEach(a=>{const h=a.getAttribute('href');if(/^(https?|mailto):/i.test(h)){a.target='_blank';a.rel='noopener'}else if(h[0]!=='#')a.removeAttribute('href')});
   leading(body,css);
@@ -1633,5 +1633,30 @@ if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
 
 window.openFiles=open;
 // 넓은 화면의 자료 목록(side.js)이 쓴다
-window.moaSide={open,playAt,clock,pct:pctOf,isSub:n=>Sub.isName(n),get D(){return D},get Q(){return Q},get T(){return D?T:null},get Job(){return Job},get key(){return D&&mkey?mkey.slice(5):''},get now(){return !D?null:Q?Q.list[Q.i][0]:isV()?D.file:source?.[0]||null}};
+window.moaSide={open,playAt,clock,pct:pctOf,isSub:n=>Sub.isName(n),get D(){return D},get Q(){return Q},get T(){return D?T:null},get Job(){return Job},get key(){return D&&mkey?mkey.slice(5):''},get now(){return !D?null:Q?Q.list[Q.i][0]:isV()?D.file:source?.[0]||null}};async function shelfRead(id){
+  const v=await idb('d'+id);if(!v)throw Error('none');const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m})),w=F.filter(x=>Web.typeOf(x.name)),f=w.length===1?w[0]:F[0];
+  if(sniff(new Uint8Array(await f.slice(0,64).arrayBuffer()),f.name))return{pages:[]};
+  const buf=await f.arrayBuffer(),b=new Uint8Array(buf);let d;
+  if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,null,true);
+  else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
+  else if(b[0]===0x50&&b[1]===0x4B)d=await openZip(buf,true);
+  else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
+  else d=await openWeb(b,f.name,Web.typeOf(f.name,b),F.filter(x=>x!==f));
+  try{
+    const out=[];
+    for(const[i,p]of d.pages.entries()){
+      let L;if(d.kind==='pdf'){await content(p);L=[[p.its.map(x=>x.str+(x.hasEOL?' ':'')).join(''),0]];p.page.cleanup()}
+      else L=LEAF(p.node).map(e=>[textNodes(e).map(x=>x.data).join(''),e.closest('header,footer')?1:0]);
+      out.push([i+1,p.name||'',L.filter(x=>x[0].trim())]);if(i%20===19)await new Promise(r=>setTimeout(r));
+    }
+    return{pages:out};
+  }finally{close(d)}
+}
+async function shelfOpen(id,q,n,k){
+  const d=docs.find(x=>x.id===id);if(!d)return false;await openDoc(d);if(!D||mkey!=='mark:'+id)return false;const j=job;
+  if(mode!=='page')await setMode('page');if(j!==job)return false;$('rbar').hidden=true;
+  $('fbar').hidden=false;$('find').setAttribute('aria-pressed',true);$('q').value=q;await search(false);if(j!==job||!hits.length)return false;
+  const i=hits.findIndex(h=>h.n===n);go(i<0?0:hits[i+k]?.n===n?i+k:i);return true;
+}
+window.moaShelf={read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
 for(const i of['dlist','tlist'])new MutationObserver(()=>dispatchEvent(new Event('moaside'))).observe($(i),{childList:true});
