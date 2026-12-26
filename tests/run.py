@@ -286,6 +286,8 @@ async def 지운_자막은_화면에서도_사라진다(a):
     put="(async t=>{T={name:'v',dur:12,t:12,cues:[{s:0,e:5,t},{s:5,e:11,t:t+'2'}],lang:'ko',model:'x',done:true,at:1};await idb('asr:'+D.key,T);videoText()})(ARG)"
     await IN(put,'옛');eq(await IN(SHOWN),['옛','옛2']);await p.evaluate("document.getElementById('tbtn').click()");await p.wait_for_selector('#tdlg[open]');await p.evaluate("document.getElementById('tdel').click(),document.getElementById('tdel').click()");await p.wait_for_timeout(400);eq(await IN(SHOWN),[],'지운 뒤')
     await IN(put,'새');eq(await IN(SHOWN),['새','새2'],'개수가 같은 새 글')
+    # 자료 옮기기에서 "가져온 글로 바꾸기"를 눌렀을 때: 줄 수가 같아도 바뀐 자막이 나온다
+    await IN("(async()=>{const r=await idb('asr:'+D.key);swap=[[D.key,{...r,cues:r.cues.map(c=>({...c,t:'옮긴 '+c.t}))}]]})()");await p.evaluate("document.getElementById('vswap').click()");await p.wait_for_timeout(600);eq(await IN(SHOWN),['옮긴 새','옮긴 새2'],'가져온 글')
 @test
 async def 다음_곡이_깨져도_지금_곡은_남는다(a):
     p,IN=await inner(a,w=900);await p.set_input_files('#file',[str(mk('1.wav',wav(5))),str(mk('2.mp3',b'ID3'+b'x'*9000))]);await p.wait_for_function("moa.state().key&&moa.state().name.startsWith('1.wav')");await p.wait_for_timeout(400)
