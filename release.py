@@ -10,7 +10,7 @@ python3 release.py 꺼내기 이름 폴더        그 판의 문답판과 링크
 예전 코드가 새 자료를 읽을 수 있는지 tests/back.py로 먼저 확인한다."""
 import sys,re,subprocess,datetime,pathlib,shutil,tempfile
 R=pathlib.Path(__file__).resolve().parent
-KEEP=['release.py','판기록.md','.github','tests']  # 되돌려도 지금 것을 쓰는 것
+KEEP=['release.py','판기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
 def git(*a,ok=True):
     r=subprocess.run(['git','-c','core.quotepath=off',*a],cwd=R,capture_output=True,text=True)
     if ok and r.returncode:sys.exit(f'git {" ".join(a)}: {r.stderr.strip()}')
@@ -30,17 +30,19 @@ def new(msg):
     if not check():git('checkout','--','.');sys.exit('검사에 걸려 이름표를 붙이지 않았습니다.')
     note(f'- **v{n}** {msg}');git('add','-A');git('commit','-qm',f'v{n} {msg}');git('tag','-a','v'+n,'-m',msg);print(f'v{n} 이름표를 붙였습니다. 올리려면: git push origin main v{n}')
 def back(to=None):
-    clean();L=tags();cur=built()
+    clean();L=tags();cur=now_()
     if not to:
-        i=L.index('v'+cur)if'v'+cur in L else len(L);to=L[i-1]if i>0 else sys.exit('앞의 판이 없습니다.')
+        i=L.index(cur)if cur in L else len(L);to=L[i-1]if i>0 else sys.exit('앞의 판이 없습니다.')
     if to not in L:sys.exit(f'{to}라는 판이 없습니다. python3 release.py 목록')
     now=git('ls-files').split('\n');was=set(git('ls-tree','-r','--name-only',to).split('\n'));keep=lambda f:any(f==k or f.startswith(k+'/')for k in KEEP)
     for f in now:
         if f not in was and not keep(f):git('rm','-q','--',f)
     git('checkout',to,'--',*[f for f in was if not keep(f)])
-    note(f'- (되돌림) v{cur} → **{to}**');git('add','-A');git('commit','-qm',f'되돌리기: v{cur}에서 {to}로');bad=[f for f in was if not keep(f)and git('rev-parse',f'{to}:{f}')!=git('rev-parse',f'HEAD:{f}')]
+    note(f'- (되돌림) {cur or'이름 없는 판'} → **{to}**');git('add','-A');git('commit','-qm',f'되돌리기: {cur or'이름 없는 판'}에서 {to}로');bad=[f for f in was if not keep(f)and git('rev-parse',f'{to}:{f}')!=git('rev-parse',f'HEAD:{f}')]
     print(f'앱을 {to}로 되돌렸습니다({"어긋난 파일 "+str(bad)if bad else"모든 파일이 그 판과 같습니다"}). 올리려면: git push origin main\n문답판과 링크판도 되돌리려면: python3 release.py 꺼내기 {to} 폴더');sys.exit(bool(bad))
-def built():return re.search(r"BUILT='([^']*)'",(R/'upd.js').read_text(encoding='utf-8'))[1]
+ver=lambda s:(re.search(r"VERSION='([^']*)'",s)or[0,''])[1]
+def now_():  # 지금 앱이 어느 이름표의 판인지 sw.js의 판 번호로 찾는다
+    v=ver((R/'sw.js').read_text(encoding='utf-8'));return next((t for t in reversed(tags())if ver(git('show',t+':sw.js',ok=False))==v),'')
 def take(to,out):
     out=pathlib.Path(out).resolve();w=pathlib.Path(tempfile.mkdtemp())/'w';git('worktree','add','-q','--detach',str(w),to)
     try:
@@ -57,7 +59,7 @@ def main():
     elif a[:1]==['되돌리기']and len(a)<3:back(*a[1:])
     elif a[:1]==['꺼내기']and len(a)==3:take(a[1],a[2])
     elif a[:1]==['목록']:
-        c=built()
-        for t in reversed(tags()):print('→'if t=='v'+c else' ',t,git('tag','-l','--format=%(contents:subject)',t))
+        c=now_()
+        for t in reversed(tags()):print('→'if t==c else' ',t,git('tag','-l','--format=%(contents:subject)',t))
     else:print(__doc__)
 main()
