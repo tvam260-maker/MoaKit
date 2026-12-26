@@ -104,7 +104,7 @@ if(!inWide&&A&&$('newnote')){
     const pv=el('div'),wrap=el('div'),im=el('img'),bx=el('i');pv.id='spic';bx.id='sbx';bx.hidden=true;im.alt=T('편 사진','Straightened photo');im.src=URL.createObjectURL(g.img);wrap.append(im,bx);pv.append(wrap);
     const num=el('div');num.id='snum';num.setAttribute('role','status');const fx=el('div');fx.id='sfix';const inp=el('input');inp.type='text';inp.setAttribute('aria-label',T('이 낱말 고치기','Fix this word'));const tx=el('textarea');tx.id='stxt';tx.spellcheck=false;tx.value=g.text;tx.setAttribute('aria-label',T('읽은 글','Recognized text'));
     let now=null;g.A??=[];const cd=el('div');cd.id='scand';cd.hidden=true;
-    const show=()=>{const k=now,n=g.K.indexOf(k);num.textContent=(g.K.length?T(`의심되는 곳 ${g.K.length}곳`,`${g.K.length} doubtful`):T('의심되는 곳이 없습니다. 그래도 틀린 글자가 있을 수 있습니다.','Nothing doubtful, but there may still be errors.'))+(n>=0?` · ${n+1}/${g.K.length} · ${T('신뢰도','confidence')} ${k.c}%`:k?T(' · 고른 글자',' · selected'):'');fx.hidden=!g.K.length&&!k;bx.hidden=!k?.box;inp.value=k?g.text.slice(k.a,k.b):'';cand();if(!k)return;
+    const show=()=>{const k=now,n=g.K.indexOf(k);num.textContent=(g.K.length?T(`의심되는 곳 ${g.K.length}곳`,`${g.K.length} doubtful`):T('의심되는 곳이 없습니다. 그래도 틀린 글자가 있을 수 있습니다.','Nothing doubtful, but there may still be errors.'))+(n>=0?` · ${n+1}/${g.K.length} · ${T('신뢰도','confidence')} ${k.c}%`:k?T(' · 고른 글자',' · selected'):'');fx.hidden=!g.K.length&&!k;bx.hidden=!k?.box;inp.value=k?g.text.slice(k.a,k.b):'';tipc();if(!k)return;
       if(k.box){const[x,y,r,e]=k.box,z=Math.min(3.5,Math.max(1,26*g.w/((e-y)*pv.clientWidth)));wrap.style.width=z*100+'%';const s=wrap.clientWidth/g.w;bx.style.cssText=`left:${x/g.w*100}%;top:${y/g.h*100}%;width:${(r-x)/g.w*100}%;height:${(e-y)/g.h*100}%`;pv.scrollTo((x+r)/2*s-pv.clientWidth/2,(y+e)/2*s-pv.clientHeight/2)}};
     const reach=()=>{if(now)tx.scrollTop=(now.a/Math.max(1,g.text.length))*tx.scrollHeight-tx.clientHeight/2};
     const hop=n=>{if(!g.K.length)return;const i=g.K.indexOf(now);let j;if(i>=0)j=(i+n+g.K.length)%g.K.length;else{j=now?g.K.findIndex(k=>k.a>now.a):0;if(j<0)j=0;else if(n<0&&now)j=(j-1+g.K.length)%g.K.length}now=g.K[j];show();reach()};
@@ -114,16 +114,22 @@ if(!inWide&&A&&$('newnote')){
       const i=g.K.indexOf(k);if(i>=0){g.K.splice(i,1);if(k.b>k.a)g.A.push(k);now=g.K.length?g.K[i%g.K.length]:null;show();reach()}else{if(k.b<=k.a){g.A=g.A.filter(x=>x!==k);now=null}show()}later()},'pick');ok.id='sok';
     // 한자 고르기: 고치는 칸에 병음이나 한글 독음을 적으면 후보가 나온다. 자판에 중국어를 더하지 않아도 된다
     const hz=S.scan==='zs'||S.scan==='kh';if(hz){inp.placeholder=T('병음이나 한글 독음','Pinyin or reading');inp.setAttribute('autocapitalize','off');inp.autocomplete='off'}
-    async function cand(){
-      const v=inp.value,m=hz&&/([가-힣]+|[a-zü]+)$/i.exec(v);if(!m||!now){cd.hidden=true;return}let H;try{H=await hanzi()}catch(e){console.error(e);cd.hidden=true;return}if(inp.value!==v)return;
-      const at=m.index,ko=/[가-힣]/.test(m[0]);let key='',L='';
-      if(ko){key=m[0][0];const t=H[S.scan==='kh'?'kt':'ko'],o=Object.keys(START).filter(k=>START[k]===key);const Q=[t[key]||'',...o.map(k=>t[k]||'')];for(let i=0;Q.some(x=>i<x.length);i++)for(const x of Q)L+=x[i]||''}
-      else{const w=m[0].toLowerCase().replace(/ü/g,'v');for(let n=Math.min(6,w.length);n&&!key;n--)if(H.py[w.slice(0,n)])key=w.slice(0,n);L=key?H.py[key]:''}
-      cd.replaceChildren(...(L?[...new Set(L)].slice(0,60).map(c=>{const x=btn(c,()=>{inp.value=v.slice(0,at)+c+v.slice(at+key.length);cand()});x.lang=S.scan==='kh'?'zh-Hant':'zh-Hans';return x}):[el('span','',T('맞는 한자가 없습니다','No match'))]));cd.hidden=false;cd.scrollLeft=0}
-    inp.addEventListener('input',cand);inp.addEventListener('focus',()=>{if(hz)inp.select()});
+    const tipc=()=>{cd.replaceChildren(el('span','',T('위 칸이나 본문에 병음(huan)이나 한글 독음(환)을 적으면 여기에 한자가 나옵니다.','Type pinyin (huan) or a Korean reading in the box or the text to see characters here.')));cd.hidden=!hz};
+    async function find(run){ // 글자 묶음의 첫 소리와 그 후보
+      const H=await hanzi();let key='',L='';
+      if(/[가-힣]/.test(run)){key=run[0];const t=H[S.scan==='kh'?'kt':'ko'],o=Object.keys(START).filter(k=>START[k]===key),Q=[t[key]||'',...o.map(k=>t[k]||'')];for(let i=0;Q.some(x=>i<x.length);i++)for(const x of Q)L+=x[i]||''}
+      else{const w=run.toLowerCase().replace(/ü/g,'v');for(let n=Math.min(6,w.length);n&&!key;n--)if(H.py[w.slice(0,n)])key=w.slice(0,n);L=key?H.py[key]:''}
+      return[key.length,[...new Set(L)].slice(0,60)]}
+    const RUN=/([가-힣]+|[a-zü]+)$/i;
+    // box: 글을 적는 칸(위의 칸 또는 본문). 커서 바로 앞의 소리를 찾아 후보를 보이고, 누르면 그 소리만 한자로 바꾼다
+    async function offer(box){
+      const v=box.value,p=box.selectionEnd??v.length,m=hz&&RUN.exec(v.slice(0,p));if(!m){tipc();return}let r;try{r=await find(m[0])}catch(e){console.error(e);tipc();return}if(box.value!==v)return;const[n,L]=r;
+      cd.replaceChildren(...(L.length?L.map(c=>{const x=btn(c,()=>{const q=m.index+c.length+m[0].length-n;box.value=v.slice(0,m.index)+c+v.slice(m.index+n);box.setSelectionRange(q,q);if(box===tx)edited();if(m[0].length>n)offer(box);else tipc()});x.addEventListener('pointerdown',e=>e.preventDefault());x.lang=S.scan==='kh'?'zh-Hant':'zh-Hans';return x}):[el('span','',T(`"${m[0]}"에 맞는 한자가 없습니다`,`No match for "${m[0]}"`))]));cd.hidden=false;cd.scrollLeft=0}
+    inp.addEventListener('input',()=>offer(inp));inp.addEventListener('focus',()=>{if(hz)inp.select()});
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ok.click()}});
     const up=btn('↑',()=>hop(-1)),dn=btn('↓',()=>hop(1));up.setAttribute('aria-label',T('이전','Previous'));dn.setAttribute('aria-label',T('다음','Next'));fx.append(inp,ok,up,dn);
-    tx.addEventListener('input',()=>{const o=g.text,n=tx.value;let a=0;while(a<o.length&&a<n.length&&o[a]===n[a])a++;let z=0;while(z<o.length-a&&z<n.length-a&&o[o.length-1-z]===n[n.length-1-z])z++;const e=o.length-z,keep=k=>k.b<=a||k.a>=e;g.K=g.K.filter(keep);g.A=g.A.filter(keep);shift(e,n.length-o.length);if(now&&!g.K.includes(now)&&!g.A.includes(now))now=null;g.text=n;show();later()});
+    const edited=()=>{const o=g.text,n=tx.value;if(o===n)return;let a=0;while(a<o.length&&a<n.length&&o[a]===n[a])a++;let z=0;while(z<o.length-a&&z<n.length-a&&o[o.length-1-z]===n[n.length-1-z])z++;const e=o.length-z,keep=k=>k.b<=a||k.a>=e;g.K=g.K.filter(keep);g.A=g.A.filter(keep);shift(e,n.length-o.length);if(now&&!g.K.includes(now)&&!g.A.includes(now))now=null;g.text=n;show();later()};
+    tx.addEventListener('input',()=>{edited();offer(tx)});
     // 본문의 글자를 누르면 사진에서 그 자리를 보여 주고, 의심되지 않은 글자도 고칠 수 있게 한다
     tx.addEventListener('click',()=>{const p=tx.selectionStart;if(p!==tx.selectionEnd)return;const hit=l=>l.find(k=>p>=k.a&&p<k.b)||l.find(k=>p===k.b),k=[g.K,g.A].flatMap(l=>l.filter(k=>p>=k.a&&p<k.b))[0]||hit(g.K)||hit(g.A);if(k&&k!==now){now=k;show()}});
     box.append(h,pv,num,fx,cd,tx);d.append(box);try{await im.decode()}catch{}URL.revokeObjectURL(im.src);now=g.K[0]||null;show();reach();
