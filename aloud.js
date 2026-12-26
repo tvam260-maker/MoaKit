@@ -162,7 +162,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
 
   function stop(){on=false;tok++;if(d?.open&&X?.units.length)step1(T('멈춰 있을 때','while paused'));hush();free();look();save()}
   async function play(){
-    if(!X)return;mode='';const me=++tok;on=true;heard=false;hush();look();
+    if(!X)return;mode='';const me=++tok;on=true;heard=false;lost={n:0,run:0};hush();look();
     if(SP&&!WV&&O.bad&&!O.badok&&O.eng!=='c'){stop();return note(T('기기 음성을 부르다 모아킷이 꺼진 일이 있습니다. 어떻게 읽을까요?','MoaKit has closed while starting the device voice. How should it read?'),el('br'),...(window.MOA_AI?[btn(T('클로드 음성으로 읽기','Read with the Claude voice'),()=>{O.badok=1;keep();note();play()})]:[]),btn(T('기기 음성으로 다시 해 보기','Try the device voice again'),()=>{O.bad=0;keep();note();play()}))}
     if(byClaude()){
       if(!cv){step1(T('클로드 음성 연결','connecting the Claude voice'));note(T('클로드 음성을 준비하는 중…','Preparing the Claude voice…'));const c=await claudeV();if(me!==tok)return;if(!c){stop();return note(WV||!SP?T('클로드 앱 안에서는 소리로 읽을 수 없습니다. 이 앱의 화면은 기기 음성도 클로드 음성도 내주지 않습니다. 크롬에서 열면 기기 음성으로 읽습니다. 크게 보기와 읽을 곳 정하기는 여기서도 됩니다.','Reading aloud does not work inside the Claude app: it offers neither the device voice nor the Claude voice here. Open this page in Chrome to use the device voice. Large text still works here.'):T('클로드 음성이 연결되지 않았습니다. 설정에서 기기 음성을 고를 수 있습니다.','The Claude voice is not available. You can choose the device voice in Settings.'))}note()}
@@ -176,10 +176,10 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   // 읽을 문장이 없으면 다음 쪽으로 넘긴다. 다 읽었거나 멈춰야 하면 false
   async function ready(me){
     if(R?.b&&after(here(),R.b)&&ran){ran=false;done();return false}
-    while(me===tok&&!L[i]){let k=u+1;if(R?.b&&ran&&k>R.b.u){ran=false;done();return false}if(k>=X.units.length){stop();i=0;note(T('끝까지 읽었습니다.','Finished.'));return false}const ok=await turn(k,0);if(me!==tok)return false;if(!ok){stop();return false}}
+    while(me===tok&&!L[i]){let k=u+1;if(R?.b&&ran&&k>R.b.u){ran=false;done();return false}if(k>=X.units.length){stop();i=0;note(T('끝까지 읽었습니다.','Finished.')+(lost.n?T(` 음성이 없어 문장 ${lost.n}개를 건너뛰었습니다.`,` ${lost.n} skipped: no voice.`):''));return false}const ok=await turn(k,0);if(me!==tok)return false;if(!ok){stop();return false}}
     if(me!==tok)return false;ran=!!R?.b&&inR(here());return true;
   }
-  let ran=false;
+  let ran=false,lost={n:0,run:0}; // lost: 음성이 없어 건너뛴 문장
   // 클로드 음성: 여러 문장을 한 번에 넘기고, 읽기 시작한 문장을 따라 표시를 옮긴다
   let off;async function sayC(me){
     if(!await ready(me))return;mark();step1(T('클로드 음성으로 읽는 중','reading with the Claude voice'));const B=[];let n=0,j=i;for(;j<L.length&&B.length<40;j++){if(R?.b&&ran&&after({u,i:j},R.b))break;const C=speakable(L[j])[1],z=C.join(' ').length;if(B.length&&n+z>1500)break;n+=z;for(const t of C)B.push({text:t,id:String(j)})}
@@ -194,15 +194,18 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
     if(!v&&shunned(l)){const h=shunned(l),far1=V.find(far);stop();return note(T(`이 기기의 ${LN[l]||l} 음성(${h.name})은 부르다 모아킷이 꺼지는 일이 있어 저절로 쓰지 않습니다.`,`The ${LN[l]||l} voice on this device (${h.name}) is not used by itself because starting it can close MoaKit.`)+(far1?T(' 인터넷 음성은 읽는 글이 음성을 제공하는 회사로 전송됩니다.',' An online voice sends the text being read to the company that provides it.'):''),el('br'),...(far1?[btn(T('인터넷 음성 쓰기','Use an online voice'),()=>{O.voice[l]=far1.voiceURI;keep();note();play()})]:[]),...(window.MOA_AI?[btn(T('클로드 음성 쓰기','Use the Claude voice'),()=>{O.eng='c';keep();note();play()})]:[]),btn(T('그래도 이 음성으로','Use it anyway'),()=>{O.skip=O.skip.filter(x=>x!==h.voiceURI);O.risk=1;keep();note();play()}))}
     if(!v&&V.length&&!O.voice[l]){stop();return note(T(`이 기기에는 ${LN[l]||l} 음성이 들어 있지 않습니다. 인터넷 음성을 쓰면 읽는 글이 음성을 제공하는 회사로 전송됩니다. 기기 설정에서 음성을 받으면 기기 안에서 읽습니다.`,`This device has no built-in ${LN[l]||l} voice. An online voice sends the text being read to the company that provides it. You can also install a voice in your device settings.`),el('br'),btn(T('인터넷 음성 쓰기','Use an online voice'),()=>{O.voice[l]=V[0].voiceURI;keep();note();play()}))}
     if(live){live.dev=1;live.v=v?.voiceURI||''}
-    for(const t of C){step1(T('기기 음성에 읽으라고 하기','asking the device voice to speak')+` (${v?.name||l})`);const r=await utter(t,l,v,me);if(me!==tok)return;if(r==='no'){stop();return note(T('소리를 내지 못했습니다. 읽기를 다시 누르세요. 계속 안 되면 기기의 소리 크기와 "텍스트 음성 변환" 설정을 확인하세요.','No sound. Press Read again. If it keeps failing, check the volume and the text-to-speech settings of your device.'))}}
+    let gone=false;for(const t of C){step1(T('기기 음성에 읽으라고 하기','asking the device voice to speak')+` (${v?.name||l})`);let r=await utter(t,l,v,me);if(me!==tok)return;if(r==='no'&&heard){try{SP.cancel()}catch{}await new Promise(k=>setTimeout(k,300));if(me!==tok)return;r=await utter(t,l,v,me);if(me!==tok)return}if(r==='skip'){gone=true;break}if(r==='no'){stop();return note(T('소리를 내지 못했습니다. 읽기를 다시 누르세요. 계속 안 되면 기기의 소리 크기와 "텍스트 음성 변환" 설정을 확인하세요.','No sound. Press Read again. If it keeps failing, check the volume and the text-to-speech settings of your device.'))}}
+    // 음성이 없는 문장은 건너뛰되 알린다. 이 글의 말 자체를 읽지 못하면 멈춘다
+    if(gone){lost.n++;lost.run++;if(lost.run>=3&&(!heard||l===docl)){i=Math.max(0,i-2);mark();stop();return note(T(`이 기기의 ${LN[l]||l} 음성을 쓸 수 없어 읽지 못합니다. 설정에서 다른 목소리를 고르거나, 기기에 음성을 설치하세요.`,`The ${LN[l]||l} voice on this device is not available. Choose another voice in Settings, or install one on your device.`))}
+      note(T(`${LN[l]||l} 음성이 없어 문장 ${lost.n}개를 건너뛰었습니다.`,`Skipped ${lost.n} ${lost.n>1?'sentences':'sentence'}: no ${LN[l]||l} voice.`))}else lost.run=0;
     i++;if(i%5===0)save();say(me);
   }
   // 한 토막을 읽고 끝나면 돌아온다. 시작하지 않으면 'no'
   function utter(t,l,v,me){return new Promise(ok=>{
     const q=new SpeechSynthesisUtterance(t);window.__alq=q; // 놓아 두지 않으면 중간에 사라져 끝난 줄 모르는 브라우저가 있다
     q.lang=v?.lang||TAG[l]||l;if(v)q.voice=v;q.rate=O.rate;let done=false,began=0;const end=r=>{if(done)return;done=true;clearInterval(w);ok(r)},t0=Date.now();
-    q.onstart=()=>{began=Date.now();heard=true;step1(T('기기 음성으로 읽는 중','reading with the device voice')+` (${v?.name||l})`)};q.onend=()=>end('ok');q.onerror=e=>end(/interrupted|canceled/.test(e.error)?'cut':e.error==='language-unavailable'||e.error==='voice-unavailable'||heard?'ok':'no');
-    const w=setInterval(()=>{if(me!==tok)return end('cut');if(!began&&Date.now()-t0>6000||began&&!SP.speaking&&!SP.pending&&Date.now()-began>1500)end(began||heard?'ok':'no')},500);SP.speak(q)})}
+    q.onstart=()=>{began=Date.now();heard=true;step1(T('기기 음성으로 읽는 중','reading with the device voice')+` (${v?.name||l})`)};q.onend=()=>end('ok');q.onerror=e=>end(/interrupted|canceled/.test(e.error)?'cut':e.error==='language-unavailable'||e.error==='voice-unavailable'?'skip':'no');
+    const w=setInterval(()=>{if(me!==tok)return end('cut');if(!began&&Date.now()-t0>6000||began&&!SP.speaking&&!SP.pending&&Date.now()-began>1500)end(began?'ok':'no')},500);SP.speak(q)})}
   async function step(k){
     if(!X)return;const was=on;tok++;hush();if(i+k<0){if(!await turn(u-1,-1))i=0}else if(i+k>=L.length){if(!await turn(u+1,0))i=Math.max(0,L.length-1)}else i+=k;if(!X)return;mark();if(!mode&&(was||k))play();
   }

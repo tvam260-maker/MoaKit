@@ -307,6 +307,47 @@ async def 인쇄한_뒤_다른_문서를_인쇄하면_그_문서가_나온다(a)
     p=await a.new(w=900);await a.open(p,F/'a.hwpx');await p.evaluate("window.print=()=>dispatchEvent(new Event('afterprint'))");await p.evaluate("document.getElementById('topdf').click()");await p.wait_for_function("document.body.classList.contains('prt')");await p.wait_for_timeout(500)
     await a.open(p,('나.md','# 나\n\n나의 글'));await p.emulate_media(media='print');eq(await p.evaluate("[!!document.querySelector('#prt')?.getClientRects().length,!!document.getElementById('main')?.getClientRects().length]"),[False,True])
 @test
+async def 공유를_취소하면_내보낸_날을_적지_않는다(a):
+    p=await a.new(init=("Object.defineProperty(navigator,'canShare',{value:()=>true});Object.defineProperty(navigator,'share',{value:async()=>{if(!window.SHARE)throw new DOMException('','AbortError')}})",));await p.click('#newnote');await p.fill('#enote','글');await p.wait_for_timeout(1200);await p.click('#eclose')
+    async def out():await p.click('#move');await p.wait_for_timeout(300);await p.click('#vout');await p.wait_for_selector('#fdlg[open]');await p.wait_for_selector('#fshare:visible')
+    await out();await p.click('#fshare');await p.wait_for_timeout(600);eq(await p.evaluate("localStorage.getItem('bkt')"),None,'취소했을 때')
+    await p.evaluate('window.SHARE=1');await p.click('#fshare');await p.wait_for_timeout(600);assert await p.evaluate("localStorage.getItem('bkt')"),'공유했을 때';await p.evaluate("localStorage.removeItem('bkt')");await p.click('#fx')
+    await out()
+    async with p.expect_download():await p.click('#fdown')
+    await p.wait_for_timeout(300);assert await p.evaluate("localStorage.getItem('bkt')"),'받았을 때'
+FAILV="(()=>{const o=speechSynthesis.speak;speechSynthesis.speak=u=>{if(!u.volume)return;const e=window.BADV&&BADV(u.text);if(e){(window.TRY??=[]).push(u.text);return setTimeout(()=>u.onerror&&u.onerror({error:e}),10)}o(u)}})()"
+@test
+async def 낭독이_실패한_문장을_몰래_건너뛰지_않는다(a):
+    T='\n\n'.join(f'문장 {i}번이다.'for i in range(1,9))
+    async def go(bad,ms=60):p=await a.new(init=(voice(ms),FAILV));await a.open(p,('t.md',T));await p.evaluate('b=>{window.BADV=eval(b)}',bad);await p.click('#alb');await p.wait_for_timeout(3500);return p,await p.evaluate('SAID.map(x=>x[1])'),await p.evaluate('window.TRY||[]'),await p.inner_text('dialog[open]')
+    p,said,tr,t=await go("()=>'voice-unavailable'");eq(said,[]);assert len(tr)<=3,('소리 없이 끝까지 넘겼다',len(tr));assert'음성'in t and'끝까지 읽었습니다'not in t,t[:200]
+    p,said,tr,t=await go("t=>t.includes('3번')&&'synthesis-failed'");assert'문장 4번이다.'not in' '.join(said),('실패한 문장을 건너뛰었다',said);eq(len(tr),2,'한 번 더 해 본다');assert'소리를 내지 못했습니다'in t,t[:200]
+    p,said,tr,t=await go("t=>t.includes('3번')&&!window.ONCE&&(window.ONCE=1)&&'synthesis-failed'");assert any('3번'in x for x in said)and any('8번'in x for x in said),said
+    p,said,tr,t=await go("t=>t.includes('3번')&&'language-unavailable'");assert any('8번'in x for x in said),said;assert'건너뛰었습니다'in t,t[:300]
+@test
+async def 긴_글을_나누어도_줄바꿈을_더하지_않는다(a):
+    for f in('qcopy.js',)if ED in('','kit','test')else('ask.js',):
+        t=(ROOT/f).read_text(encoding='utf-8');i=t.index('function split(units){');j=t.index('\n}',i)+2;D=re.search(r'\bDOC=([\d.e]+)',t);z=re.search(r'const size=.*?;(?=\s|const|let)|size=(?:\(?\w+\)?)=>[^;\n]*',t)
+        p=await a.new();r=await p.evaluate("([s,d])=>{const DOC=d,size=t=>new TextEncoder().encode(t).length;const split=eval('('+s+')');const L=['a'.repeat(d+5),('가나다\\n').repeat(3)+'b'.repeat(d+70000)+'\\n\\n끝',('𠀀'.repeat(20001)).repeat(3)];return L.map(t=>{const o=split([{n:1,t}]).flat().map(x=>x.t);return[o.length>1,o.join('').replace(/\\n/g,'')===t.replace(/\\n/g,''),o.join('').split('\\n').length<=t.split('\\n').length,o.every(x=>x.isWellFormed?x.isWellFormed():true)]})}",[t[i:j],float(D[1])if D else 180000]);eq(r,[[True]*4]*3,f)
+@test
+async def 빈_가로_사진은_나누지_않는다(a):
+    p=await a.new();r=await p.evaluate("""async()=>{const F=await import(new URL('flat.js',document.baseURI));const mk=d=>{const c=document.createElement('canvas');c.width=1200;c.height=800;const x=c.getContext('2d');x.fillStyle='#f4f1ea';x.fillRect(0,0,1200,800);x.fillStyle='#222';x.font='22px serif';d(x);return c};
+      const col=(x,l,n=20)=>{for(let i=0;i<n;i++)x.fillText('The quick brown fox jumps over the lazy',l,90+i*32)};const o=[];for(const d of[()=>{},x=>x.fillText('7',600,780),x=>{col(x,60);col(x,680)},x=>{col(x,60,4);col(x,680,4)}])o.push((await F.flatten(mk(d))).length);return o}""");eq(r,[1,1,2,2],'빈 쪽, 쪽 번호만, 두 면, 글이 적은 두 면')
+@test
+async def 만들다_실패해도_앞서_만든_것이_남는다(a):
+    if ED:return'건너뜀: 원본에서만'
+    import shutil,importlib,sys as S
+    S.path.insert(0,str(R));B=importlib.import_module('build');E0,O0,R0=B.E,B.OUT,B.R;t=TMP/'b';shutil.rmtree(t,ignore_errors=True);(t/'e/x').mkdir(parents=True);(t/'o/x').mkdir(parents=True);(t/'o/x/앞서').write_text('있다');(t/'a.txt').write_text('hello');src=B.source
+    try:
+        B.E,B.OUT,B.R=t/'e',t/'o',t;B.source=lambda:['a.txt'];(t/'e/x/rules.txt').write_text('@ a.txt\n- 없는 글\n+ x\n')
+        for rule in('@ a.txt\n- 없는 글\n+ x\n','@ a.txt\n- hello\n\n- hello\n+ 되살아남\n','엉뚱한 줄\n'):
+            (t/'e/x/rules.txt').write_text(rule)
+            try:B.make('x');raise AssertionError('실패해야 한다: '+rule)
+            except B.Bad:pass
+            assert(t/'o/x/앞서').exists(),'앞서 만든 것이 지워졌다'
+        (t/'e/x/rules.txt').write_text('@ a.txt\n- hello\n');B.make('x');eq([(t/'o/x/a.txt').read_text(),(t/'o/x/앞서').exists(),sorted(x.name for x in(t/'o').iterdir())],['',False,['x']])
+    finally:B.E,B.OUT,B.R=E0,O0,R0;B.source=src
+@test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
         p=await a.new(l);await p.click('#help');await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")

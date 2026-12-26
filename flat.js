@@ -21,7 +21,9 @@ const part=(p,a,b)=>{const w=b-a,g=new Uint8Array(w*p.h);for(let y=0;y<p.h;y++)g
 function sides(p){
   const{g,w,h}=p;if(w<h*1.12)return[p];const N=240,ink=new Float32Array(N),st=Math.max(1,h/500|0);for(let x=0;x<N;x++){const a=x*w/N|0,b=(x+1)*w/N|0;let n=0,k=0;for(let y=h*.08|0;y<h*.92;y+=st)for(let u=a;u<b;u+=2){n++;if(g[y*w+u]<150)k++}ink[x]=k/n}
   const all=ink.reduce((a,b)=>a+b)/N;let best=null;for(let c=N*.36|0;c<=N*.64;c++){let s=0;for(let i=-3;i<=3;i++)s+=ink[c+i];s/=7;const v=s+Math.abs(c/N-.5)*all*.3;if(!best||v<best.v)best={v,s,c}}
-  const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=ink[i];return s/(b-a)};if(best.s>all*.35||avg(8,best.c-6)<all*.35||avg(best.c+6,N-8)<all*.35)return[p];
+  const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=ink[i];return s/(b-a)},wide=(a,b)=>{let n=0;for(let i=a;i<b;i++)if(ink[i]>0)n++;return n/(b-a)};
+  // 빈 쪽이나 쪽 번호만 있는 쪽은 나누지 않는다: 양쪽 모두 글자가 고루 있어야 두 면이다
+  if(wide(8,best.c-6)<.2||wide(best.c+6,N-8)<.2||best.s>all*.35||avg(8,best.c-6)<all*.35||avg(best.c+6,N-8)<all*.35)return[p];
   const m=Math.round((best.c+.5)*w/N);return[part(p,0,m),part(p,m,w)];
 }
 // 글줄이 가장 가지런해지는 휨을 찾는다. 세로 자리 = 가로 자리의 3차식 × 위아래 기울기(모두 6개 값)

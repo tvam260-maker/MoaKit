@@ -762,8 +762,8 @@ const doneEd=()=>{if(!sv&&E?.kind==='doc')putDraft(E.id,null).catch(()=>{})};
 $('fdown').addEventListener('click',()=>act(async f=>{
   if(await phone()==='claude'){const d=await window.claude.use('downloads');await d.save({filename:/\.hwpx$/.test(f.name)?f.name+'.zip':f.name,data:f})}
   else{const a=el('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-  doneEd();$('fmsg').textContent='폰에 저장했습니다. 보통 "다운로드" 폴더에 있습니다.'}));
-$('fshare').addEventListener('click',()=>act(async f=>{await navigator.share({files:[f],title:f.name});doneEd();$('fmsg').textContent='보냈습니다.'}));
+  doneEd();dispatchEvent(new CustomEvent('moasaved',{detail:f.name}));$('fmsg').textContent='폰에 저장했습니다. 보통 "다운로드" 폴더에 있습니다.'}));
+$('fshare').addEventListener('click',()=>act(async f=>{await navigator.share({files:[f],title:f.name});doneEd();dispatchEvent(new CustomEvent('moasaved',{detail:f.name}));$('fmsg').textContent='보냈습니다.'}));
 $('fkeep').addEventListener('click',()=>act(async f=>{
   const e=!sv&&E?.kind==='doc'?E:null;if(e)await putDraft(e.id,draftOf(e)).catch(x=>console.error(x));
   $('fdlg').close();const pl=sv?.play;if(!sv)hideEd();await open([f]);const mine=!pl&&D&&docId()&&source?.[0]===f;

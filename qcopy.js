@@ -51,7 +51,7 @@ function openQ(p){
 function split(units){
   const out=[];let cur=[],at=0;const push=()=>{if(cur.length)out.push(cur);cur=[];at=0};
   for(const u of units){
-    let bits=[u];if(size(u.t)>DOC){bits=[];let b='';for(const line of u.t.split('\n').flatMap(x=>x.length>20000?x.match(/[\s\S]{1,20000}/g):[x])){if(b&&size(b)+size(line)>DOC){bits.push({...u,t:b});b=''}b+=(b?'\n':'')+line}if(b)bits.push({...u,t:b})}
+    let bits=[u];if(size(u.t)>DOC){bits=[];let b='';for(const[line,nl]of u.t.split('\n').flatMap(x=>x.length>20000?x.match(/[\s\S]{1,20000}/gu).map((y,i)=>[y,!i]):[[x,true]])){if(b&&size(b)+size(line)>DOC){bits.push({...u,t:b});b=''}b+=(b&&nl?'\n':'')+line}if(b)bits.push({...u,t:b})}
     for(const b of bits){const s=size(b.t)+40;if(at+s>DOC)push();cur.push(b);at+=s}
   }
   push();return out;

@@ -48,25 +48,30 @@ def apply(s,old,new,where):
     if s.count(old)!=1:raise Bad(f'{where}: 원래 글이 {s.count(old)}번 나옵니다: {old[:80]}')
     return s.replace(old,new)
 def make(ed,out=None):
-    out=pathlib.Path(out or OUT/ed);shutil.rmtree(out,ignore_errors=True);drop,todo=rules(ed);T={};bad=[]
+    # 다른 곳에 다 만든 뒤에 바꾼다. 도중에 실패하면 앞서 만든 것이 그대로 남는다
+    out=pathlib.Path(out or OUT/ed);tmp=out.with_name(out.name+'.만드는중');shutil.rmtree(tmp,ignore_errors=True)
+    try:fill(ed,tmp);shutil.rmtree(out,ignore_errors=True);tmp.rename(out)
+    finally:shutil.rmtree(tmp,ignore_errors=True)
+    return out
+def fill(ed,out):
+    drop,todo=rules(ed);T={};bad=[];now=lambda f:T[f]if f in T else(R/f).read_text(encoding='utf-8');out.mkdir(parents=True)
     src=[f for f in source()if not any(fnmatch.fnmatch(f,d)for d in drop)]
     for d in drop:
         if not any(fnmatch.fnmatch(f,d)for f in source()):bad.append(f'{ed}: 빼라는 {d} 파일이 원본에 없습니다')
     for n,files,old,new in todo:
         for f in files:
-            try:T[f]=apply(T.get(f)or(R/f).read_text(encoding='utf-8'),old,new,f'{n} {f}')
+            try:T[f]=apply(now(f),old,new,f'{n} {f}')
             except Bad as e:bad.append(str(e))
     if bad:raise Bad('\n'.join(bad))
     for f in src:
         if f in MAN.values():continue
         p=out/f;p.parent.mkdir(parents=True,exist_ok=True)
-        if f in MAN:p.write_text(json.dumps({'md':T.get(MAN[f])or(R/MAN[f]).read_text(encoding='utf-8')},ensure_ascii=False)+('\n'if(R/f).read_text(encoding='utf-8').endswith('\n')else''),encoding='utf-8')
+        if f in MAN:p.write_text(json.dumps({'md':now(MAN[f])},ensure_ascii=False)+('\n'if(R/f).read_text(encoding='utf-8').endswith('\n')else''),encoding='utf-8')
         elif f in T:p.write_text(T[f],encoding='utf-8')
         else:shutil.copyfile(R/f,p)
     x=E/ed/'files'
     for p in sorted(x.rglob('*'))if x.exists()else():
         if p.is_file():q=out/p.relative_to(x);q.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,q)
-    return out
 def compare(a,b):
     A={str(p.relative_to(a))for p in a.rglob('*')if p.is_file()};B={str(p.relative_to(b))for p in b.rglob('*')if p.is_file()};L=[]
     for f in sorted(A|B):

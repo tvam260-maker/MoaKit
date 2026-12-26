@@ -26,8 +26,8 @@ if(!inWide&&A&&$('move')&&$('vdlg')){
   }
   $('move').addEventListener('click',state);
 
-  /* ---------- 내보낸 때를 기억한다: 만든 파일을 실제로 받거나 공유할 때 ---------- */
-  let made=false;$('vout').addEventListener('click',()=>made=true);for(const i of['fdown','fshare'])$(i)?.addEventListener('click',()=>{if(made&&/^(모아킷_자료_|MoaKit)/i.test($('fname').value)){made=false;set('bkt',Date.now());$('gnote')?.remove()}});
+  /* ---------- 내보낸 때를 기억한다: 받기나 공유가 끝난 뒤에만 적는다(취소하면 적지 않는다) ---------- */
+  let made=false;$('vout').addEventListener('click',()=>made=true);addEventListener('moasaved',e=>{if(made&&/^(모아킷_자료_|MoaKit)/i.test(e.detail)){made=false;set('bkt',Date.now());$('gnote')?.remove()}});
 
   /* ---------- 첫 화면 알림: 자료가 있고 30일 넘게 내보내지 않았을 때 ---------- */
   async function remind(){
