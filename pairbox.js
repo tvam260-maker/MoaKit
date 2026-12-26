@@ -1,0 +1,22 @@
+// 번역 대조 화면(pair.html)을 모아킷 위에 연다. 보관한 문서와 찍은 글을 넘겨주고, "자료 옮기기"에 대조 작업을 싣는다. 두 언어를 함께 담는다
+const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e};
+const inWide=(()=>{try{return window.frameElement?.id==='wide'}catch{return false}})();
+if(!inWide&&window.moaShelf&&$('newnote')){
+  const css=el('style');css.textContent=`#empty>:is(#pairb,#shotb){grid-column:auto;order:1;min-height:56px;border-radius:16px;font-size:15px;font-weight:500;padding:6px 10px;white-space:normal;line-height:1.3;word-break:keep-all}
+#trdlg{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;margin:0;overflow:hidden}#trdlg iframe{display:block;width:100%;height:100%;border:0}`;document.head.append(css);
+  const b=el('button','',T('번역 대조','Compare translation'));b.type='button';b.id='pairb';$('newnote').after(b);
+  const d=el('dialog');d.id='trdlg';d.setAttribute('aria-label',b.textContent);document.body.append(d);let f=null;
+  const ready=()=>new Promise((ok,no)=>{const t0=Date.now(),t=setInterval(()=>{let a;try{a=f.contentWindow?.pairApi}catch{}if(a){clearInterval(t);ok(a)}else if(Date.now()-t0>20000){clearInterval(t);no(Error('time'))}},60)});
+  async function open(side,file){if(!f){f=el('iframe');f.title=b.textContent;f.src=new URL('pair.html',document.baseURI).href;d.append(f)}if(!d.open)d.showModal();dispatchEvent(new Event('click'));try{const a=await ready();a.shown();if(file)a.set(side,file);f.contentWindow.focus()}catch(e){console.error(e);f.remove();f=null;d.close()}}
+  b.addEventListener('click',()=>open());d.addEventListener('close',()=>dispatchEvent(new Event('click')));d.addEventListener('cancel',e=>{e.preventDefault();window.moaPair.back()});
+  // 저장한 작업: 대조 화면과 같은 저장소를 쓴다
+  const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('moa-pair',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  const kv=async(mode,g)=>{const x=await db();try{return await new Promise((ok,no)=>{const t=x.transaction('kv',mode),q=g(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{x.close()}};
+  const works=async()=>{const o=[];for(const k of await kv('readonly',s=>s.getAllKeys()))if(String(k).startsWith('p:')){const p=await kv('readonly',s=>s.get(k));if(p)o.push(p)}return o};
+  window.moaPair={open,close:()=>d.close(),
+    // 뒤로 가기: 겹친 창, 대조 화면, 첫 화면의 차례로 하나씩 닫는다
+    back(){try{if(f.contentWindow.pairApi.back())return}catch(e){console.error(e)}d.close()},count:async()=>(await works()).length,
+    async dump(){const list=[],files=[];for(const p of await works()){const x=p.docx?await kv('readonly',s=>s.get('d:'+p.id)):null,z=x&&`pair/${list.length+1}.docx`;if(x)files.push([z,new Blob([x])]);list.push({p,z})}return{list,files}},
+    async load(L,z){let n=0,same=0;const W=await works();for(const o of Array.isArray(L)?L:[]){const p=o?.p;if(!p||typeof p.id!=='string'||!/^[\w.]{1,60}$/.test(p.id)||!p.S||typeof p.S!=='object'||!['rows','memos','ord','eord'].every(k=>Array.isArray(p[k]))||!p.off)continue;
+      const y=W.find(w=>w.id===p.id);if(y&&y.at>=p.at){same++;continue}if(o.z)await z.get(o.z).then(b=>kv('readwrite',s=>s.put(b,'d:'+p.id))).catch(e=>{console.error(e);p.docx=false});await kv('readwrite',s=>s.put(p,'p:'+p.id));n++}return{n,same}}};
+}

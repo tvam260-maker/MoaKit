@@ -1,6 +1,6 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
 const VERSION='8ca1350ace',CACHE='app-'+VERSION,LATER='later';
-const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js"];
+const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "pairbox.js", "shot.js", "flat.js", "pair.html", "pair.js", "pair-read.js", "pair-align.js"];
 // Word 표시 모듈은 미리 받아 두고(실패해도 설치는 된다), OCR·HEIC·TIFF 모듈은 처음 쓸 때 저장한다
 const EXTRA=['https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -14,7 +14,7 @@ self.addEventListener('fetch',e=>{
   if(r.method==='POST'&&mine&&u.pathname.endsWith('/share')){e.respondWith(receive(r));return}
   if(r.method!=='GET')return;
   if(mine){e.respondWith((async()=>{
-    const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
+    const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec|pair)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
     return keep(r)})());return}
   if(/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname))e.respondWith(keep(r));
 });

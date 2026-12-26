@@ -825,7 +825,7 @@ let swap=[];let mvBusy=false;const SETS=['subk','loop','olang','flow','flowk','a
 const mvSay=t=>{$('vmsg').textContent=t;$('vmsg').hidden=!t},mvLock=on=>{mvBusy=on;for(const i of['vout','vfile','vdoc','vmed','vx'])$(i).disabled=on;$('vin').style.opacity=on?.5:'';if(!on)mvShow()};
 async function mvShow(){
   const M=Object.values(lsMarks()),n=M.reduce((a,x)=>a+x.length,0),w=await idb('draft').catch(()=>null),s=a=>a.reduce((x,y)=>x+y.size,0),p=Object.keys(posAll()).length,x=Object.keys(await asrAll()).length,L=[];
-  if(n)L.push(`highlights (${n})`);if(x)L.push(`transcripts (${x})`);if(notes.length)L.push(`notes (${notes.length})`);if(w?.n)L.push(`unsaved edits (${w.n})`);if(p)L.push(`reading positions (${p})`);
+  if(n)L.push(`highlights (${n})`);if(x)L.push(`transcripts (${x})`);if(notes.length)L.push(`notes (${notes.length})`);if(w?.n)L.push(`unsaved edits (${w.n})`);if(p)L.push(`reading positions (${p})`);{const c=await window.moaPair?.count().catch(()=>0);if(c)L.push(`${c} translation comparison${c>1?'s':''}`)}
   $('vsum').textContent=L.length?`Also included: ${L.join(', ')}`:'';$('vdt').textContent=docs.length?`Kept documents: ${docs.length} (${mb(s(docs))})`:"No kept documents";$('vmt').textContent=tunes.length?`Kept audio and video: ${tunes.length} (${mb(s(tunes))})`:"No kept audio or video";
   if(!mvBusy){$('vdoc').disabled=!docs.length;$('vmed').disabled=!tunes.length;$('vout').disabled=!(L.length||docs.length||tunes.length)}
 }
@@ -840,6 +840,7 @@ $('vout').addEventListener('click',async()=>{
     const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,docs:[],tunes:[],texts:await asrAll()};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
     for(const[i,d]of D1.entries()){const v=await idb('d'+d.id);if(!v){lost++;continue}o.docs.push({...d,files:v.map((x,j)=>{const z=`docs/${i+1}/${v.length>1?j+1+' ':''}${Move.safe(x.n)}`;files.push([z,x.b]);return{n:x.n,t:x.t,m:x.m,z}})})}
     for(const[i,k]of T1.entries()){const l=[];let ok=true;for(const[j,x]of k.list.entries()){const b=await idb(k.pre+j);if(!b){ok=false;break}l.push([`media/${i+1}/${j+1} ${Move.safe(x.n)}`,b])}if(!ok){lost++;continue}files.push(...l);const{pre,...r}=k;o.tunes.push({...r,list:k.list.map((x,j)=>({...x,z:l[j][0]}))})}
+    {const w=await window.moaPair?.dump().catch(e=>(console.error(e),null));if(w?.list.length){o.pairs=w.list;files.push(...w.files)}}
     const z=await Move.pack([['moakit.json',new Blob([JSON.stringify(o)],{type:'application/json'})],...files],x=>mvSay(`Making the export file… ${Math.round(x*100)}%`)),t=new Date(),n2=x=>String(x).padStart(2,'0');
     mvSay('');mvLock(false);$('vdlg').close();
     await offer({blob:z,ext:'zip',only:true},`MoaKit_data_${t.getFullYear()}-${n2(t.getMonth()+1)}-${n2(t.getDate())}`,`The file is ${mb(z.size)}. Save it, then in MoaKit on the new phone or address press "Move my data" → "Import" and choose it.${lost?` Left out ${lost} kept items whose copy is gone.`:''}`);return;
@@ -871,9 +872,10 @@ $('vfile').addEventListener('change',async ev=>{
       const nid=id++,pre='m'+nid+':';let i=0;
       try{await idb('mpart',{pre,n:L.length});let size=0;for(;i<L.length;i++){const[b]=await fetchAll([L[i]]);size+=b.size;await idb(pre+i,b)}tunes=[...a,{id:nid,pre,sign:typeof k.sign==='string'?k.sign:'',name:str(k.name)||"File",size,t:num(k.t),f:str(k.f,2000),list:L.map(x=>({p:str(x.p,2000)||str(x.n),n:str(x.n)||"File",t:str(x.t,100),m:num(x.m)}))}];await saveTunes();await idb('mpart',null);got.tune++}
       catch(e){await wipe(pre,i+1);await idb('mpart',null).catch(()=>{});fail(e,str(k.name))}}
+    if(o.pairs&&window.moaPair){const w=await window.moaPair.load(o.pairs,z).catch(e=>{console.error(e);return null});if(w){got.pair=w.n;same+=w.same}}
     docs=await idb('docs')||[];tunes=await idb('tunes')||[];subK=Math.min(2.5,Math.max(.6,+store.get('subk')||1));loop=+store.get('loop')||0;if(LANG[store.get('olang')])$('olang').value=store.get('olang');
     showDocs();showNotes();showDir();
-    const G=[];if(got.doc)G.push(`documents (${got.doc})`);if(got.tune)G.push(`audio and video lists (${got.tune})`);if(got.mark)G.push(`highlights (${got.mark})`);if(got.note)G.push(`notes (${got.note})`);if(got.text)G.push(`transcripts (${got.text})`);if(got.draft)G.push(`unsaved edits (${got.draft})`);if(got.pos)G.push(`reading positions (${got.pos})`);
+    const G=[];if(got.doc)G.push(`documents (${got.doc})`);if(got.tune)G.push(`audio and video lists (${got.tune})`);if(got.mark)G.push(`highlights (${got.mark})`);if(got.note)G.push(`notes (${got.note})`);if(got.pair)G.push(`${got.pair} comparison${got.pair>1?'s':''}`);if(got.text)G.push(`transcripts (${got.text})`);if(got.draft)G.push(`unsaved edits (${got.draft})`);if(got.pos)G.push(`reading positions (${got.pos})`);
     mvSay([G.length?`Imported: ${G.join(', ')}.`:left.length||swap.length?'':"Nothing new to import. Everything is already here.",G.length&&same?`Skipped ${same} already here.`:'',full?"Some items were not imported because storage is full.":'',...left.slice(0,4)].filter(Boolean).join(' '));
     if(swap.length){$('vswap').hidden=false;$('vswap').textContent=`Replace with the imported text (${swap.length})`;$('vswt').textContent=`Kept the text already on this device (${swap.length}): ${swap.slice(0,3).map(([,r])=>`${r.name}${r.model&&r.model!=='file'?` (${r.model})`:''}`).join(', ')}${swap.length>3?' …':''}`}$('vswt').hidden=!swap.length;
   }catch(e){console.error(e);mvSay(typeof Move!=='undefined'&&e instanceof Move.MoveError||e instanceof Fail?e.message:"Could not import. The browser may be blocking storage.")}
@@ -1613,7 +1615,7 @@ $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
   const shown=i=>!$(i).hidden,natFull=()=>!!document.fullscreenElement,oldDlg=!('CloseWatcher'in window);let depth=0,skip=false,again=false,warnT=0,t;
   // 위에 있는 것부터: [열려 있나, 닫기]
-  const L=[[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>shown('mpop'),()=>$('mpop').hidden=true],
+  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>shown('mpop'),()=>$('mpop').hidden=true],
     [()=>picking,()=>setPicking(false)],[()=>marking,()=>setMarking(false)],[()=>shown('sbar'),()=>showSubBar(false)],[()=>shown('fbar'),()=>$('find').click()],[()=>shown('flow'),()=>showFlow(false,true)],[()=>!!D&&!shown('ed')||shown('bar'),()=>$('home').click()],
     [()=>!!(Job||Get)&&Date.now()>warnT,()=>{warnT=Date.now()+4000;say("Transcription is running and stops if you close the app. Press Back again to close it.",'brief');setTimeout(sync,4100)}]];
   const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.filter(x=>x[0]()).length+(oldDlg&&dlg()?1:0);
@@ -1654,6 +1656,9 @@ window.moaMark={get kind(){return D?.kind||''},get file(){return source?.[0]},lo
 async function shelfRead(id){
   const v=await idb('d'+id);if(!v)throw Error('none');const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m})),w=F.filter(x=>Web.typeOf(x.name)),f=w.length===1?w[0]:F[0];
   if(sniff(new Uint8Array(await f.slice(0,64).arrayBuffer()),f.name))return{pages:[]};
+  return fileText(f,F)}
+// 문서 파일 하나의 글자. 화면에 연 문서는 건드리지 않는다
+async function fileText(f,F=[f]){
   const buf=await f.arrayBuffer(),b=new Uint8Array(buf);let d;
   if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,null,true);
   else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
@@ -1676,5 +1681,8 @@ async function shelfOpen(id,q,n,k){
   $('fbar').hidden=false;$('find').setAttribute('aria-pressed',true);$('q').value=q;await search(false);if(j!==job||!hits.length)return false;
   const i=hits.findIndex(h=>h.n===n);go(i<0?0:hits[i+k]?.n===n?i+k:i);return true;
 }
-window.moaShelf={read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
+// 텍스트 찍기(shot.js)와 번역 대조(pairbox.js)가 쓰는 창구: 보고 있는 그림과 동영상 장면, 파일을 열고 보관하기
+const shots=async()=>{if(isV()){D.media.pause();const c=fromMedia(D.media);return c?[new File([await new Promise(k=>c.toBlob(k,'image/jpeg',.92))],'scene.jpg',{type:'image/jpeg'})]:[]}return isI()?Promise.all(D.urls.map(async(u,i)=>{const b=await(await fetch(u)).blob();return new File([b],i+'.img',{type:/^image/.test(b.type)?b.type:'image/jpeg'})})):[]};
+const keepFile=async f=>{const[l]=own([f]);await open([l]);const id=docId();if(!id)return false;if(!docs.some(d=>d.id===id)){$('dkeep').click();for(let i=0;i<100&&(docBusy||!docs.some(d=>d.id===id));i++)await new Promise(r=>setTimeout(r,60))}return docs.some(d=>d.id===id)};
+window.moaShelf={shots,keep:keepFile,text:f=>fileText(own([f])[0]),get kind(){return isV()&&D.snd?'sound':D?.kind||''},read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
 for(const i of['dlist','tlist'])new MutationObserver(()=>dispatchEvent(new Event('moaside'))).observe($(i),{childList:true});

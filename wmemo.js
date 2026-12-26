@@ -51,7 +51,8 @@ window.WMemo=(()=>{
       const a=U[h.i],b=U[h.j-1];if(b.n)cut(b,b.i+1,W);else if(b.e.nextElementSibling)cut({r:b.r,e:b.e.nextElementSibling},0,W);
       const first=cut(a,a.n?a.i:0,W)||a.r,last=b.r===a.r?first:b.r;
       const span=[];for(const r of doc.getElementsByTagNameNS(W,'r')){if(r===first||span.length)span.push(r);if(r===last)break}
-      for(const r of span){if(!kids(r).some(e=>/^(t|noBreakHyphen|tab|sym)$/.test(e.localName)))continue;let P=kids(r).find(e=>e.localName==='rPr');if(!P)r.prepend(P=mk(doc,'rPr'));if(kids(P).some(e=>e.localName==='highlight'))continue;const H=mk(doc,'highlight',{val:'yellow'}),q=kids(P).find(e=>AFTER.test(e.localName));q?q.before(H):P.append(H)}
+      if(!h.m.plain)for(const r of span){ // plain: 문단 전체에 단 메모. 형광펜은 칠하지 않는다
+        if(!kids(r).some(e=>/^(t|noBreakHyphen|tab|sym)$/.test(e.localName)))continue;let P=kids(r).find(e=>e.localName==='rPr');if(!P)r.prepend(P=mk(doc,'rPr'));if(kids(P).some(e=>e.localName==='highlight'))continue;const H=mk(doc,'highlight',{val:'yellow'}),q=kids(P).find(e=>AFTER.test(e.localName));q?q.before(H):P.append(H)}
       if(h.m.memo){id++;memos++;first.before(mk(doc,'commentRangeStart',{id}));const E=mk(doc,'commentRangeEnd',{id}),X=mk(doc,'r');X.append(mk(doc,'commentReference',{id}));last.after(E,X);
         const c=mk(C,'comment',{id,author,date:when(h.m.id),initials:'M'});for(const l of clean(h.m.memo).split('\n')){const p=mk(C,'p'),r=mk(C,'r'),t=mk(C,'t');t.setAttributeNS(XS,'xml:space','preserve');t.textContent=l;r.append(t);p.append(r);c.append(p)}notes.push(c)}
     }
