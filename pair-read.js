@@ -104,7 +104,9 @@ function joins(P){
 // 여러 쪽의 맨 위나 맨 아래에 되풀이되는 줄(책 이름, 장 이름, 만든 이). 쪽 번호만 다른 것도 같은 줄로 본다
 function running(pages){
   if(pages.length<4)return pages;const key=l=>l.t.replace(/\d+/g,'#').replace(/\s+/g,'').toLowerCase(),C=new Map(),edge=L=>new Set([...L.slice(0,3),...L.slice(-2)]);for(const L of pages)for(const k of new Set([...edge(L)].map(key)))C.set(k,(C.get(k)||0)+1);
-  return pages.map(L=>{const E=edge(L);return L.filter(l=>!(E.has(l)&&l.t.length<70&&!/^\W?\d{1,4}\W?$/.test(l.t)&&C.get(key(l))>=(l.n>4?Math.max(4,pages.length*.3):4)))});
+  // 문장으로 끝나고 이웃 줄과 떨어져 있지도 않은 줄은 되풀이되어도 본문이다(후렴, 되풀이되는 물음)
+  const G=pages.flatMap(L=>L.slice(1).map((l,i)=>l.y-L[i].y)).filter(g=>g>0).sort((a,b)=>a-b),g0=G[G.length>>1]||1,said=(L,l)=>{if(!/[\p{L}]{2}.*(?:\p{L}[?!？！]|(?:다|요|까|라|네|죠|[\p{Ll}\p{Script=Han}])[.。])["”’」』)]*$/u.test(l.t)||/https?:|www\.|\.(?:com|org|net)\b|©/i.test(l.t))return false;const i=L.indexOf(l),d=i<3?L[i+1]&&L[i+1].y-l.y:L[i-1]&&l.y-L[i-1].y;return!!d&&d<g0*1.45};
+  return pages.map(L=>{const E=edge(L);return L.filter(l=>said(L,l)||!(E.has(l)&&l.t.length<70&&!/^\W?\d{1,4}\W?$/.test(l.t)&&C.get(key(l))>=(l.n>4?Math.max(4,pages.length*.3):4)))});
 }
 export function paragraphs(pages){
   pages=running(pages);
@@ -150,18 +152,28 @@ export async function pdfPages(buf){
     const l=await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45);c.width=c.height=0;p.cleanup();const r=paragraphs([l]);return[...r.list.map(o=>o.t),...r.notes.map(n=>n.n+'. '+n.t)].join('\n')}};
 }
 
+// 쪽에 큰 그림이 있는가(빈 쪽은 읽지 않는다)
+async function pictured(L,doc,i){try{const p=await doc.getPage(i),o=await p.getOperatorList(),O=L.OPS,K=new Set([O.paintImageXObject,O.paintInlineImageXObject,O.paintImageMaskXObject,O.paintImageXObjectRepeat,O.paintImageMaskXObjectGroup,O.paintInlineImageXObjectGroup]);p.cleanup();return o.fnArray.some(f=>K.has(f))}catch(e){console.error(e);return true}}
 export async function readPdf(buf,tell,alive,scan='en'){
   const L=await lib().catch(()=>{throw new Fail(T('PDF 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요.','Could not load the PDF module. Check your internet connection.'))}),task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false,cMapUrl:at('lib/'),cMapPacked:true,standardFontDataUrl:at('lib/'),wasmUrl:at('lib/'),BinaryDataFactory:Data,useWorkerFetch:false});
   task.onPassword=()=>{task.destroy()};let doc;try{doc=await task.promise}catch(e){console.error(e);throw new Fail(T('PDF를 열 수 없습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.','This PDF cannot be opened. It may be password-protected or damaged.'))}
   try{
-    const N=doc.numPages,pages=[];let chars=0;
-    for(let i=1;i<=N;i++){tell(T(`글자를 꺼내는 중… ${i}/${N}쪽`,`Reading text… page ${i} of ${N}`),i/N);const p=await doc.getPage(i),v=p.getViewport({scale:1}),t=await p.getTextContent();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));chars+=t.items.reduce((n,x)=>n+(x.str||'').trim().length,0);pages.push(itemLines(t.items,v.height));p.cleanup()}
-    if(chars/N>=100)return{...paragraphs(pages),ocr:false,pages:N};
+    const N=doc.numPages,pages=[],n0=[];
+    for(let i=1;i<=N;i++){tell(T(`글자를 꺼내는 중… ${i}/${N}쪽`,`Reading text… page ${i} of ${N}`),i/N);const p=await doc.getPage(i),v=p.getViewport({scale:1}),t=await p.getTextContent();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));n0.push(t.items.reduce((n,x)=>n+(x.str||'').trim().length,0));pages.push(itemLines(t.items,v.height));p.cleanup()}
+    const seen=async(i,scan)=>{
+      const p=await doc.getPage(i),b=p.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(b.width*b.height))),v=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvas:c,viewport:v}).promise;if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));const l=await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45);c.width=c.height=0;p.cleanup();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));return{l,s}};
+    if(n0.reduce((a,b)=>a+b,0)/N>=100){
+      // 글자가 있는 PDF에 그림으로만 된 쪽이 섞여 있으면 그 쪽은 글자를 읽어 넣는다. 글이 적게 읽히면 삽화로 보고 그대로 둔다
+      const bare=[],read=[],lack=[];for(let i=1;i<=N;i++)if(n0[i-1]<40&&await pictured(L,doc,i))bare.push(i);
+      const all=pages.flat().map(l=>l.t).join(''),k=(all.match(/[가-힣]/g)||[]).length>all.length*.25&&scan==='en'?'ke':scan;
+      for(const[q,i]of bare.entries()){tell(T(`그림으로 된 쪽의 글자를 읽는 중… ${q+1}/${bare.length}`,`Recognizing scanned pages… ${q+1} of ${bare.length}`),q/bare.length);
+        try{const{l,s}=await seen(i,k);if(l.reduce((n,x)=>n+x.t.replace(/\s/g,'').length,0)>=80){pages[i-1]=l.map(o=>({...o,x:o.x/s,r:o.r/s,y:o.y/s}));read.push(i)}}catch(e){if(!alive()||e instanceof Fail&&bare.length===q)throw e;console.error(e);lack.push(...bare.slice(q));break}}
+      return{...paragraphs(pages),ocr:read.length>0,pages:N,...(read.length?{part:read}:{}),...(lack.length?{lack}:{})}}
     pages.length=0;const t0=performance.now();
     for(let i=1;i<=N;i++){
       const left=i>2?Math.ceil((performance.now()-t0)/(i-1)*(N-i+1)/1000):0;tell(T(`글자 정보가 없는 PDF입니다. ${SCAN[scan][0]}${scan==='zs'||scan==='kh'?'를':'을'} 읽는 중… ${i}/${N}쪽${left?` (약 ${left<60?left+'초':Math.ceil(left/60)+'분'} 남음)`:''}`,`Scanned PDF. Recognizing text… page ${i} of ${N}${left?` (about ${left<60?left+' sec':Math.ceil(left/60)+' min'} left)`:''}`),(i-1)/N);
-      const p=await doc.getPage(i),b=p.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(b.width*b.height))),v=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
-      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvas:c,viewport:v}).promise;if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));pages.push(await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45));c.width=c.height=0;p.cleanup();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));
+      pages.push((await seen(i,scan)).l);
     }
     return{...paragraphs(pages),ocr:true,pages:N};
   }finally{endOcr();task.destroy().catch(()=>{})}

@@ -27,11 +27,14 @@ if(M&&(can||trial)){
   const h=btn(T('PC 소리 녹음','Record PC audio'),ask);h.id='rech';$('newnote').before(h);
   hold.addEventListener('click',()=>{if(!R)return;R.hold=!R.hold;R.quiet=0;draw()});stopB.addEventListener('click',()=>finish());
   addEventListener('beforeunload',e=>{if(R)e.preventDefault()});
-  if(can)get('rec').then(m=>{if(m?.n)rescue(m)}).catch(()=>{});
+  if(can)get('rec').then(async m=>{if(m?.n&&!await busy())rescue(m)}).catch(()=>{});
 }
 
-function ask(){
+// 되살리지 않은 녹음이 있으면 그것부터 정하게 한다. 새 녹음은 같은 자리에 적으므로 그냥 시작하면 앞의 녹음을 덮는다
+const LOCK='moakit-rec',busy=async()=>{try{return(await navigator.locks.query()).held.some(l=>l.name===LOCK)}catch{return false}};
+async function ask(){
   if(R)return;
+  if(can){if(await busy())return fail(T('다른 창에서 녹음하고 있습니다. 그 녹음을 마친 뒤 시작하십시오.','Another window is recording. Finish that recording first.'));const m=await get('rec').catch(()=>null);if(m?.n)return rescue(m,true)}
   if(!can)return show(head(T('이 화면에서는 녹음할 수 없습니다','Recording is not available here')),el('p','',T('PC의 Chrome이나 Edge에서 이 주소를 직접 여십시오. 휴대폰에서는 되지 않습니다.','Open this address directly in Chrome or Edge on a computer. It does not work on phones.')),btn(T('닫기','Close'),shut));
   const d=new Date(),n=el('input'),l=el('label','',T('제목','Title')),o=el('ol');n.id='recn';n.type='text';n.maxLength=80;n.value=T('녹음','Recording')+` ${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}`;l.append(n);
   for(const t of[T('"녹음 시작"을 누르면 브라우저가 공유할 곳을 묻습니다.','Press "Start recording". The browser asks what to share.'),T('소리가 나는 탭을 고르는 것이 가장 깨끗합니다. 다른 프로그램의 소리는 "전체 화면"을 고릅니다.','Choosing the tab that plays the sound is cleanest. For other programs, choose the entire screen.'),T('그 창에서 오디오 공유를 켭니다. 켜지 않으면 녹음되지 않습니다.','Turn on audio sharing in that window. Without it nothing is recorded.')])o.append(el('li','',t));
@@ -44,8 +47,8 @@ const fail=t=>show(head(T('녹음하지 못했습니다','Could not record')),el
 const WORK=`registerProcessor('rec',class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(${RATE/4});this.n=0;this.p=0}process([I]){const N=I[0]?.length||128;for(let i=0;i<N;i++){let v=0;for(const c of I)v+=c[i];v=I.length?Math.max(-1,Math.min(1,v/I.length)):0;this.p=Math.max(this.p,Math.abs(v));this.b[this.n++]=v*32767;if(this.n===this.b.length){this.port.postMessage({b:this.b,p:this.p},[this.b.buffer]);this.b=new Int16Array(${RATE/4});this.n=0;this.p=0}}return true}})`;
 
 async function start(title){
-  if(R)return;const r=R={title:title.trim()||T('녹음','Recording'),n:0,len:0,buf:[],have:0,quiet:0,peak:0,hold:false,save:Promise.resolve()};let s,ctx;
-  const drop=()=>{s?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});R=null};
+  if(R)return;const m0=await get('rec').catch(()=>null);if(m0?.n)return rescue(m0,true);if(R)return;const r=R={title:title.trim()||T('녹음','Recording'),n:0,len:0,buf:[],have:0,quiet:0,peak:0,hold:false,save:Promise.resolve()};let s,ctx;
+  const drop=()=>{s?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});r.free?.();R=null};
   try{
     ctx=r.ctx=new AudioContext({sampleRate:RATE});
     s=r.stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:1},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include',selfBrowserSurface:'exclude'});
@@ -53,6 +56,7 @@ async function start(title){
   const t=s.getAudioTracks()[0];if(!t){drop();return fail(T('소리가 공유되지 않았습니다. 공유 창에서 오디오 공유를 켠 뒤 다시 하십시오. 창 하나만 고르면 소리가 빠질 수 있으니 탭이나 전체 화면을 고르십시오.','No audio was shared. Turn on audio sharing in that window and try again. A single window may have no audio, so choose a tab or the entire screen.'))}
   try{
     const q=await navigator.storage?.estimate?.().catch(()=>null);if(q?.quota&&q.quota-q.usage<4e8)throw Object.assign(Error('space'),{space:true});navigator.storage?.persist?.().catch(()=>{});
+    navigator.locks?.request(LOCK,()=>new Promise(k=>r.free=k)).catch(()=>{});
     await put('rec',{n:0,len:0,title:r.title,at:Date.now()});
     const u=URL.createObjectURL(new Blob([WORK],{type:'text/javascript'}));await ctx.audioWorklet.addModule(u);URL.revokeObjectURL(u);if(ctx.state!=='running')await ctx.resume();
     const w=new AudioWorkletNode(ctx,'rec',{numberOfInputs:1,numberOfOutputs:1});r.src=ctx.createMediaStreamSource(new MediaStream([t]));r.src.connect(w);w.connect(ctx.destination);w.port.onmessage=e=>R===r&&take(r,e.data);
@@ -79,7 +83,7 @@ function wav(parts,title,at){
 }
 async function finish(){
   const r=R;if(!r||r.end)return;r.end=true;stopB.disabled=hold.disabled=true;
-  if(!r.bad)flush(r);r.stream.getTracks().forEach(t=>t.stop());r.ctx.close().catch(()=>{});await r.save;R=null;stopB.disabled=hold.disabled=false;draw();
+  if(!r.bad)flush(r);r.stream.getTracks().forEach(t=>t.stop());r.ctx.close().catch(()=>{});await r.save;r.free?.();R=null;stopB.disabled=hold.disabled=false;draw();
   const m=await get('rec').catch(()=>null);if(!m?.n||m.len<RATE){if(m)await wipe(m).catch(()=>{});return fail(T('녹음된 소리가 거의 없습니다.','Almost nothing was recorded.'))}
   await hand(m,r.bad);
 }
@@ -93,6 +97,6 @@ async function hand(m,cut){
   if(M.D?.kept){await wipe(m).catch(()=>{});st.textContent=T('"보관한 오디오·동영상"에 넣었습니다. 다 쓴 뒤에는 거기에서 지우십시오.','Added to your kept audio. Delete it there when you no longer need it.')}
   else st.textContent=T('앱 안에 보관하지 못했습니다. 파일로 저장하십시오. 이 화면을 다시 열면 녹음을 되살릴 수 있습니다.','Could not keep it in the app. Save it as a file. Reopen this page to recover the recording.');
 }
-function rescue(m){
-  show(head(T('마치지 못한 녹음이 있습니다','There is an unfinished recording')),el('p','',`${m.title} · ${clock(m.len/RATE)}`),btn(T('되살리기','Recover'),()=>hand(m),'pick'),btn(T('지우기','Delete'),async()=>{await wipe(m).catch(()=>{});shut()}));
+function rescue(m,first){
+  show(head(T('마치지 못한 녹음이 있습니다','There is an unfinished recording')),el('p','',`${m.title} · ${clock(m.len/RATE)}`),...(first?[el('p','warn',T('새로 녹음하려면 이 녹음을 먼저 되살리거나 지우십시오.','Recover or delete this recording before starting a new one.'))]:[]),btn(T('되살리기','Recover'),()=>hand(m),'pick'),btn(T('지우기','Delete'),async()=>{await wipe(m).catch(()=>{});shut();if(first)ask()}),btn(T('닫기','Close'),shut));
 }

@@ -28,7 +28,8 @@ ${G}${prev?`The translation so far ended like this, for continuity only (do not 
 <source>
 ${ids.map(i=>`[[${i+1}]] ${list[i].t}`).join('\n\n')}
 </source>`,{signal,fresh:true,tier:'complex',onText:text=>{for(const[k,t,d]of parse(text,false))if(ids.includes(k-1)&&t)onPart(k-1,t,d)}});
-    for(const[k,t]of parse(r.text,!r.truncated))if(ids.includes(k-1)&&t){got.set(k-1,t);onPart(k-1,t,true)}if(r.truncated){const l=parse(r.text,false).at(-1);if(l)got.delete(l[0]-1)}};
+    // 길이 제한으로 잘린 마지막 문단은 끝난 것으로 치지 않는다
+    for(const[k,t,d]of parse(r.text,!r.truncated))if(ids.includes(k-1)&&t){if(d)got.set(k-1,t);onPart(k-1,t,d)}};
   for(const[q,b]of B.entries()){onStep(q+1,B.length);await one(b);const miss=b.filter(i=>!got.has(i));if(miss.length&&!signal.aborted)await one(miss)}
   return list.map((_,i)=>i).filter(i=>!got.has(i));
 }

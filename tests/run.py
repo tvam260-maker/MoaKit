@@ -349,6 +349,90 @@ async def 만들다_실패해도_앞서_만든_것이_남는다(a):
             assert(t/'o/x/앞서').exists(),'앞서 만든 것이 지워졌다'
         (t/'e/x/rules.txt').write_text('@ a.txt\n- hello\n');B.make('x');eq([(t/'o/x/a.txt').read_text(),(t/'o/x/앞서').exists(),sorted(x.name for x in(t/'o').iterdir())],['',False,['x']])
     finally:B.E,B.OUT,B.R=E0,O0,R0;B.source=src
+# ---- 번역 대조, 녹음, 텍스트 찍기: 2026-12-27 외부 점검에서 나온 하자
+async def inframe(a,loc='ko-KR',**k):  # 번역 대조의 안쪽 값을 PIN('식')으로 본다
+    async def add(r):await r.fulfill(body=(ROOT/'pair.js').read_text(encoding='utf-8')+'\n;window.PIN=s=>eval(s);',content_type='text/javascript')
+    return await a.new(loc,pre=lambda p:p.route(re.compile(r'/pair\.js'),add),**k)
+async def fopen(p):
+    await p.evaluate("document.getElementById('pairb').click()")
+    for _ in range(100):
+        f=next((f for f in p.frames if'pair.html'in f.url),None)
+        if f and await f.evaluate('!!window.pairApi'):return f
+        await p.wait_for_timeout(100)
+@test
+async def 되살리지_않은_녹음을_덮지_않는다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new(w=1200)
+    if not await p.locator('#rech').count():await p.goto(U+'rec.html');await p.wait_for_function("!!document.querySelector('#rech,#recb')",timeout=15000)
+    await p.evaluate("()=>new Promise(k=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite'),s=t.objectStore('kv');s.put({n:3,len:24000*60,title:'앞 녹음',at:1},'rec');for(let i=0;i<3;i++)s.put(new Blob(['x']),'rec:'+i);t.oncomplete=()=>{r.result.close();k()}}})")
+    await p.evaluate("()=>{const c=new AudioContext(),d=c.createMediaStreamDestination(),o=c.createOscillator();o.connect(d);o.start();navigator.mediaDevices.getDisplayMedia=async()=>d.stream}")
+    await p.evaluate("document.querySelector('#rech,#recb').click()");await p.wait_for_timeout(500);go=p.locator('#recd button',has_text='녹음 시작')
+    if await go.count():await go.click();await p.wait_for_timeout(1500)
+    m=await p.evaluate(DB,'rec');eq([m['title'],m['n']],['앞 녹음',3]);assert'마치지 못한 녹음'in await p.inner_text('#recd')
+    await p.locator('#recd button',has_text='지우기').click();await go.wait_for();await go.click();await p.wait_for_timeout(1200);assert await p.locator('#recbar').is_visible(),'지운 뒤에는 녹음이 시작되어야 한다'
+def pdf(pages):  # pages: 글(줄 목록)이거나 JPEG
+    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'',b'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];K=[]
+    for q in pages:
+        if isinstance(q,bytes):O.append(b'<</Type/XObject/Subtype/Image/Width 1240/Height 1754/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length %d>>stream\n'%len(q)+q+b'\nendstream');res=b'<</XObject<</I %d 0 R>>>>'%len(O);c=b'q 595 0 0 842 0 0 cm /I Do Q'
+        else:res=b'<</Font<</F 3 0 R>>>>';c=b'BT /F 12 Tf 16 TL 70 770 Td '+b' '.join(b'(%s) Tj T*'%l.encode()for l in q)+b' ET'
+        O.append(b'<</Length %d>>stream\n'%len(c)+c+b'\nendstream');O.append(b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources '+res+b'/Contents %d 0 R>>'%len(O));K.append(len(O))
+    O[1]=b'<</Type/Pages/Kids[%s]/Count %d>>'%(b' '.join(b'%d 0 R'%k for k in K),len(K));o=b'%PDF-1.4\n';X=[]
+    for i,x in enumerate(O,1):X.append(len(o));o+=b'%d 0 obj'%i+x+b'endobj\n'
+    n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
+WORDS='The study of religion begins with the people who live it and the words they use to describe it each day'.split()
+def lines(k,n=12):return[' '.join(WORDS[(i*3+j+k)%len(WORDS)]for j in range(10))+'.'for i in range(n)]
+@test
+async def 그림으로_된_쪽을_빠뜨리지_않는다(a):
+    import base64
+    net=online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json')is not None;p=await a.new(net=net)
+    j=base64.b64decode((await p.evaluate("""()=>{const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1240,1754);x.fillStyle='#000';x.font='30px serif';['Judgment demands commitment to the world.','A second line about careful reasoning.','The machine does not care about truth.','Only persons answer for what they say.'].forEach((t,i)=>x.fillText(t,140,200+i*44));return c.toDataURL('image/jpeg',.95)}""")).split(',')[1])
+    b=list(pdf([lines(0),j,lines(5),[]]));r=await p.evaluate("async b=>{const R=await import(new URL('pair-read.js',document.baseURI));const r=await R.readPdf(new Uint8Array(b).buffer,()=>{},()=>true,'en');return{t:r.list.map(x=>x.t).join(' '),part:r.part,lack:r.lack}}",b)
+    if net:assert'commitment'in r['t']and'reasoning'in r['t'],r['t'][:400];eq(r.get('part'),[2])
+    else:eq(r.get('lack'),[2],'읽지 못한 쪽을 알려야 한다')
+    r=await p.evaluate("async b=>{const R=await import(new URL('pair-read.js',document.baseURI));const r=await R.readPdf(new Uint8Array(b).buffer,()=>{},()=>true,'en');return[r.lack??null,r.part??null,r.ocr]}",list(pdf([lines(0),[],lines(5)])));eq(r,[None,None,False],'빈 쪽은 읽지 않는다')
+@test
+async def 되풀이되는_본문을_지우지_않는다(a):
+    p=await a.new();r=await p.evaluate("""async()=>{const R=await import(new URL('pair-read.js',document.baseURI)),L=(t,y,x=60)=>({x,r:x+400,y,t,n:t.split(' ').length,c:100});
+      const mk=(top,gap)=>Array.from({length:6},(_,i)=>[L(top(i),100),...Array.from({length:12},(_,k)=>L(`쪽 ${'가나다라마바'[i]} 본문 ${'일이삼사오육칠팔구십'[k%10]} 줄에 적힌 서로 다른 글이 이어진다`,100+gap+k*20))]);
+      const n=(p,w)=>R.paragraphs(p).list.map(x=>x.t).join(' ').split(w).length-1;
+      return[n(mk(()=>'그대는 어디에서 와서 어디로 가는가?',20),'그대는 어디에서'),n(mk(()=>'나는 그 물음에 아직 답하지 못한다.',20),'나는 그 물음에'),n(mk(i=>`제3장 인공지능의 약속 ${i+41}`,20),'인공지능의 약속'),n(mk(()=>'The Promise of Artificial Intelligence',34),'Promise'),n(mk(()=>'This chapter was first given as a lecture.',50),'lecture')]}""");eq(r,[6,6,0,0,0],'물음, 문장, 머리글 셋')
+@test
+async def 글을_고쳐도_메모와_각주가_제자리에_있다(a):
+    p=await inframe(a);f=await pair(a,p,'One.\n\nTwo.\n','판단은 중요하다. 그리고 판단은 책임이다.\n\n둘째 문단이다.\n')
+    async def go(x,y,new,at=None):
+        return await f.evaluate("([x,y,v,at])=>{window.A=[x,y,v,at];return PIN(`(()=>{const [x,y,v,at]=A,id=P.ord[0],o='판단은 중요하다. 그리고 판단은 책임이다.';P.S[id].t=o;P.memos=[{id:'m',seg:id,a:x,b:y,t:'메모'}];P.notes=at==null?[]:[{id:'n0',seg:id,at,ko:{n:1,t:'주'}}];fixer(id);document.getElementById('tfix').value=v;document.getElementById('fsave').click();const m=P.memos[0],n=P.notes[0];return [m.a==null?null:P.S[id].t.slice(m.a,m.b),n?P.S[id].t.slice(0,n.at):null]})()`)}",[x,y,new,at])
+    eq(await go(0,2,'올바른 판단은 중요하다. 그리고 판단은 책임이다.'),['판단',None]);eq(await go(14,16,'올바른 판단은 매우 중요하다. 그리고 판단은 책임이다.',9),['판단','올바른 판단은 매우 중요하다.'])
+    eq(await go(0,2,'결정은 중요하다. 그리고 판단은 책임이다.'),['결정',None],'고른 말 자체를 고침');eq(await go(4,7,'판단은 책임이다.'),[None,None],'고른 말을 지움')
+    eq(await go(14,16,'올바른 판단은 중요하다. 그러나 판단은 책임이다!'),['판단',None],'여러 곳을 고침')
+@test
+async def 취소한_짝짓기는_열리지_않는다(a):
+    p=await inframe(a);await p.route(re.compile(r'hanzi\.json'),lambda r:asyncio.ensure_future(late(r)))
+    async def late(r):await asyncio.sleep(1.5);await r.fulfill(body='{"py":{},"pt":{}}',content_type='application/json')
+    f=await fopen(p);await f.set_input_files('#fsrc',str(mk('s.txt','子曰學而時習之不亦說乎有朋自遠方來不亦樂乎')));await f.set_input_files('#ftr',str(mk('t.txt','The Master said, is it not a pleasure to learn and to practise what you have learned.')));await f.click('#start');await p.wait_for_timeout(500);await f.click('#cancel');await p.wait_for_timeout(2500)
+    eq([await f.locator('.row').count(),await p.evaluate('moaPair.count()')],[0,0])
+@test
+async def 메모_초안이_다른_문서에_나타나지_않는다(a):
+    p=await inframe(a);f=await pair(a,p);op="PIN(`memo({seg:P.ord[0],a:0,b:2})`)"
+    await f.evaluate(op);await f.fill('#tmemo','가 문서의 초안');await p.keyboard.press('Escape');await p.wait_for_timeout(200);await f.evaluate(op);eq(await f.input_value('#tmemo'),'가 문서의 초안','같은 자리에서는 이어진다');await p.keyboard.press('Escape')
+    await f.evaluate("PIN(`memo({seg:P.ord[0],a:0,b:3})`)");eq(await f.input_value('#tmemo'),'','다른 자리');await p.keyboard.press('Escape');await f.evaluate("document.getElementById('back').click()")
+    await f.set_input_files('#fsrc',str(mk('b.md','Another.\n\nText.\n')));await f.set_input_files('#ftr',str(mk('c.md','다른 문서.\n\n글이다.\n')));await f.click('#start');await f.wait_for_selector('.row');await f.evaluate(op);eq(await f.input_value('#tmemo'),'','다른 문서')
+@test
+async def 잘린_번역에_표시가_남는다(a):
+    p=await inframe(a);r=await p.evaluate("""async()=>{const A=await import(new URL('pair-ai.js',document.baseURI)),o=[];let n=0;const s=async()=>{if(n++)throw{code:'rate_limited'};return{text:'[[1]] whole one [[2]] partial tw',truncated:true}};
+      try{await A.translate(s,[{t:'가'},{t:'나'}],'en',[],{signal:new AbortController().signal,onStep(){},onPart:(i,t,d)=>o.push([i,t,d])})}catch(e){o.push(e.code)}return o}""");eq(r,[[0,'whole one',True],[1,'partial tw',False],'rate_limited'])
+    f=await pair(a,p);r=await f.evaluate("PIN(`(()=>{const p={ai:1,ord:['a','b','c'],S:{a:{t:'온전한 글'},b:{t:'잘린 글',w:1},c:{t:'…'}},rows:[{k:['a']},{k:['b']},{k:['c']}]};settle(p);return [p.S.a.t,p.S.b.t,p.S.c.t,p.rows.map(r=>r.chk||0),'w'in p.S.b]})()`)");eq(r,['온전한 글','잘린 글 …(번역이 여기서 끊김)','(번역하지 못함)',[0,1,1],False])
+@test
+async def 대역_문서에_각주와_짝_없는_번역이_들어간다(a):
+    import zipfile,io
+    p=await inframe(a);f=await pair(a,p);b=await f.evaluate("""PIN(`(async()=>{P.S.x1={t:'번역자의 해설 문단'};P.ord.push('x1');P.rows.push({e:[],k:['x1'],end:1});P.notes=[{id:'n0',en:{n:1,p:1,t:'Original note'},ko:{n:1,t:'번역된 각주'},seg:P.ord[0],at:2},{id:'n1',ko:{n:2,t:'옮긴이 주'},seg:P.ord[1],at:1}];P.memos=[{id:'m',note:'n0',seg:P.ord[0],a:null,b:null,t:'각주 메모'}];const u=new Uint8Array(await(await twoCol()).arrayBuffer());return [...u]})()`)""")
+    t=zipfile.ZipFile(io.BytesIO(bytes(b))).read('word/document.xml').decode();miss=[w for w in('번역자의 해설 문단','Original note','번역된 각주','옮긴이 주','각주 1','고양이가 앉았다')if w not in t];eq(miss,[])
+@test
+async def 읽지_못한_사진의_자리에_표시가_남는다(a):
+    p=await a.new(w=900);J="""async()=>{const c=document.createElement('canvas');c.width=c.height=20;c.getContext('2d').fillRect(0,0,20,20);const b=await new Promise(k=>c.toBlob(k,'image/jpeg'));
+      const pg=t=>({img:b,text:t,raw:t,K:[],A:[],lines:t.split('\\n').map((s,i)=>({x:50,r:900,y:100+i*40}))});return{scan:'ke',title:'시험',L:[{id:1,st:'ok',rot:0,img:b,P:[pg('첫째 면의 글이 여기까지 이어지고\\n둘째 줄도 있으며')]},{id:2,st:'err',why:'읽지 못함',rot:0,img:b,P:[]},{id:3,st:'ok',rot:0,img:b,P:[pg('셋째 면의 글이 이어진다\\n마지막 줄이다.')]}]}}"""
+    async def add(r):await r.fulfill(body=re.sub(r'  const plain=o=>',lambda m:"  window.SHOT=async(s)=>{S=s;R=await import(at('pair-read.js'));list();d.showModal();};window.MADE=()=>made();\n"+m[0],(ROOT/'shot.js').read_text(encoding='utf-8'),count=1),content_type='text/javascript')
+    p=await a.new(pre=lambda p:p.route(re.compile(r'/shot\.js'),add),w=900);await p.evaluate("async()=>{await SHOT(await(%s)())}"%J);r=await p.evaluate('MADE().list.map(x=>x.t)');eq(len(r),3,r);assert'2번째 면'in r[1],r
+    k=p.locator('#sdlg button',has_text='보관하고 열기');await k.click();await p.wait_for_timeout(500);assert'읽지 못한 사진이 1장'in await p.inner_text('#sdlg'),'알리지 않았다';eq(await p.evaluate('moaShelf.docs.length'),0);await k.click();await p.wait_for_function('moaShelf.docs.length===1',timeout=15000);assert'2번째 면'in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
 @test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
