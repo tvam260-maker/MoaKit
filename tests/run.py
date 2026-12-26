@@ -81,6 +81,17 @@ async def 보관해_둔_부품도_견준다(a):
     await p.evaluate("u=>caches.open('later').then(c=>c.put(u,new Response('window.HACK=1',{headers:{'Content-Type':'text/javascript'}})))",u)
     r=await p.evaluate("u=>fetch(u).then(r=>r.text()).catch(()=>'막음')",u);assert'HACK'not in r,'상한 사본을 내주었다';eq(await p.evaluate("u=>caches.open('later').then(c=>c.match(u)).then(r=>r?r.text():'').then(t=>t.includes('HACK'))",u),False,'상한 사본이 남았다')
 @test
+async def 새_판이면_고친_자료를_받는다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    import hashlib,base64
+    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);u=await p.evaluate("new URL('lib/hanzi.json',document.baseURI).href");good=(ROOT/'lib/hanzi.json').read_text(encoding='utf-8')
+    get="u=>fetch(u).then(r=>r.text())";keep="u=>caches.open('later').then(c=>c.match(u)).then(r=>r?r.text():null)";old="([u,s])=>caches.open('later').then(c=>c.put(u,new Response('옛것',{headers:s?{'X-Sum':s}:{}})))"
+    for s in('','옛지문'):  # 지문을 적기 전 앱이 남긴 것, 앞의 판이 남긴 것
+        await p.evaluate(old,[u,s]);assert await p.evaluate(get,u)==good,'옛 자료를 내주었다';await p.wait_for_timeout(200);assert await p.evaluate(keep,u)==good,'옛 자료가 남았다'
+    await p.context.set_offline(True);assert await p.evaluate(get,u)==good,'인터넷 없이'
+    await p.evaluate(old,[u,'옛지문']);eq(await p.evaluate(get,u),'옛것','받을 수 없으면 있던 것이라도')
+    eq(p.context.err,[])
+@test
 async def 깨진_파일은_안내한다(a):
     p=await a.new()
     for n,b in(('e.pdf',b''),('f.pdf',b'%PDF-1.7\nx'),('c.pdf',(F/'long.pdf').read_bytes()[:3000]),('f.docx',b'PK\x03\x04zz'),('f.hwp',bytes([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])+b'0'*600),('e.md',b''),('f.epub',b'zz')):

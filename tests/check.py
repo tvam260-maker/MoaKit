@@ -6,7 +6,12 @@ if'--fix'in sys.argv:
         end='\n'if rd(b).endswith('\n')else'';(R/b).write_text(json.dumps({'md':rd(a)},ensure_ascii=False)+end,encoding='utf-8')
 sw=rd('sw.js');core=re.findall(r'"([^"]+)"',sw[sw.index('CORE='):sw.index('];')])
 # 1. 설치형이 미리 받는 파일이 모두 있고, 판 번호가 그 내용과 맞는다. 어긋나면 이용자의 앱이 새 판을 받지 못한다
-h=hashlib.sha1()
+import base64
+own={f:base64.b64encode(hashlib.sha256((R/f).read_bytes()).digest()).decode()for f in sorted(str(p.relative_to(R))for d in('lib','icons')for p in(R/d).rglob('*')if p.is_file())if f not in core}
+lib='const LIB={'+',\n'.join(f"'{k}':'{x}'"for k,x in own.items())+'};'
+if'--fix'in sys.argv:sw=re.sub(r'const LIB=\{[^}]*\};',lambda m:lib,sw)
+elif lib not in sw:bad.append('sw.js의 LIB가 lib·icons의 내용과 다릅니다. python3 tests/check.py --fix')
+h=hashlib.sha1(lib.encode())
 for f in core:
     p=R/('index.html'if f=='./'else f)
     if p.exists():h.update(p.read_bytes())

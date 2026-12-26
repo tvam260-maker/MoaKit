@@ -1,6 +1,20 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
-const VERSION='4b3b66d76c',CACHE='app-'+VERSION,LATER='later';
+const VERSION='20b9eb7244',CACHE='app-'+VERSION,LATER='later';
 const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "shot.js", "guard.js", "flat.js", "pair.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
+// 처음 쓸 때 받는 이 앱의 파일과 지문. tests/check.py --fix가 적는다
+const LIB={'icons/apple-180.png':'bOhMFCNGvE+abuWuKAMpgvAWqGROibIzkvVwFpYcovc=',
+'icons/icon-512.png':'oBKEghXxfdhEbbZekJmWWsWaO9BxxHGM7rhTOYEMpbE=',
+'icons/maskable-512.png':'RKD/RXx7dLmTvHU+FiJadCdwXWvlspdKWEuy5A6PbIc=',
+'lib/LICENSE.txt':'gT4/Rso1wlBFXZ0D9NhqU75Ifgk/xh6768p4FmO8sKI=',
+'lib/cmaps-etc.json':'PfdiRbe79Uvsx3FeqIhMHX279f8i8rKVdih1+1dWXtw=',
+'lib/hanzi.json':'FuGjFC3sYoCWmiaQtl0/qauen2VpRtxZExqRfq9DGVY=',
+'lib/jbig2_nowasm_fallback.js':'BMeVpmV6RVOmS3geo+hSViA9kTw7cbcrhfo84AYi9Fg=',
+'lib/ocr-chi_sim.json':'am6IUunvVbfeZuKKiZavOKKf+atNrbvfjoTkrBPKVTQ=',
+'lib/ocr-chi_tra.json':'mVN80+yrNTcr6hdy+77sf5ebqbpSoDRCXH5mQHlkfAE=',
+'lib/ocr-eng.json':'FRb8STCKJvtvZk7J5AYXilm+qw/7RxpqbeX1yjoIyeg=',
+'lib/ocr-kor.json':'0ZoYe6KHyNela7xYfgyQw337+8bLdfmzysU4Xk4Iro0=',
+'lib/openjpeg_nowasm_fallback.js':'D5mEGYGdpEkdgwIiKqni/ySUaFZBqipsIcN2DCnz4xk=',
+'lib/wasm.json':'ZLBwRnnVq1ABqq3Y5EtNH/s0+YoFvGrWO3ONeB9vT9k='};
 // Word 표시 모듈은 미리 받아 두고(실패해도 설치는 된다), OCR·HEIC·TIFF 모듈은 처음 쓸 때 저장한다
 importScripts('parts.js');
 const EXTRA=['https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js'];
@@ -16,7 +30,7 @@ self.addEventListener('fetch',e=>{
   if(r.method!=='GET')return;
   if(mine){e.respondWith((async()=>{
     const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec|pair)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
-    return keep(r)})());return}
+    return own(r)})());return}
   if(/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname))e.respondWith(keep(r));
 });
 // 지문이 있는 부품은 받은 것도 보관해 둔 것도 견주어 보고, 다르면 버린다
@@ -24,6 +38,13 @@ async function part(r,h){const l=await caches.open(LATER),same=async x=>{if(!x||
   const old=await l.match(r.url),ok=await same(old);if(ok)return ok;if(old)await l.delete(r.url);
   const x=await fetch(r.url,{mode:'cors',credentials:'omit',cache:old?'reload':'default'});if(!x.ok)return x;const y=await same(x);if(!y){console.error('part changed',r.url);return Response.error()}
   l.put(r.url,y.clone()).catch(()=>{});return y}
+// 이 앱의 파일: 보관해 둔 것의 지문이 이 판의 것과 같을 때만 쓰고, 다르면 새로 받는다. 받을 수 없으면(인터넷 없음) 있던 것을 쓴다
+async function own(r){const u=r.url.split(/[?#]/)[0],h=LIB[u.slice(new URL('./',location).href.length)];if(!h)return fetch(r);
+  const l=await caches.open(LATER),old=await l.match(u);if(old&&old.headers.get('X-Sum')===h)return old;
+  const wrap=(b,x)=>new Response(b,{headers:{'Content-Type':x.headers.get('Content-Type')||'application/octet-stream','X-Sum':h}}),put=y=>{l.put(u,y.clone()).catch(()=>{});return y};
+  if(old){const b=await old.clone().arrayBuffer();if(await partSum(b)===h)return put(wrap(b,old))}
+  let x;try{x=await fetch(u,{cache:'no-cache'})}catch(e){if(old)return old;throw e}
+  if(!x.ok)return old||x;const b=await x.clone().arrayBuffer();return await partSum(b)===h?put(wrap(b,x)):x}
 async function keep(r){const h=partHash(r.url);if(h)return part(r,h);const l=await caches.open(LATER),hit=await l.match(r.url);if(hit)return hit;const x=await fetch(r);if(x.ok||x.type==='opaque')l.put(r.url,x.clone()).catch(()=>{});return x}
 // 공유 시트에서 온 파일을 기기 안에 잠시 두고 앱 화면으로 넘긴다
 async function receive(r){

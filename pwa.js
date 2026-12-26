@@ -36,7 +36,7 @@ let going=false;
 async function prepare(){
   if(going||!('caches'in window))return;going=true;off.hidden=false;off.onclick=null;
   try{
-    await navigator.serviceWorker?.ready;const c=await caches.open('later'),miss=[];for(const u of NEED){const r=await c.match(u);if(!r||r.type==='opaque')miss.push(u)}
+    await navigator.serviceWorker?.ready;const c=await caches.open('later'),miss=[];for(const u of NEED){const r=await c.match(u);if(!r||r.type==='opaque')miss.push(u);else if(!partHash(u))fetch(u).then(r=>r.body?.cancel(),()=>{})}
     let done=NEED.length-miss.length,bad=0;const show=()=>off.textContent=`인터넷 없이 쓸 파일을 받는 중… ${done}/${NEED.length} (앱을 닫지 마세요)`;
     if(miss.length){show();navigator.storage?.persist?.().catch(()=>{})}
     const one=async()=>{for(let u;u=miss.shift();){try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw Error(r.status);const h=partHash(u);if(h&&await partSum(await r.clone().arrayBuffer())!==h)throw Error('part changed');await c.put(u,r);done++;show()}catch(e){console.error('offline',u,e);bad++}}};

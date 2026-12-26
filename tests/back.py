@@ -25,10 +25,12 @@ async def move(p,to):
         if v and v!=old and','not in v:break
     else:raise SystemExit(f'✗ {to}로 바뀌지 않았습니다')
     await p.reload();await p.wait_for_function('window.moaShelf&&window.moaPair');await p.wait_for_timeout(700);b=await p.evaluate("document.getElementById('updv')?.textContent");print(f'  {to}: {v} · {b[:20]}')
+    if'const LIB='in(LIVE/'sw.js').read_text():  # 처음 쓸 때 받는 파일도 그 판의 것이 나온다(한자 찾기 표로 본다)
+        assert await p.evaluate("fetch('lib/hanzi.json').then(r=>r.text())")==(LIVE/'lib/hanzi.json').read_text(),f'{to}: 한자 찾기 표가 이 판의 것이 아닙니다'
 async def main():
     old=sys.argv[1];new=sys.argv[2]if len(sys.argv)>2 else'HEAD'
     async with async_playwright()as pw:
-        b=await pw.chromium.launch();c=await b.new_context(locale='ko-KR');p=await c.new_page();err=[];p.on('pageerror',lambda e:err.append(str(e)));put(old);await p.goto(U);await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);print('  처음',old,await ver(p))
+        b=await pw.chromium.launch();c=await b.new_context(locale='ko-KR');p=await c.new_page();err=[];p.on('pageerror',lambda e:err.append(str(e)));put(old);await p.goto(U);await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);print('  처음',old,await ver(p));await p.reload();await p.evaluate("fetch('lib/hanzi.json').then(r=>r.text())")
         async def keep(n):
             f=T/n;f.write_text('# '+n+'\n\n보관할 글이다.');await p.set_input_files('#file',str(f));await p.wait_for_function('n=>moa.state().name===n',arg=n);await p.wait_for_timeout(300);await p.click('#dkeep');await p.wait_for_function('n=>moaShelf.docs.some(d=>d.name===n)',arg=n)
         await keep('옛판에서.md');await p.evaluate("localStorage.setItem('mark:시험',JSON.stringify([{n:1,q:'가',memo:'나'}]))");await p.reload();await p.wait_for_function('window.moaShelf&&window.moaPair')
