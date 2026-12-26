@@ -3,7 +3,7 @@ python3 tests/run.py            전부
 python3 tests/run.py 낭독 옮기기   이름에 그 말이 든 것만
 python3 tests/run.py --판 ask     build.py로 만든 판을 시험한다(ask, kit, test)
 소리는 가짜 음성으로 시험한다. 실제 소리, 폰의 손동작, 실제 한글·워드에서 열리는지는 tests/점검표.md를 보고 사람이 확인한다"""
-import asyncio,sys,re,json,pathlib,tempfile,threading,http.server,functools,traceback
+import asyncio,sys,os,re,json,pathlib,tempfile,threading,http.server,functools,traceback
 from playwright.async_api import async_playwright
 R=pathlib.Path(__file__).resolve().parent.parent;F=R/'tests/files';ED=sys.argv.pop(sys.argv.index('--판')+1)if'--판'in sys.argv else'';ROOT=R/'_build'/ED if ED else R;TMP=pathlib.Path(tempfile.mkdtemp());ALL=[]
 class H(http.server.SimpleHTTPRequestHandler):
@@ -44,7 +44,9 @@ def parts():
 def online(u):
     import urllib.request
     try:return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'moakit-test'}),timeout=60).read()
-    except Exception:return None
+    except Exception as e:
+        if os.environ.get('GITHUB_ACTIONS'):raise AssertionError(f'GitHub에서는 부품을 받아 견주어야 한다: {u} {e!r}')  # 건너뛴 것이 통과로 보이지 않게
+        return None
 @test
 async def 부품이_바뀌면_쓰지_않는다(a):
     # 가짜 부품: 지문과 다르면 거절하고, 지문을 가짜에 맞추면 실린다
