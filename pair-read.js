@@ -167,4 +167,10 @@ export async function readDocx(buf){
   }
   return{list:out,notes:notes.filter(v=>v.ref.i>=0)};
 }
-export function readText(s){const L=s.replace(/\r\n?/g,'\n').split(/\n\s*\n/).length>3?s.replace(/\r\n?/g,'\n').split(/\n\s*\n/):s.split(/\r?\n/);return{list:L.map(t=>({t:t.replace(/\s+/g,' ').trim()})).filter(x=>x.t),notes:[]}}
+// 빈 줄이 없으면 줄마다 문단으로 보되, 줄이 문장 가운데에서 자꾸 끊기면(복사한 글이나 찍은 글) 이어 붙인다
+export function readText(s){
+  s=s.replace(/\r\n?/g,'\n');const B=s.split(/\n\s*\n/).filter(t=>t.trim()),END=/[.!?。！？…:：]["”’'」』)\]]*$/;
+  const flow=t=>{const L=t.split('\n').filter(x=>x.trim());if(L.length<3)return L;const R=L.map(x=>x.trim()),m=Math.max(...R.map(x=>x.length)),cut=R.slice(0,-1).filter(x=>!END.test(x)).length;if(m>160||cut<(R.length-1)*.4)return R;
+    const o=[];let z=null;R.forEach((x,i)=>{if(z!==null&&!(END.test(z)&&z.length<m*.85)&&!/^[\s　]{2,}\S/.test(L[i])){const g=/[\p{Script=Han}ぁ-ヿ，。；：？！、」』”’]$/u.test(z)&&/^[\p{Script=Han}ぁ-ヿ「『“‘]/u.test(x);o[o.length-1]+=(g?'':' ')+x}else o.push(x);z=x});return o};
+  const L=B.length>3?B.map(t=>flow(t).join('\n')).flatMap(t=>t.split('\n')):B.flatMap(flow);return{list:L.map(t=>({t:t.replace(/\s+/g,' ').trim()})).filter(x=>x.t),notes:[]};
+}
