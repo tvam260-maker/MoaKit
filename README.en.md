@@ -51,6 +51,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Save as Word comments**: in DOCX and Hangul documents, open the highlight **List** and press this to make a DOCX copy with highlights and your notes as Word comments. The original is unchanged. Hangul documents are converted to Word first, so the layout may differ. Highlights in text boxes, footnotes, headers and images are left out.
 - **Carry highlights over**: when you open a changed version of a document, the app offers to bring over highlights from the older one if it finds the same text. If nothing is offered, tap **Highlight**, then **Find older highlights** (inside **List** if the document already has highlights). Highlights on deleted text and boxes on scans cannot be moved. The older highlights are kept.
 - **Read text**: press and hold, or draw a box, to read text inside a picture or a scan. It reads Korean, Hanja and English. Check numbers against the original.
+- **Scan text**: on the home screen, photograph a printed page or choose photos (HEIC too) and turn them into text. It reads Korean, English, simplified Chinese and Korean with traditional Chinese characters. Check the marked spots, then copy the text, keep it, or send it to **Compare translation**. For Chinese characters, type pinyin or the Korean reading to pick the right one. Chinese has many mistakes, and vertical text and handwriting are not read. Photos and text stay on your device.
 
 MoaKit remembers where you were in each file.
 
@@ -86,13 +87,27 @@ Files split from a password-protected PDF have no password. Digital signatures s
 - **Black screen** keeps the sound playing on phones that stop it when the screen turns off.
 - **Subtitles** loads a subtitle file. Text subtitles inside MP4 and MKV files appear by themselves.
 
-## 7. What is stored
+## 7. Compare translation
 
-**Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file.
+**Compare translation** on the home screen shows an original and its translation side by side, paragraph by paragraph.
+
+- Choose the two files (PDF, DOCX, HWP, HWPX, EPUB, TXT, MD or HTML) and press **Pair them**. Footnotes in PDF and DOCX are paired too.
+- **to check** goes through the pairs that may be wrong. Use **⋯** beside a paragraph to add, move, split or set aside paragraphs, and **✎** to edit the translation (not for a DOCX translation; add a note instead).
+- Search for a term to see how it was translated everywhere.
+- Saving gives a copy with your notes as Word comments if the translation is DOCX, or a two-column DOCX otherwise.
+- **Save work file** makes a `.json` file that only this app opens. Use it to continue on another device. Work is also kept in this browser.
+
+It was tested between Korean and English, Classical Chinese, German and French. Other languages may pair poorly.
+
+This app does not translate. Translation by Claude is in a separate app, MoaKit Ask.
+
+## 8. What is stored
+
+**Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes, scanned text, comparisons and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file.
 
 **Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Audio and video are included only if you tick them. Importing never deletes what is already there. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
 
-## 8. Install
+## 9. Install
 
 - **Android and computers**: open the address in Chrome and press **Install app**.
 - **iPhone**: open the address in Safari, then Share → **Add to Home Screen**.
@@ -101,11 +116,11 @@ Open the app once while online and wait for "Ready to use without internet."
 
 **Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, press **Check for updates**. Your documents, highlights and notes are kept.
 
-## 9. Language
+## 10. Language
 
 MoaKit is in Korean if your device is set to Korean, and in English otherwise. Press **한국어** or **English** on the home screen to change it.
 
-## 10. Open-source software
+## 11. Open-source software
 
 Rights to each belong to its authors. The copying terms above do not apply to them.
 
@@ -115,6 +130,7 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 | docx-preview | Word | Apache-2.0 |
 | JSZip | Packed documents | MIT |
 | pako | Unpacking | MIT |
+| Unicode ICU and CLDR data | Readings of Chinese characters | Unicode-3.0 |
 | Tesseract, tesseract.js-core, tessdata_fast | Reading text | Apache-2.0 |
 | Transformers.js, Whisper (small, base, large-v3-turbo) | Audio to text | Apache-2.0 |
 | heic2any | HEIC pictures | MIT |
