@@ -1761,5 +1761,5 @@ async function shelfOpen(id,q,n,k){
 // 텍스트 찍기(shot.js)와 번역 대조(pairbox.js)가 쓰는 창구: 보고 있는 그림과 동영상 장면, 파일을 열고 보관하기
 const shots=async()=>{if(isV()){D.media.pause();const c=fromMedia(D.media);return c?[new File([await new Promise(k=>c.toBlob(k,'image/jpeg',.92))],'scene.jpg',{type:'image/jpeg'})]:[]}return isI()?Promise.all(D.urls.map(async(u,i)=>{const b=await(await fetch(u)).blob();return new File([b],i+'.img',{type:/^image/.test(b.type)?b.type:'image/jpeg'})})):[]};
 const keepFile=async f=>{const[l]=own([f]);await open([l]);const id=docId();if(!id)return false;if(!docs.some(d=>d.id===id)){$('dkeep').click();for(let i=0;i<100&&(docBusy||!docs.some(d=>d.id===id));i++)await new Promise(r=>setTimeout(r,60))}return docs.some(d=>d.id===id)};
-window.moaShelf={shots,keep:keepFile,text:f=>fileText(own([f])[0]),get kind(){return isV()&&D.snd?'sound':D?.kind||''},read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
+window.moaShelf={joiner,shots,keep:keepFile,text:f=>fileText(own([f])[0]),get kind(){return isV()&&D.snd?'sound':D?.kind||''},read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
 for(const i of['dlist','tlist'])new MutationObserver(()=>dispatchEvent(new Event('moaside'))).observe($(i),{childList:true});

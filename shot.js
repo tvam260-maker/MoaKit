@@ -25,11 +25,11 @@ if(!inWide&&A&&$('newnote')){
   const file=(id,label,cam,alt)=>{const i=el('input','vh');i.type='file';i.id=id;i.accept='image/*';if(cam)i.setAttribute('capture','environment');else i.multiple=true;i.addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';add(f)});const l=el('label','pick'+(alt?' alt':''),label);l.htmlFor=id;return[i,l]};
   const act=el('div','sact'),[ci,cl]=file('scam',T('카메라로 찍기','Take a photo'),true),[pi,pl]=file('sphoto',T('찍어 둔 사진 고르기','Choose photos'),false,true);act.append(ci,cl,pi,pl);
   const opt=el('div');opt.id='sopt';const ol=el('label','',T('글자 종류','Letters'));ol.htmlFor='sscan';const sel=el('select');sel.id='sscan';opt.append(ol,sel);
-  const tip=el('p','',T('글줄이 가로로 놓이게, 종이가 화면을 채우도록 밝은 곳에서 찍으세요. 펼친 두 면을 한꺼번에 찍어도 나누어 읽습니다. 한자가 많은 글은 틀리는 곳이 많습니다.','Shoot in good light with the lines level and the page filling the frame. A two-page spread is split automatically. Text with many Chinese characters is often misread.')),msg=el('p');msg.setAttribute('role','status');msg.style.cssText='color:var(--sky);font-weight:600;margin-top:8px';msg.hidden=true;
+  const tip=el('p','',T('글줄이 가로로 놓이게, 종이가 화면을 채우도록 밝은 곳에서 찍으세요. 펼친 두 면을 한꺼번에 찍어도 나누어 읽습니다. 한자와 중국어는 틀리는 곳이 많고, 세로쓰기는 읽지 못합니다.','Shoot in good light with the lines level and the page filling the frame. A two-page spread is split automatically. Chinese characters are often misread, and vertical text is not supported.')),msg=el('p');msg.setAttribute('role','status');msg.style.cssText='color:var(--sky);font-weight:600;margin-top:8px';msg.hidden=true;
   const ul=el('ol');ul.id='slst';const end=el('div');end.id='send';end.hidden=true;const ti=el('input');ti.type='text';ti.maxLength=80;ti.placeholder=T('문서 이름','Document name');ti.setAttribute('aria-label',ti.placeholder);ti.addEventListener('input',()=>{S.title=ti.value;clearTimeout(ti.t);ti.t=setTimeout(save,500)});
   const ea=el('div','sact');end.append(ti,ea);bd.append(act,opt,tip,msg,ul,end);
   const note=t=>{msg.textContent=t||'';msg.hidden=!t};
-  let R,F;const mods=async()=>{[R,F]=await Promise.all([import(at('pair-read.js')),import(at('flat.js'))]);if(!sel.options.length){sel.append(...['ke','en','kh'].map(k=>{const o=el('option','',R.SCAN[k][0]);o.value=k;return o}));sel.value=S.scan}};
+  let R,F;const mods=async()=>{[R,F]=await Promise.all([import(at('pair-read.js')),import(at('flat.js'))]);if(!sel.options.length){sel.append(...['ke','en','zs','kh'].map(k=>{const o=el('option','',R.SCAN[k][0]);o.value=k;return o}));sel.value=S.scan}};
   sel.addEventListener('change',()=>{S.scan=sel.value;const n=S.L.length;save();if(n&&confirm(T(`찍어 둔 ${n}장을 이 글자로 다시 읽을까요? 고친 글은 사라집니다.`,`Read the ${n} photos again with these letters? Your corrections will be lost.`))){for(const p of S.L){p.st='wait';p.P=[]}list();work()}});
 
   async function add(L){
@@ -41,14 +41,14 @@ if(!inWide&&A&&$('newnote')){
 
   /* ---------- 읽기 ---------- */
   // 줄마다의 글을 모으고, 신뢰도가 낮은 낱말의 자리를 적는다
-  function gather(L){let t='';const K=[],lines=[];for(const l of L){if(t)t+='\n';const o=t.length;t+=l.t;lines.push({x:l.x,r:l.r,y:l.y});for(const w of l.w)if(w.c<80&&/[\p{L}\p{N}]/u.test(l.t.slice(w.a,w.b)))K.push({a:o+w.a,b:o+w.b,c:Math.round(w.c),box:w.box})}return{raw:t,text:t,lines,K}}
+  function gather(L){let t='';const K=[],lines=[];for(const l of L){if(t)t+='\n';const o=t.length;t+=l.t;lines.push({x:l.x,r:l.r,y:l.y});for(const w of l.w)if(w.c<(/^\p{Script=Han}$/u.test(l.t.slice(w.a,w.b))?65:80)&&/[\p{L}\p{N}]/u.test(l.t.slice(w.a,w.b)))K.push({a:o+w.a,b:o+w.b,c:Math.round(w.c),box:w.box})}return{raw:t,text:t,lines,K}}
   async function work(){
     if(busy)return;busy=true;const me=run;
     try{let p;while((p=S.L.find(x=>x.st==='wait'))&&me===run){
       const go=()=>S.L.includes(p)&&p.st==='wait'&&me===run,key=JSON.stringify([p.rot,p.crop,S.scan]);say(p,T('펴는 중…','Straightening…'));
       try{const c=F.load(await pic(p.img),p.rot,p.crop),L=await F.flatten(c),P=[];c.width=0;
-        for(const[i,x]of L.entries()){if(!go())break;say(p,T('글자를 읽는 중…','Reading text…')+(L.length>1?` ${i+1}/${L.length}`:''));const o=await R.readLines(x,S.scan,'4',S.scan==='kh'?25:45);P.push({...gather(o),w:x.width,h:x.height,img:await jpg(x,.8)});x.width=0}
-        if(!go()||key!==JSON.stringify([p.rot,p.crop,S.scan]))continue;p.P=P;p.st=P.some(x=>x.text)?'ok':'err';p.why=p.st==='err'?T('글자를 찾지 못했습니다. 사진을 회전하거나 다시 찍어 보세요.','No text found. Rotate it or take it again.'):'';
+        for(const[i,x]of L.entries()){if(!go())break;say(p,T('글자를 읽는 중…','Reading text…')+(L.length>1?` ${i+1}/${L.length}`:''));const o=await R.readLines(x,S.scan,'4',S.scan==='kh'?25:S.scan==='zs'?20:45,true);P.push({...gather(o),w:x.width,h:x.height,img:await jpg(x,.8)});x.width=0}
+        if(!go()||key!==JSON.stringify([p.rot,p.crop,S.scan]))continue;p.P=P;p.st=P.some(x=>x.text)?'ok':'err';p.why=p.st==='err'?T('글자를 찾지 못했습니다. 사진을 바로 세우거나 다시 찍어 보세요.','No text found. Rotate it or take it again.'):'';
       }catch(e){if(!go())continue;console.error(e);p.st='err';p.why=e instanceof R.Fail?e.message:T('읽지 못했습니다.','Could not be read.')}
       save();list();}
     }finally{busy=false;if(!S.L.some(x=>x.st==='wait')){clearTimeout(idle);idle=setTimeout(()=>{if(!busy)R?.endOcr()},60000)}else if(me!==run)work()}
@@ -62,7 +62,7 @@ if(!inWide&&A&&$('newnote')){
       const li=el('li'),m=el('img'),n=Math.max(1,p.P.length),k=left(p);li.dataset.id=p.id;m.alt='';m.src=url(p.P[0]?.img||p.img);const from=no+1;no+=n;
       const t=el('span',p.st==='err'?'bad':'',p.st==='err'?p.why:p.st==='wait'?T('기다리는 중…','Waiting…'):p.P.map(x=>x.text).join(' ').replace(/\s+/g,' ').slice(0,140)),c=el('div');
       let sure=0;const x=btn(T('지우기','Delete'),()=>{if(!sure){sure=1;x.textContent=T('정말 지우기','Really delete');setTimeout(()=>{sure=0;x.textContent=T('지우기','Delete')},4000);return}S.L=S.L.filter(q=>q!==p);save();list()});
-      if(p.st==='ok')c.append(btn(T('확인·고치기','Check'),()=>review(p,0)));c.append(btn(T('사진 회전','Rotate'),()=>{p.rot=(p.rot+90)%360;p.crop=null;redo(p)}),btn(T('읽을 곳 고르기','Choose area'),()=>crop(p)));if(i)c.append(btn(T('위로','Move up'),()=>{S.L.splice(i,1);S.L.splice(i-1,0,p);save();list()}));c.append(x);
+      if(p.st==='ok')c.append(btn(T('확인·고치기','Check'),()=>review(p,0)));c.append(btn(T('90도 회전','Rotate 90°'),()=>{p.rot=(p.rot+90)%360;p.crop=null;redo(p)}),btn(T('읽을 곳 고르기','Choose area'),()=>crop(p)));if(i)c.append(btn(T('위로','Move up'),()=>{S.L.splice(i,1);S.L.splice(i-1,0,p);save();list()}));c.append(x);
       li.append(m,el('b','',(n>1?T(`${from}~${no}번째 면`,`Pages ${from}–${no}`):T(`${from}번째 면`,`Page ${from}`))+(p.st==='ok'?k?T(` · 의심되는 곳 ${k}`,` · ${k} doubtful`):T(' · 의심되는 곳 없음',' · nothing doubtful'):'')),t,c);return li}));
     const any=S.L.length>0,ok=S.L.some(p=>p.st==='ok'),all=ok&&!S.L.some(p=>p.st==='wait');cl.textContent=any?T('다음 쪽 찍기','Take the next page'):T('카메라로 찍기','Take a photo');tip.hidden=any;end.hidden=!any;ti.value=S.title;for(const x of ea.querySelectorAll('button[data-w]'))x.disabled=!all;
   }

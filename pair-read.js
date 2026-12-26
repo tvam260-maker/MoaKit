@@ -8,7 +8,7 @@ let libP;const lib=()=>libP??=import(at('lib/pdf.min.js')).then(m=>{m.GlobalWork
 export class Fail extends Error{}
 
 /* ---------- 글자 인식 ---------- */
-export const SCAN={en:[T('영문','Latin letters (English)'),['eng']],ke:[T('한글·영문','Korean and English'),['kor','eng']],kh:[T('한글·한자','Korean and Hanja'),['kor','chi_tra']]};
+export const SCAN={en:[T('영문','Latin letters (English)'),['eng']],ke:[T('한글·영문','Korean and English'),['kor','eng']],zs:[T('중국어(간체)','Chinese (simplified)'),['chi_sim']],kh:[T('한글·한자(번체)','Korean and traditional Chinese'),['kor','chi_tra']]};
 const CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/';
 const OCRW=`let M,A={};const post=(k,v)=>postMessage([k,v]);
 onmessage=async e=>{const {core,langs,data,img,psm}=e.data;try{
@@ -43,25 +43,48 @@ export function ocrLines({text,tsv},min=70){
   const L=text.split('\n').map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean),bare=s=>s.replace(/\s/g,'');let p=0;
   return[...G.values()].map(w=>{
     const z=bare(w.map(a=>a.t).join(''));let q=p;while(q<L.length&&q<p+6&&bare(L[q])!==z)q++;let t;if(q<L.length&&bare(L[q])===z){t=L[q];p=q+1}else t=w.map(a=>a.t).join(' ');
-    // 띄어 쓴 어절마다 자리와 신뢰도를 모은다
-    const W=[...t.matchAll(/\S+/g)].map(m=>({a:m.index,b:m.index+m[0].length,c:100}));let k=0,at=0;for(const a of w){const i=t.indexOf(a.t[0],at);if(i>=0&&i-at<3)at=i;while(k<W.length-1&&W[k].b<=at)k++;const o=W[k];if(o){o.c=Math.min(o.c,a.c);o.box=o.box?[Math.min(o.box[0],a.x),Math.min(o.box[1],a.t0),Math.max(o.box[2],a.r),Math.max(o.box[3],a.y)]:[a.x,a.t0,a.r,a.y]}let left=bare(a.t).length;while(left&&at<t.length)if(!/\s/.test(t[at++]))left--}
+    // 띄어 쓴 어절(한자는 한 글자)마다 자리와 신뢰도를 모은다
+    const W=[...t.matchAll(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu)].map(m=>({a:m.index,b:m.index+m[0].length,c:100}));let k=0,at=0;for(const a of w){const n=bare(a.t).length,d=(a.r-a.x)/n;for(let i=0;i<n&&at<t.length;i++){while(at<t.length&&/\s/.test(t[at]))at++;while(k<W.length-1&&W[k].b<=at)k++;const o=W[k],x=a.x+d*i,r=x+d;o.c=Math.min(o.c,a.c);o.box=o.box?[Math.min(o.box[0],x),Math.min(o.box[1],a.t0),Math.max(o.box[2],r),Math.max(o.box[3],a.y)]:[x,a.t0,r,a.y];at++}}
     return{x:Math.min(...w.map(a=>a.x)),r:Math.max(...w.map(a=>a.r)),y:mid(w.map(a=>a.y)),t,n:count(t),c:w.reduce((s,a)=>s+a.c,0)/w.length,w:W}}).filter(l=>/[\p{L}\p{N}]/u.test(l.t)&&l.w.some(w=>w.box)&&sure(l,min)).sort((a,b)=>a.y-b.y);
+}
+// 글이 놓인 단의 왼쪽·오른쪽 끝과 글자 높이. 줄의 3분의 1 이상이 지나는 자리만 단으로 본다
+function column(L){
+  const G=L.filter(l=>l.n>2);if(G.length<5)return null;const h=mid(G.map(l=>mid(l.w.filter(w=>w.box).map(w=>w.box[3]-w.box[1])))),W=Math.max(...G.map(l=>l.r)),N=200,C=new Float32Array(N+1);for(const l of G){const I=new Set();for(const w of l.w)if(w.box)for(let i=Math.floor(w.box[0]/W*N);i<=w.box[2]/W*N;i++)I.add(i);for(const i of I)C[i]++}
+  const on=i=>C[i]>=G.length*.34;let a=0,b=N;while(a<N&&!on(a))a++;while(b>a&&!on(b))b--;return b>a?[a/N*W,(b+1)/N*W,h]:null;
+}
+// 옆면에 걸친 글, 그림이나 얼룩에서 나온 글을 뺀다
+function tidy(L,W){
+  const c=column(L),ko=L.filter(l=>/[가-힣]/.test(l.t)).length>L.length*.6;
+  if(c)for(const l of L){const far=w=>{if(!w.box)return false;const x=(w.box[0]+w.box[2])/2,out=x<c[0]-c[2]*1.5||x>c[1]+c[2]*1.5;return out&&(w.c<75||w.box[2]>W*.97||w.box[0]<W*.03)},K=l.w.filter(w=>!far(w));if(K.length===l.w.length)continue;let s='',z=-1;const w2=[];for(const w of K){if(s&&w.a!==z)s+=' ';z=w.b;const t=l.t.slice(w.a,w.b);w2.push({...w,a:s.length,b:s.length+t.length});s+=t}l.t=s;l.w=w2;l.n=count(s);const B=w2.filter(w=>w.box);if(B.length){l.x=Math.min(...B.map(w=>w.box[0]));l.r=Math.max(...B.map(w=>w.box[2]))}}
+  return L.filter(l=>{const t=l.t.replace(/[^\p{L}\p{N}]/gu,'');if(!t)return false;if(/^\d{1,4}$/.test(t))return l.c>=60;
+    if(ko&&!/[가-힣]/.test(t)&&(t.length<4&&l.c<85||l.c<60))return false;return true});
+}
+// 한자 줄마다 병음 줄이 딸린 책이면 병음을 뺀다. 줄 끝에 떨어져 붙은 한두 글자의 얼룩도 지운다
+function noPinyin(L){
+  const h=l=>(l.t.match(/\p{Script=Han}/gu)||[]).length,z=l=>h(l)>=Math.max(1,.25*(l.t.match(/[\p{L}\p{N}]/gu)||[]).length),num=l=>/^\W*\d{1,4}\W*$/.test(l.t),S=[...L].sort((a,b)=>a.y-b.y);let q=0;for(let i=1;i<S.length;i++)if(z(S[i-1])&&!z(S[i])&&!num(S[i]))q++;
+  const O=q>=3&&q>=S.filter(z).length*.4?S.filter(l=>z(l)||num(l)):S;
+  for(const l of O){while(l.w.length>1){const a=l.w.at(-2),b=l.w.at(-1);if(!a.box||!b.box||b.box[0]-a.box[2]<(a.box[3]-a.box[1])*1.1||b.b-b.a>3)break;l.w.pop();l.t=l.t.slice(0,a.b);l.r=a.box[2]}l.n=count(l.t)}return O;
 }
 // 그림 한 장의 줄들. 한글이 있는 글은 한글만으로도 한 번 더 읽어, 겹치는 낱말마다 신뢰도가 높은 쪽을 고른다
 // (여러 글자를 함께 읽으면 한글을 로마자로 잘못 읽는 일이 있고, 한글만 읽으면 로마자를 틀린다)
-export async function readLines(cv,scan,psm,min){
-  const A=ocrLines(await ocr(cv,scan,psm),0);if(scan==='en')return A.filter(l=>sure(l,min));const B=ocrLines(await ocr(cv,scan,psm,['kor']),0),top=l=>Math.min(...l.w.filter(w=>w.box).map(w=>w.box[1])),bot=l=>Math.max(...l.w.filter(w=>w.box).map(w=>w.box[3])),used=new Set(),out=[];
+export async function readLines(cv,scan,psm,min,photo=false){
+  const clean=L=>{const x=L.filter(l=>sure(l,min));return photo?tidy(x,cv.width):x};let A=ocrLines(await ocr(cv,scan,psm),0);if(scan==='en')return clean(A);
+  if(scan==='zs'){ // 글이 있는 단만 잘라 다시 읽으면 옆면이나 그림자에 덜 흔들린다
+    const L=noPinyin(clean(A)),c=column(L);if(!c||c[1]-c[0]>cv.width*.93)return L;const a=Math.max(0,Math.round(c[0]-c[2]*1.2)),b=Math.min(cv.width,Math.round(c[1]+c[2]*1.2)),k=document.createElement('canvas');k.width=b-a;k.height=cv.height;k.getContext('2d').drawImage(cv,-a,0);
+    A=ocrLines(await ocr(k,scan,psm),0);k.width=0;for(const l of A){l.x+=a;l.r+=a;for(const w of l.w)if(w.box){w.box[0]+=a;w.box[2]+=a}}return noPinyin(clean(A));
+  }
+  const B=ocrLines(await ocr(cv,scan,psm,['kor']),0),top=l=>Math.min(...l.w.filter(w=>w.box).map(w=>w.box[1])),bot=l=>Math.max(...l.w.filter(w=>w.box).map(w=>w.box[3])),used=new Set(),out=[];
   for(const a of A){
     const t=top(a),b=bot(a),j=B.findIndex((x,i)=>!used.has(i)&&Math.min(b,bot(x))-Math.max(t,top(x))>Math.min(b-t,bot(x)-top(x))*.6&&Math.min(a.r,x.r)-Math.max(a.x,x.x)>0);if(j<0){out.push(a);continue}used.add(j);const L=B[j];
     // 가로로 겹치는 낱말끼리 묶는다
     const I=[...a.w.map(w=>({w,s:0,t:a.t.slice(w.a,w.b)})),...L.w.map(w=>({w,s:1,t:L.t.slice(w.a,w.b)}))].filter(x=>x.w.box).sort((x,y)=>x.w.box[0]-y.w.box[0]),G=[];
     for(const x of I){const g=G.at(-1),hit=g&&g.I.some(y=>y.s!==x.s&&Math.min(y.w.box[2],x.w.box[2])-Math.max(y.w.box[0],x.w.box[0])>.35*Math.min(y.w.box[2]-y.w.box[0],x.w.box[2]-x.w.box[0]));if(hit)g.I.push(x);else G.push({I:[x]})}
-    let s='';const W=[];
-    for(const g of G){const S=[0,1].map(k=>g.I.filter(x=>x.s===k)),sc=S.map((l,k)=>{if(!l.length)return-1;const n=l.reduce((q,x)=>q+x.t.length,0),t=l.map(x=>x.t).join('');let c=l.reduce((q,x)=>q+x.w.c*x.t.length,0)/n;if(k&&/[가-힣]/.test(t))c+=6;if(!k&&/\p{Script=Han}/u.test(t))c+=4;if(/[ㄱ-ㅣ]/.test(t))c-=15;if(/[|\\¢°@{}#]/.test(t))c-=12;if(/\d[A-Za-z]|[A-Za-z]\d/.test(t))c-=10;if(/\d{5,}/.test(t)&&/[A-Za-z(]/.test(t))c-=10;return c});
-      for(const x of S[sc[1]>=sc[0]?1:0]){if(s)s+=' ';W.push({...x.w,a:s.length,b:s.length+x.t.length});s+=x.t}}
+    let s='',z=null;const W=[];
+    for(const g of G){const S=[0,1].map(k=>g.I.filter(x=>x.s===k)),sc=S.map((l,k)=>{if(!l.length)return-1;const n=l.reduce((q,x)=>q+x.t.length,0),t=l.map(x=>x.t).join('');let c=l.reduce((q,x)=>q+x.w.c*x.t.length,0)/n;if(k&&/[가-힣]/.test(t))c+=10;if(!k&&/\p{Script=Han}/u.test(t))c+=4;if(/[ㄱ-ㅣ]/.test(t))c-=15;if(/[|\\¢°@{}#]/.test(t))c-=12;if(/\d[A-Za-z]|[A-Za-z]\d/.test(t))c-=10;if(/\d{5,}/.test(t)&&/[A-Za-z(]/.test(t))c-=10;return c});
+      for(const x of S[sc[1]>=sc[0]?1:0]){if(s&&!(z&&z.s===x.s&&z.w.b===x.w.a))s+=' ';z=x;W.push({...x.w,a:s.length,b:s.length+x.t.length});s+=x.t}}
     out.push({...a,t:s,w:W,n:count(s),c:W.reduce((q,w)=>q+w.c,0)/(W.length||1),x:Math.min(a.x,L.x),r:Math.max(a.r,L.r)});
   }
-  B.forEach((l,i)=>{if(!used.has(i))out.push(l)});return out.filter(l=>sure(l,min)).sort((a,b)=>a.y-b.y);
+  B.forEach((l,i)=>{if(!used.has(i))out.push(l)});return clean(out).sort((a,b)=>a.y-b.y);
 }
 function itemLines(items,H){
   const I=items.filter(i=>i.str?.trim()).map(i=>({x:i.transform[4],y:H-i.transform[5],w:i.width,h:Math.hypot(i.transform[2],i.transform[3])||i.height,t:i.str})),L=[];
@@ -70,6 +93,13 @@ function itemLines(items,H){
 }
 
 // 쪽마다의 줄에서 문단을 되살린다: 머리글·쪽 번호·각주·그림 글자를 빼고, 들여쓰기와 간격으로 나눈다. 길이는 모두 줄 간격(P)을 1로 본다
+// 한글은 낱말 가운데에서도 줄이 바뀐다. 모아킷 본체(app.js의 joiner)가 가진 줄 잇기 규칙을 함께 쓴다
+const glue=(()=>{try{return(window.moaShelf||parent.moaShelf)?.joiner||null}catch{return null}})();
+// 한두 쪽뿐이면 그 규칙이 쓸 근거가 모자란다. 줄 끝에 한 글자짜리 조각이 유난히 많으면 낱말 가운데에서 줄을 바꾼 책이다
+function joins(P){
+  const base=glue?glue(P):()=>false,E=P.flatMap(p=>p.slice(0,-1).map((l,i)=>[l.t,p[i+1].t])).filter(([a,b])=>/[가-힣]$/.test(a)&&/^[가-힣]/.test(b)),last=t=>t.split(' ').at(-1),one=E.filter(([a])=>/^[가-힣]$/.test(last(a))).length,W=new Set(P.flat().flatMap(l=>l.t.split(' ').slice(1,-1)));
+  if(one<3||one<E.length*.25)return base;return(a,b)=>base(a,b)||/[가-힣]$/.test(a)&&/^[가-힣]/.test(b)&&last(a).length===1&&!(W.has(last(a))&&W.has(b.split(' ')[0]));
+}
 export function paragraphs(pages){
   const gaps=pages.flatMap(L=>L.slice(1).map((l,i)=>l.y-L[i].y)).filter(g=>g>0),P=(()=>{const b=new Map();const wid=pages.flat().filter(l=>l.n>4);const u=mid(gaps)||1;for(const g of gaps)if(g<u*2&&g>u*.4){const k=Math.round(g/u*25);b.set(k,(b.get(k)||0)+1+(b.get(k-1)||0)*.01)}const k=[...b].sort((a,b)=>b[1]-a[1])[0]?.[0]||25;return k*u/25})();
   // 머리글과 바닥글: 여러 쪽에서 같은 높이에 있고 본문과 떨어진 첫 줄·끝줄
@@ -79,7 +109,7 @@ export function paragraphs(pages){
     while(b>a&&/^\W?\d{1,4}\W?$/.test(L[b-1].t)&&(b-a<2||L[b-1].y-L[b-2].y>P*1.3))b--;
     for(const l of[...L.slice(0,a),...L.slice(b)]){const m=/^(\d{1,4})(?!\s*[-–—.])\b|\b(\d{1,4})$/.exec(l.t);if(m)num.push(+(m[1]||m[2])-i)}return L.slice(a,b)});
   const off=(()=>{const c=new Map();for(const n of num)c.set(n,(c.get(n)||0)+1);const t=[...c].sort((a,b)=>b[1]-a[1])[0];return t&&t[1]>=Math.min(2,pages.length)?t[0]:1})();
-  const out=[],notes=[],all0=body.flat().map(l=>l.t).join(' ');let cur=null;
+  const out=[],notes=[],all0=body.flat().map(l=>l.t).join(' '),glued=joins(body);let cur=null;
   body.forEach((L0,pi)=>{
     let L=L0,k=L.length;
     // 각주: 번호로 시작하고 거기부터 줄 간격이 본문보다 좁다
@@ -90,7 +120,7 @@ export function paragraphs(pages){
       if(l.n<3&&l.r-l.x<P*4.3&&!/\w{4}|[가-힣]{2}|\p{Script=Han}{2}/u.test(l.t)&&!/\d[a-z]?\s*[-–—·.]/.test(l.t))continue;if(/^(Figure|Fig\.|Table|그림|표)\s*\d+\W{0,2}\d?$/i.test(l.t))continue;
       const near=L.filter(m=>Math.abs(m.y-l.y)<P*2.4).map(m=>m.x),base=near.reduce((b,v)=>{const s=near.reduce((t,w)=>t+Math.abs(v-w),0);return s<b[1]?[v,s]:b},[l.x,Infinity])[0];
       const head=l.n<12&&/^\w?\d{1,3}[a-z]?\s?[-–—·+]\s?\S/.test(l.t)&&l.r-l.x<W*.85,gap=prev&&l.y-prev.y>P*1.45,ind=l.x-base>P*.5&&l.x-base<P*1.4,item=/^(\d{1,2}\.|[•▪–])\s/.test(l.t);
-      if(!cur||head||cur.head||item||ind&&!prev?.item&&!(cur.item&&!gap)||gap&&(prev.r<R-P||l.x<base-P*.1)){cur={t:[l.t],p:pi+off,head,item};out.push(cur)}else cur.t.push(l.t);
+      if(!cur||head||cur.head||item||ind&&!prev?.item&&!(cur.item&&!gap)||gap&&(prev.r<R-P||l.x<base-P*.1||/[가-힣\p{Script=Han}].*[.!?。！？…]["”’')\]」』]*$/u.test(prev.t))){cur={t:[l.t],p:pi+off,head,item};out.push(cur)}else cur.t.push(l.t);
       prev=l;prev.item=item;
     }
   });
@@ -100,7 +130,7 @@ export function paragraphs(pages){
     T.forEach((t,i)=>{const m=/^([\dglIO]{1,3})[.,]?["”]?\s?(?=\S)/.exec(t);let n=m&&/\d/.test(m[1])?+m[1].replace(/[lI]/g,'1').replace(/O/g,'0').replace(/g/g,'9'):m&&/^g[.,]/.test(t)?9:0;
       const ok=n&&(n===last()+1||i===0&&(n>last()||n===1)||n===1&&last()>1&&/^1[.,]/.test(t)||n>last()&&n<=last()+3&&/^\d+[.,]\s/.test(t));
       if(ok){const q=/^[\dglIO]{1,3}[.,]?(["”])\s/.exec(t);cur={n,p,L:[(q?'“':'')+t.slice(m[0].length)]};notes.push(cur)}else if(cur)cur.L.push(t);else if(notes.length)notes.at(-1).L.push(t)})}
-  function join(a){let s='';for(const t of a){const m=/([\p{L}]+)-$/u.exec(s),w=/^[\p{Ll}]+/u.exec(t);if(m&&w&&/\p{Ll}$/u.test(m[1]))s=(all0.includes(m[1]+'-'+w[0])||/^\p{Ll}+-\p{L}/u.test(t)?s:s.slice(0,-1))+t;else s+=(!s||/[\p{Script=Han}ぁ-ヿ、。，」』]$/u.test(s)&&/^[\p{Script=Han}ぁ-ヿ「『]/u.test(t)?'':' ')+t}return s}
+  function join(a){let s='',z='';for(const t of a){const g=z&&glued(z,t);z=t;const m=/([\p{L}]+)-$/u.exec(s),w=/^[\p{Ll}]+/u.exec(t);if(m&&w&&/\p{Ll}$/u.test(m[1]))s=(all0.includes(m[1]+'-'+w[0])||/^\p{Ll}+-\p{L}/u.test(t)?s:s.slice(0,-1))+t;else s+=(!s||/[\p{Script=Han}ぁ-ヿ、。，；：？！」』”’）》]$/u.test(s)&&/^[\p{Script=Han}ぁ-ヿ「『“‘（《]/u.test(t)||g?'':' ')+t}return s}
   return{list:out.map(o=>({t:join(o.t).replace(/^[tlI|](?=\d[a-z]?\s?[-–—·]\s)/,'1').replace(/^[‘'](?=[A-Z])(?!.*[’'](\s|$))/,'').trim(),p:o.p,...(o.head?{h:1}:{})})).filter(o=>o.t),notes:notes.map(({n,p,L})=>({n,p,t:join(L)}))};
 }
 
