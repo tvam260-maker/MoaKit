@@ -279,7 +279,7 @@ async def 구간_반복이_문장_반복을_끈다(a):
 @test
 async def 늦게_끝난_글자_추출이_다른_문서에_적히지_않는다(a):
     p,IN=await inner(a);await a.open(p,F/'long.pdf')
-    await IN("(async()=>{const l=P.at(-1),v=await content(l);full=null;for(const x of P)x.paras=null;l.tc=new Promise(k=>window.GO=()=>k(v));window.JOB=ensure().then(()=>'끝',e=>e.message)})()");await p.wait_for_function('!!window.GO',timeout=20000)
+    await IN("(async()=>{const l=P.at(-1),v=await content(l);full=null;for(const x of P)x.paras=null;l.tc={then(k){window.GO=()=>k(v)}};window.JOB=ensure().then(()=>'끝',e=>e.message)})()");await p.wait_for_function('!!window.GO',timeout=20000)
     await a.open(p,('나.md','# 나\n\n나의 글'));await p.evaluate("GO()");r=await p.evaluate('JOB');eq([r,await IN("[P.some(x=>x.paras?.length),!!D.hist]")],['stale',[False,False]])
 @test
 async def 인쇄한_뒤_다른_문서를_인쇄하면_그_문서가_나온다(a):
