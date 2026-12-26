@@ -142,6 +142,14 @@ export function paragraphs(pages){
   return{list:out.map(o=>({t:join(o.t).replace(/^[tlI|](?=\d[a-z]?\s?[-–—·]\s)/,'1').replace(/^[‘'](?=[A-Z])(?!.*[’'](\s|$))/,'').trim(),p:o.p,...(o.head?{h:1}:{})})).filter(o=>o.t),notes:notes.map(({n,p,L})=>({n,p,t:join(L)}))};
 }
 
+// 글자 정보가 없는 PDF를 한 쪽씩 읽는다(소리로 읽기). read(i, 글자 종류) → 그 쪽의 글
+export async function pdfPages(buf){
+  const L=await lib(),task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false,cMapUrl:at('lib/'),cMapPacked:true,standardFontDataUrl:at('lib/'),wasmUrl:at('lib/'),BinaryDataFactory:Data,useWorkerFetch:false});task.onPassword=()=>{task.destroy()};const doc=await task.promise;let shut=false;
+  return{N:doc.numPages,close(){shut=true;endOcr();task.destroy().catch(()=>{})},async read(i,scan){
+    if(shut)throw Error('closed');const p=await doc.getPage(i),b=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(300/72,Math.sqrt(12e6/(b.width*b.height)))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvas:c,viewport:v}).promise;
+    const l=await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45);c.width=c.height=0;p.cleanup();const r=paragraphs([l]);return[...r.list.map(o=>o.t),...r.notes.map(n=>n.n+'. '+n.t)].join('\n')}};
+}
+
 export async function readPdf(buf,tell,alive,scan='en'){
   const L=await lib().catch(()=>{throw new Fail(T('PDF 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요.','Could not load the PDF module. Check your internet connection.'))}),task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false,cMapUrl:at('lib/'),cMapPacked:true,standardFontDataUrl:at('lib/'),wasmUrl:at('lib/'),BinaryDataFactory:Data,useWorkerFetch:false});
   task.onPassword=()=>{task.destroy()};let doc;try{doc=await task.promise}catch(e){console.error(e);throw new Fail(T('PDF를 열 수 없습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.','This PDF cannot be opened. It may be password-protected or damaged.'))}

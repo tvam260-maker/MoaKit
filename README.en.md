@@ -4,7 +4,7 @@ Read & edit docs, e-books & media on your device
 
 MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, HTML, pictures, video and audio in one app. It runs in the browser on phones and computers.
 
-- Your files are processed only on your device and are never uploaded.
+- Your files are processed only on your device and are never uploaded. The one exception is **Read aloud** with an online voice that you choose yourself: the sentences being read go to the company that provides the voice.
 - No sign-up, no login, no ads.
 - Once installed, it works without internet.
 
@@ -52,6 +52,9 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Carry highlights over**: when you open a changed version of a document, the app offers to bring over highlights from the older one if it finds the same text. If nothing is offered, tap **Highlight**, then **Find older highlights** (inside **List** if the document already has highlights). Highlights on deleted text and boxes on scans cannot be moved. The older highlights are kept.
 - **Read text**: press and hold, or draw a box, to read text inside a picture or a scan. It reads Korean, Hanja and English. Check numbers against the original.
 - **Scan text**: on the home screen, photograph a printed page or choose photos (HEIC too) and turn them into text. It reads Korean, English, simplified Chinese and Korean with traditional Chinese characters. Check the marked spots, then copy the text, keep it, or send it to **Compare translation**. For Chinese characters, type pinyin or the Korean reading to pick the right one. Chinese has many mistakes, and vertical text and handwriting are not read. Photos and text stay on your device.
+
+- **Home** at the top left returns to the first screen from a document, from **Read aloud** and from a comparison.
+- **Read aloud** speaks the text and shows it in large letters, starting from the page you are on. Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one. On a computer, use Space, ← and →. **Range** lets you tap the first and last sentence to read. **Settings** has speed, text size and voice, and **Screen off** makes the screen black while reading goes on. Scanned PDFs are recognized page by page and may be misread. The voices on your device are used first, and then nothing leaves the device. Voices marked "(online)" send the text to their provider. If a voice is missing, add it in the text-to-speech settings of your device and reopen the browser. Turning the screen off or switching apps can stop the reading: press **Resume** on the home screen. The button does not appear inside other apps such as KakaoTalk. In Chrome on Windows the Korean voice Heami can close the page, so it is not used by itself.
 
 MoaKit remembers where you were in each file.
 

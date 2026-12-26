@@ -22,7 +22,7 @@ if(!inWide&&window.moaShelf&&$('newnote')){
   }
   // 파일 저장도 이 창의 Blob과 객체로 부른다. 저장 창구가 없으면 false
   const saveFile=async(name,b)=>{let d=null;try{d=await Promise.race([window.claude?.use?.('downloads'),new Promise(k=>setTimeout(k,9000))])}catch{}if(!d)return false;await d.save({filename:String(name),data:new Blob([b],{type:b.type})});return true};
-  window.moaPair={sampler,ask:askClaude,save:saveFile,open,close:()=>d.close(),
+  window.moaPair={sampler,ask:askClaude,save:saveFile,open,close:()=>d.close(),home(){d.close();if(window.moa?.state().key)$('home').click()},
     // 뒤로 가기: 겹친 창, 대조 화면, 첫 화면의 차례로 하나씩 닫는다
     back(){try{if(f.contentWindow.pairApi.back())return}catch(e){console.error(e)}d.close()},count:async()=>(await works()).length,
     async dump(){const list=[],files=[];for(const p of await works()){const x=p.docx?await kv('readonly',s=>s.get('d:'+p.id)):null,z=x&&`pair/${list.length+1}.docx`;if(x)files.push([z,new Blob([x])]);list.push({p,z})}return{list,files}},
