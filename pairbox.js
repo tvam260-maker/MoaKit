@@ -13,7 +13,16 @@ if(!inWide&&window.moaShelf&&$('newnote')){
   const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('moa-pair',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   const kv=async(mode,g)=>{const x=await db();try{return await new Promise((ok,no)=>{const t=x.transaction('kv',mode),q=g(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{x.close()}};
   const works=async()=>{const o=[];for(const k of await kv('readonly',s=>s.getAllKeys()))if(String(k).startsWith('p:')){const p=await kv('readonly',s=>s.get(k));if(p)o.push(p)}return o};
-  window.moaPair={open,close:()=>d.close(),
+  // 클로드에게 묻기. 연결은 이 창에서 만든 설정만 받으므로(틀 안에서 만든 객체와 AbortSignal은 거절된다) 여기서 새로 만들어 보낸다
+  let smp;const sampler=()=>smp??=(async()=>{try{return await window.claude?.use?.('sample')||null}catch{return null}})().then(x=>{if(!x)smp=null;return x});
+  async function askClaude(kind,text,o,on){
+    const f=await sampler();if(!f)throw{code:'capability_disabled',message:'no sample'};const c=new AbortController(),opt={signal:c.signal};if(o.tier)opt.modelTier=String(o.tier);if(o.fresh)opt.cache=false;
+    on.stop=()=>c.abort();if(on.text)opt.onText=u=>{on.text(String(u.text))};
+    try{const r=kind==='json'?await f.json(String(text),opt):await f(String(text),opt);return JSON.stringify(kind==='json'?r:{text:r.text,truncated:!!r.truncated})}catch(e){console.error('sample',e?.code,e?.message);throw{code:String(e?.code||'upstream_error'),message:String(e?.message||''),reason:e?.reason,text:e?.text}}
+  }
+  // 파일 저장도 이 창의 Blob과 객체로 부른다. 저장 창구가 없으면 false
+  const saveFile=async(name,b)=>{let d=null;try{d=await Promise.race([window.claude?.use?.('downloads'),new Promise(k=>setTimeout(k,9000))])}catch{}if(!d)return false;await d.save({filename:String(name),data:new Blob([b],{type:b.type})});return true};
+  window.moaPair={sampler,ask:askClaude,save:saveFile,open,close:()=>d.close(),
     // 뒤로 가기: 겹친 창, 대조 화면, 첫 화면의 차례로 하나씩 닫는다
     back(){try{if(f.contentWindow.pairApi.back())return}catch(e){console.error(e)}d.close()},count:async()=>(await works()).length,
     async dump(){const list=[],files=[];for(const p of await works()){const x=p.docx?await kv('readonly',s=>s.get('d:'+p.id)):null,z=x&&`pair/${list.length+1}.docx`;if(x)files.push([z,new Blob([x])]);list.push({p,z})}return{list,files}},
