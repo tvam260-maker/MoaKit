@@ -20,10 +20,11 @@ async function parse(zip,light){
   if(!spine.length)throw new EpubError('EPUB에서 본문을 찾을 수 없습니다.');
   if(spine.some(i=>enc.has(i.n.toLowerCase()))||(names.some(n=>/^META-INF\/(sinf|rights)\.xml$/i.test(n))&&enc.size))throw new EpubError('DRM으로 보호된 전자책입니다. 구입한 서점의 앱에서만 열 수 있습니다.');
   const meta=k=>all(all(opf,'metadata')[0],k).map(e=>e.textContent.trim()).filter(Boolean),fixed=all(opf,'meta').some(m=>at(m,'property')==='rendition:layout'&&/pre-paginated/.test(m.textContent)||at(m,'name')==='fixed-layout'&&at(m,'content')==='true');
-  const order=new Map(spine.map((s,i)=>[s.n.toLowerCase(),i+1])),urls={},blob=n=>urls[n]??=(async()=>{const f=file(n);if(!f)return'';const b=await f.async('uint8array'),t=mime(b);return t?URL.createObjectURL(new Blob([b],{type:t})):''})();
+  const ex=new Map(),lo=new Map();spine.forEach((s,i)=>{if(!ex.has(s.n))ex.set(s.n,i+1);const k=s.n.toLowerCase();if(!lo.has(k))lo.set(k,i+1)});const order={get:n=>ex.get(n)??lo.get(String(n).toLowerCase())}, // 이름이 똑같은 것을 먼저 찾고, 없으면 대소문자를 가리지 않는다
+    urls={},blob=n=>urls[n]??=(async()=>{const f=file(n);if(!f)return'';const b=await f.async('uint8array'),t=mime(b);return t?URL.createObjectURL(new Blob([b],{type:t})):''})();
   const d={urls,fixed,meta:{title:meta('title')[0]||'',author:meta('creator').join(', '),publisher:meta('publisher')[0]||'',date:(meta('date')[0]||'').slice(0,10)},toc:[],chapters:[],css:[],lang:meta('language')[0]||''};
   // 목차
-  const add=(t,h,base,lv)=>{const p=h&&join(base,h),n=p&&order.get(p[0].toLowerCase());t=t.replace(/\s+/g,' ').trim();if(n&&t)d.toc.push({t,n,id:p[1],lv})};
+  const add=(t,h,base,lv)=>{const p=h&&join(base,h),n=p&&order.get(p[0]);t=t.replace(/\s+/g,' ').trim();if(n&&t)d.toc.push({t,n,id:p[1],lv})};
   const nav=[...items.values()].find(i=>/\bnav\b/.test(i.prop)),ncx=items.get(at(spineE,'toc'))||[...items.values()].find(i=>/ncx/.test(i.type));
   if(nav){const x=await xml(nav.n),navs=all(x,'nav'),k=navs.find(e=>[...e.attributes].some(a=>/type$/.test(a.name)&&/\btoc\b/.test(a.value)))||navs[0],walk=(ol,lv)=>{for(const li of [...ol?.children||[]].filter(c=>c.localName==='li')){const a=[...li.children].find(c=>c.localName==='a');if(a)add(a.textContent,at(a,'href'),nav.n,lv);walk([...li.children].find(c=>c.localName==='ol'),lv+1)}};walk(all(k,'ol')[0],0)}
   if(!d.toc.length&&ncx){const x=await xml(ncx.n),walk=(e,lv)=>{for(const p of [...e?.children||[]].filter(c=>c.localName==='navPoint')){const k=n=>[...p.children].find(c=>c.localName===n);add(k('navLabel')?.textContent||'',at(k('content'),'src'),ncx.n,lv);walk(p,lv+1)}};walk(all(x,'navMap')[0],0)}
@@ -57,7 +58,7 @@ async function parse(zip,light){
       const id=at(c,'id')||(k==='a'?at(c,'name'):'');if(id){e.dataset.id=id;e.id=`e${C.i}-${id}`}
       const st=at(c,'style');if(st&&!/url\(|expression|fixed/i.test(st))e.style.cssText=st;
       if(k==='img'){const p=join(C.n,at(c,'src'));e.alt=at(c,'alt')||'그림';jobs.push((p?blob(p[0]):Promise.resolve('')).then(async u=>{if(u){e.src=u;await e.decode?.().catch(()=>{})}else{const m=el('span','miss');m.textContent='[표시할 수 없는 그림]';e.replaceWith(m)}}))}
-      if(k==='a'){const h=at(c,'href');if(/^(https?|mailto):/i.test(h)){e.href=h;e.target='_blank';e.rel='noopener'}else if(h){const p=join(C.n,h),n=p&&order.get(p[0].toLowerCase());if(n){e.href='#';e.dataset.go=n+'|'+p[1]}}}
+      if(k==='a'){const h=at(c,'href');if(/^(https?|mailto):/i.test(h)){e.href=h;e.target='_blank';e.rel='noopener'}else if(h){const p=join(C.n,h),n=p&&order.get(p[0]);if(n){e.href='#';e.dataset.go=n+'|'+p[1]}}}
       copy(c,e,C);to.append(e);
     }
   }

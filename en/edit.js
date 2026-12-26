@@ -1,5 +1,5 @@
 const Edit=(()=>{
-  const LOCK='▣',BR='⏎',SPLIT='\uE100',W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const LOCK='▣',BR='⏎',SPLIT='\uFFFF',W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   class EditError extends Error{}
   const kids=e=>[...e.children],isText=n=>n.nodeType===3||n.nodeType===4;
   // 문단을 글자 단위로 편다: {c: 보이는 글자, n: Text 노드, i: 위치} 또는 {c, el: 요소}
@@ -38,7 +38,7 @@ const Edit=(()=>{
   const text=(d,it)=>str(units(it.p,d.x));
   function look(d,it){if(!d.x)return{};const P=kids(it.p).find(e=>e.localName==='pPr'),g=n=>P&&kids(P).find(e=>e.localName===n);return{h:d.styles[g('pStyle')?.getAttributeNS(W,'val')]||(g('outlineLvl')?+g('outlineLvl').getAttributeNS(W,'val')+1:0),li:!!g('numPr')}}
   // 되돌리기용 기록. 노드를 복제하지 않고 원래 노드와 순서를 적어 두어, 여러 번 겹쳐 고쳐도 차례로 되돌아간다
-  const XS='http://www.w3.org/XML/1998/namespace',snap=n=>n.nodeType===1?{n,k:[...n.childNodes].map(snap),sp:n.getAttributeNS(XS,'space')}:{n,d:n.data},back=q=>{if(q.k){q.k.forEach(back);if([...q.n.childNodes].some((c,i)=>c!==q.k[i]?.n)||q.n.childNodes.length!==q.k.length)q.n.replaceChildren(...q.k.map(c=>c.n));if(q.sp===null)q.n.removeAttributeNS(XS,'space')}else if(q.n.data!==q.d)q.n.data=q.d};
+  const XS='http://www.w3.org/XML/1998/namespace',snap=n=>n.nodeType===1?{n,k:[...n.childNodes].map(snap),sp:n.getAttributeNS(XS,'space')}:{n,d:n.data},back=q=>{if(q.k){q.k.forEach(back);if([...q.n.childNodes].some((c,i)=>c!==q.k[i]?.n)||q.n.childNodes.length!==q.k.length)q.n.replaceChildren(...q.k.map(c=>c.n));if(q.sp===null)q.n.removeAttributeNS(XS,'space');else if(q.n.getAttributeNS(XS,'space')!==q.sp)q.n.setAttributeNS(XS,'xml:space',q.sp)}else if(q.n.data!==q.d)q.n.data=q.d};
   function setText(n,s,x){n.data=s;if(x)n.parentNode.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve')}
   function commit(d,it,next){
     const{p,part}=it,U=units(p,d.x),old=str(U);next=next.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\uFFFE\uFFFF]/g,'');if(next===old)return null;

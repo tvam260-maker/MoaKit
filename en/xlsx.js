@@ -106,7 +106,7 @@ async function parse(zip){
   const BW={thin:'1px solid',hair:'1px dotted',dotted:'1px dotted',dashed:'1px dashed',medium:'2px solid',thick:'3px solid',double:'3px double',mediumDashed:'2px dashed'};
   const borders=kids(kid(root,'borders'),'border').map(b=>Object.fromEntries(['left','right','top','bottom'].map(s=>{const x=kid(b,s),k=at(x,'style');return[s,k&&k!=='none'?(BW[k]||'1px dashed')+' '+(color(kid(x,'color'))||'#000'):'']})));
   const xfs=kids(kid(root,'cellXfs'),'xf').map(x=>{const a=kid(x,'alignment'),id=at(x,'numFmtId')||'0';return{fmt:num[id]??BUILT[id]??'General',font:fonts[+at(x,'fontId')]||fonts[0],fill:fills[+at(x,'fillId')]||'',bd:borders[+at(x,'borderId')]||{},h:at(a,'horizontal')||'',v:at(a,'vertical')||'bottom',wrap:/^(1|true)$/.test(at(a,'wrapText')||''),ind:+(at(a,'indent')||0)}});
-  const m={sheets:[],hidden:0,raw:0,formulas:0};
+  const m={sheets:[],hidden:0,raw:0,blank:0,formulas:0};
   // 수식 칸에 값이 없을 때: 다른 수식에는 결과가 저장돼 있고 ""(빈칸)를 돌려줄 수 있는 식이면 결과가 빈칸인 것이다
   const docs=new Map(),load=async s=>xml(rl[at(s,'r:id')||at(s,'id')||[...s.attributes].find(a=>a.localName==='id')?.value]);let saved=false;
   for(const s of all(wb,'sheet')){if(/hidden/i.test(at(s,'state')||''))continue;const d=await load(s);docs.set(s,d);saved||=all(d,'f').some(f=>kid(f.parentNode,'v')?.textContent)}
@@ -114,7 +114,7 @@ async function parse(zip){
     if(/hidden/i.test(at(s,'state')||'')){m.hidden++;continue}
     const shared={},doc=docs.get(s),ws=doc?.documentElement;if(!ws||ws.localName!=='worksheet')continue;
     const sf=kid(ws,'sheetFormatPr'),dw=+(at(sf,'defaultColWidth')||0)||+(at(sf,'baseColWidth')||8)+.71,px=w=>Math.round(w*7+5),sh={name:at(s,'name')||"Sheets",rows:[],w:[],hc:new Set(),dw:px(dw),dh:+(at(sf,'defaultRowHeight')||15),grid:!/^(0|false)$/.test(at(all(ws,'sheetView')[0],'showGridLines')||''),merges:[],R:0,C:0,filled:0,hr:0};
-    for(const c of all(kid(ws,'cols'),'col')){const a=+at(c,'min')-1,b=Math.min(+at(c,'max')-1,16383),hid=/^(1|true)$/.test(at(c,'hidden')||'');for(let i=a;i<=b&&i<a+2000;i++){if(at(c,'width'))sh.w[i]=px(+at(c,'width'));if(hid)sh.hc.add(i)}}
+    for(const c of all(kid(ws,'cols'),'col')){const a=+at(c,'min')-1,b=Math.min(+at(c,'max')-1,16383),hid=/^(1|true)$/.test(at(c,'hidden')||'');for(let i=a;i<=b;i++){if(at(c,'width'))sh.w[i]=px(+at(c,'width'));if(hid)sh.hc.add(i)}}
     let r=-1;const boxed=[];
     for(const row of kids(kid(ws,'sheetData'),'row')){
       r=at(row,'r')?+at(row,'r')-1:r+1;const R={r,ht:+(at(row,'ht')||0),hidden:/^(1|true)$/.test(at(row,'hidden')||''),cells:new Map()};let c=-1;
@@ -122,7 +122,7 @@ async function parse(zip){
         c=at(e,'r')?ref(at(e,'r'))[1]:c+1;const x=xfs[+(at(e,'s')||0)]||xfs[0]||{fmt:'General',font:{size:11},bd:{},v:'bottom'},t=at(e,'t'),V=kid(e,'v'),F=kid(e,'f');let v=V?.textContent,o={x,t:''};
         let ft='';if(F){m.formulas++;const si=at(F,'si');ft=F.textContent;if(at(F,'t')==='shared'){if(ft)shared[si]=ft;else ft=shared[si]||''}}
         if(t==='inlineStr')o.t=txt(kid(e,'is'));
-        else if(v===undefined||v===''){if(F&&t!=='str'&&!(saved&&/""/.test(ft))){m.raw++;o.t='='+(ft||"Formulas");o.raw=true}}
+        else if(v===undefined||v===''){if(F&&t!=='str'&&saved&&/""/.test(ft))m.blank++;else if(F&&t!=='str'){m.raw++;o.t='='+(ft||"Formulas");o.raw=true}}
         else if(t==='s')o.t=format(strs[+v]??'',x.fmt);else if(t==='str')o.t=v;else if(t==='b')o.t=v==='1'?'TRUE':'FALSE',o.mid=true;else if(t==='e')o.t=v,o.mid=true;
         else if(t==='d'){o.t=v.replace('T',' ');o.num=true}
         else{o.num=true;o.t=format(+v,x.fmt,d1904)}
@@ -133,12 +133,15 @@ async function parse(zip){
     }
     const R0=sh.R,C0=sh.C;for(const [a,b] of boxed)if(a<R0+30&&b<C0+15){sh.R=Math.max(sh.R,a+1);sh.C=Math.max(sh.C,b+1)}
     for(const g of all(kid(ws,'mergeCells'),'mergeCell')){const [a,b]=(at(g,'ref')||'').split(':'),A=ref(a),B=ref(b||a);if(A[0]<sh.R&&A[1]<sh.C){sh.merges.push([...A,...B]);if(B[1]<C0+15)sh.C=Math.max(sh.C,B[1]+1);if(B[0]<R0+30)sh.R=Math.max(sh.R,B[0]+1)}}
+    // 합친 칸의 첫 행이나 첫 열이 숨겨져 있으면 내용을 보이는 첫 칸으로 옮긴다(Excel도 남은 칸에 보여 준다)
+    for(const g of sh.merges){const[a,b,c,d]=g;let r=a,k=b;while(r<=c&&sh.rows[r]?.hidden)r++;while(k<=d&&sh.hc.has(k))k++;if(r>c||k>d||r===a&&k===b)continue;const o=sh.rows[a]?.cells.get(b);if(o){sh.rows[a].cells.delete(b);(sh.rows[r]??={r,ht:0,cells:new Map()}).cells.set(k,o);sh.R=Math.max(sh.R,r+1);sh.C=Math.max(sh.C,k+1)}g[0]=r;g[1]=k}
     m.sheets.push(sh);
   }
   return finish(m);
 }
 function csv(text,name){
-  const first=text.slice(0,text.indexOf('\n')+1||undefined),cnt=c=>first.split(c).length,d=['\t',';',','].reduce((a,b)=>cnt(b)>=cnt(a)?b:a),x={fmt:'General',font:{size:11,color:''},fill:'',bd:{},h:'',v:'bottom'},sh={name,rows:[],w:[],hc:new Set(),dw:90,dh:15,grid:true,merges:[],R:0,C:0,filled:0,hr:0};
+  const first=(()=>{let q=false,o='';for(let i=0;i<text.length&&i<1e5;i++){const k=text[i];if(k==='"')q=!q;else if(!q){if(k==='\n')break;o+=k}}return o})(), // 따옴표 안의 쉼표와 쌍반점은 세지 않는다
+    cnt=c=>first.split(c).length,d=['\t',';',','].reduce((a,b)=>cnt(b)>=cnt(a)?b:a),x={fmt:'General',font:{size:11,color:''},fill:'',bd:{},h:'',v:'bottom'},sh={name,rows:[],w:[],hc:new Set(),dw:90,dh:15,grid:true,merges:[],R:0,C:0,filled:0,hr:0};
   let r=0,c=0,t='',q=false;const cell=()=>{if(t.trim()){(sh.rows[r]??={r,ht:0,cells:new Map()}).cells.set(c,{x,t,num:/^\s*-?[\d,]+(\.\d+)?%?\s*$/.test(t)});sh.R=r+1;sh.C=Math.max(sh.C,c+1);sh.filled++;sh.w[c]=Math.min(320,Math.max(sh.w[c]||60,est(t,11)+14))}t='';c++};
   for(let i=0;i<text.length;i++){const k=text[i];if(q){if(k==='"'){if(text[i+1]==='"'){t+='"';i++}else q=false}else t+=k}else if(k==='"'&&!t)q=true;else if(k===d)cell();else if(k==='\n'){cell();r++;c=0}else if(k!=='\r')t+=k}
   if(t||c)cell();return finish({sheets:[sh],hidden:0,raw:0,formulas:0});

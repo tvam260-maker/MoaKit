@@ -433,6 +433,59 @@ async def 읽지_못한_사진의_자리에_표시가_남는다(a):
     async def add(r):await r.fulfill(body=re.sub(r'  const plain=o=>',lambda m:"  window.SHOT=async(s)=>{S=s;R=await import(at('pair-read.js'));list();d.showModal();};window.MADE=()=>made();\n"+m[0],(ROOT/'shot.js').read_text(encoding='utf-8'),count=1),content_type='text/javascript')
     p=await a.new(pre=lambda p:p.route(re.compile(r'/shot\.js'),add),w=900);await p.evaluate("async()=>{await SHOT(await(%s)())}"%J);r=await p.evaluate('MADE().list.map(x=>x.t)');eq(len(r),3,r);assert'2번째 면'in r[1],r
     k=p.locator('#sdlg button',has_text='보관하고 열기');await k.click();await p.wait_for_timeout(500);assert'읽지 못한 사진이 1장'in await p.inner_text('#sdlg'),'알리지 않았다';eq(await p.evaluate('moaShelf.docs.length'),0);await k.click();await p.wait_for_function('moaShelf.docs.length===1',timeout=15000);assert'2번째 면'in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+# ---- 형식별 해석: 2026-12-27 외부 점검에서 나온 하자
+def zipped(d):
+    import zipfile,io
+    b=io.BytesIO()
+    with zipfile.ZipFile(b,'w')as z:
+        for k,v in d.items():z.writestr(k,v)
+    return b.getvalue()
+def unzip(b):
+    import zipfile,io
+    z=zipfile.ZipFile(io.BytesIO(bytes(b)));return{n:z.read(n)for n in z.namelist()}
+async def mods(p,*l):
+    d=''if'ko'in await p.evaluate('document.documentElement.lang||"ko"')else'en/'
+    for x in l:await p.add_script_tag(url=U+(x if x.startswith('lib/')else d+x))
+def epub(files,spine,nav=None):
+    M=''.join(f'<item id="i{i}" href="{n}" media-type="application/xhtml+xml"{chr(32)+chr(112)+"roperties=" + chr(34)+"nav"+chr(34) if n==nav else ""}/>'for i,n in enumerate(files));K=list(files)
+    return zipped({'mimetype':'application/epub+zip','META-INF/container.xml':'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>','c.opf':f'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>책</dc:title></metadata><manifest>{M}</manifest><spine>'+''.join(f'<itemref idref="i{K.index(n)}"/>'for n in spine)+'</spine></package>',**{n:f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>{t}</body></html>'for n,t in files.items()}})
+BIND="async b=>{const r=await Book.bind([{file:new File([new Uint8Array(b)],'책.epub')}]);return[...new Uint8Array(await r.arrayBuffer())]}"
+@test
+async def 전자책을_묶어도_장과_링크가_남는다(a):
+    p=await a.new();await mods(p,'lib/jszip.min.js','book.js')
+    z=unzip(await p.evaluate(BIND,list(epub({'T/Chapter.xhtml':'<p>큰 장</p>','T/chapter.xhtml':'<p>작은 장</p>'},['T/Chapter.xhtml','T/chapter.xhtml']))));t=b' '.join(z.values()).decode('utf-8','ignore');assert'큰 장'in t and'작은 장'in t,list(z)
+    o=z['book.opf'].decode();R=re.findall(r'idref="([^"]+)"',o);eq(len(set(R)),2,o)
+    z=unzip(await p.evaluate(BIND,list(epub({'nav.xhtml':'<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol><li><a href="a.xhtml">첫 장</a></li></ol></nav><p id="here">원래 차례</p>','a.xhtml':'<p><a href="nav.xhtml#here">차례로</a></p>'},['nav.xhtml','a.xhtml'],'nav.xhtml'))))
+    assert'원래 차례'in z['nav.xhtml'].decode(),list(z);opf=re.search(r'full-path="([^"]+)"',z['META-INF/container.xml'].decode())[1];h=re.search(r'href="([^"]+)"[^>]*properties="nav"',z[opf].decode())[1];assert h!='nav.xhtml'and'첫 장'in z[h].decode(),h
+def xlsx(rows,cols='',merges=''):
+    N='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    return zipped({'[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>','_rels/.rels':f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="{R}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml':f'<workbook {N} xmlns:r="{R}"><sheets><sheet name="가" sheetId="1" r:id="r1"/></sheets></workbook>','xl/_rels/workbook.xml.rels':f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="{R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>','xl/worksheets/sheet1.xml':f'<worksheet {N}>{cols}<sheetData>{rows}</sheetData>{merges}</worksheet>'})
+@test
+async def 표_파일을_바르게_읽는다(a):
+    p=await a.new();S=lambda r,t:f'<c r="{r}" t="inlineStr"><is><t>{t}</t></is></c>'
+    await a.open(p,('따옴표.csv','"이름;직책;부서",나이\n홍길동,60\n김철수,55\n'));eq(await p.evaluate("[...document.querySelectorAll('.sh tr')].slice(1).map(r=>[...r.querySelectorAll('td')].map(x=>x.textContent).filter(Boolean))"),[['이름;직책;부서','나이'],['홍길동','60'],['김철수','55']])
+    await a.open(p,('쌍반점.csv','이름;나이\n"가,나,다";3\n'));eq(await p.evaluate("[...document.querySelectorAll('.sh td')].map(x=>x.textContent).filter(Boolean)"),['이름','나이','가,나,다','3'])
+    T="[...document.querySelectorAll('.sh tr')].map(r=>[...r.querySelectorAll('td')].map(x=>x.textContent+(x.colSpan>1?'/'+x.colSpan:'')))"
+    await a.open(p,('합침.xlsx',xlsx(f'<row r="1">{S("A1","연구보고서")}{S("D1","끝")}</row><row r="2">{S("B2","가")}{S("C2","나")}{S("D2","다")}</row>','<cols><col min="1" max="1" width="9" hidden="1"/></cols>','<mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells>')));eq((await p.evaluate(T))[1:],[['연구보고서/2','끝'],['가','나','다']])
+    await a.open(p,('행숨김.xlsx',xlsx(f'<row r="1" hidden="1">{S("A1","제목")}</row><row r="2">{S("B2","나")}</row>','','<mergeCells count="1"><mergeCell ref="A1:A2"/></mergeCells>')));eq((await p.evaluate(T))[1:],[['제목','나']])
+    await a.open(p,('숨김.xlsx',xlsx(f'<row r="1">{S("A1","보임")}{S("BYB1","숨김")}</row>','<cols><col min="2" max="16384" width="9" hidden="1"/></cols>')));t=await p.evaluate("document.querySelector('.sh').textContent");assert'보임'in t and'숨김'not in t,t[:80]
+    await a.open(p,('수식.xlsx',xlsx('<row r="1"><c r="A1"><f>1+1</f><v>2</v></c><c r="B1"><f>IF(1=1,100,"")</f></c><c r="C1"><f>1+2</f></c></row>')));await p.evaluate("document.getElementById('info')?.click()");eq(await p.evaluate("Xls.parse&&JSZip?1:0"),1)
+    eq(await p.evaluate("async b=>{const m=await Xls.parse(await JSZip.loadAsync(new Uint8Array(b)));return[m.blank,m.raw]}",list(xlsx('<row r="1"><c r="A1"><f>1+1</f><v>2</v></c><c r="B1"><f>IF(1=1,100,"")</f></c><c r="C1"><f>1+2</f></c></row>'))),[1,1],'결과를 모르는 빈칸, 식을 보인 칸')
+@test
+async def 고쳐도_문서의_다른_글자가_그대로다(a):
+    p=await a.new();await mods(p,'lib/jszip.min.js','edit.js');W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    d=list(zipped({'word/document.xml':f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t xml:space="default">나랏말\ue100미 듕귁에 달아</w:t></w:r></w:p></w:body></w:document>'}))
+    r=await p.evaluate("""async b=>{const d=await Edit.open(new Uint8Array(b).buffer,'a.docx'),it=()=>Edit.paras(d),x=()=>new XMLSerializer().serializeToString(d.parts[0].dom),t=()=>it().map(i=>Edit.text(d,i)),t0=t(),x0=x();
+      Edit.commit(d,it()[0],t0[0].replace('달아','달라'));const t1=t();Edit.undo(d);const same=x()===x0;Edit.commit(d,it()[0],t0[0].replace(' 달아','\\n달아'));return[t0,t1,same,t()]}""",d)
+    eq(r,[['나랏말\ue100미 듕귁에 달아'],['나랏말\ue100미 듕귁에 달라'],True,['나랏말\ue100미 듕귁에','달아']])
+@test
+async def 넓은_표의_열을_버리지_않는다(a):
+    p=await a.new();await mods(p,'lib/jszip.min.js','lib/pako.min.js','conv.js');await p.wait_for_function("typeof Hwp!=='undefined'")
+    r=await p.evaluate("""async b=>{const m=await Hwp.parse(new Uint8Array(b).buffer),P=m.sections[0].paras,q=P.find(x=>x.items?.some(i=>i.t||i.text))||P[0],cell=(c,cs,t)=>({r:0,c,rs:1,cs,w:20,h:12,ps:t?[{...q,items:q.items.map(i=>typeof i.t==='string'?{...i,t}:typeof i.text==='string'?{...i,text:t}:i)}]:[]});
+      P.push({...q,items:[{table:{cols:150,rows:1,w:400,cells:[...Array.from({length:62},(_,i)=>cell(i,1,'칸'+i+'끝')),cell(62,3,'걸친칸'),...Array.from({length:85},(_,i)=>cell(65+i,1,'칸'+(65+i)+'끝'))]}}]});
+      const o=await Conv.docx(m,'t');return[o.lost.wide,[...new Uint8Array(await o.blob.arrayBuffer())]]}""",list((F/'a.hwpx').read_bytes()))
+    x=unzip(r[1])['word/document.xml'].decode();eq(r[0],1);miss=[i for i in[*range(62),*range(65,150)]if f'칸{i}끝'not in x];eq(miss,[]);eq(x.count('걸친칸'),1);eq([len(re.findall('<w:gridCol',t))for t in re.findall(r'<w:tblGrid>.*?</w:tblGrid>',x)][-3:],[63,63,24])
 @test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):

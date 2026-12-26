@@ -183,7 +183,7 @@ export async function readPdf(buf,tell,alive,scan='en'){
 export async function readDocx(buf){
   const z=await JSZip.loadAsync(buf).catch(()=>{throw new Fail(T('DOCX 파일을 열 수 없습니다.','This DOCX cannot be opened.'))}),n=Object.keys(z.files).find(n=>/^word\/document\d*\.xml$/.test(n));if(!n)throw new Fail(T('DOCX 문서가 아닙니다.','This is not a DOCX document.'));
   const dom=async f=>{const t=await z.file(f)?.async('string');if(!t)return null;const x=new DOMParser().parseFromString(t.replace(/^\ufeff/,''),'application/xml');return x.querySelector('parsererror')?null:x},x=await dom(n);if(!x)throw new Fail(T('문서 구조를 읽지 못했습니다.','The document structure could not be read.'));
-  const W=x.documentElement.namespaceURI,MARK='\uE000',N={};
+  const W=x.documentElement.namespaceURI,MARK='\uFFFF',N={};
   const textIn=p=>{const refs=[];let t='';const walk=q=>{for(const e of q.children)if(e.namespaceURI===W)switch(e.localName){case't':t+=e.textContent;break;case'tab':case'br':case'cr':t+=' ';break;case'noBreakHyphen':t+='‑';break;case'footnoteReference':case'endnoteReference':t+=MARK;refs.push(e.localName[0]+e.getAttributeNS(W,'id'));break;case'del':case'moveFrom':case'pPr':case'rPr':case'txbxContent':break;default:walk(e)}};walk(p);return{t,refs}};
   for(const k of['footnote','endnote']){const y=await dom(`word/${k}s.xml`);if(y)for(const f of y.getElementsByTagNameNS(W,k))if(!/separator/i.test(f.getAttributeNS(W,'type')||''))N[k[0]+f.getAttributeNS(W,'id')]=[...f.getElementsByTagNameNS(W,'p')].map(p=>textIn(p).t).join(' ').replace(/\s+/g,' ').trim()}
   const out=[],notes=[];

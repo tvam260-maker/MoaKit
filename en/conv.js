@@ -55,6 +55,9 @@ const Conv=(()=>{
     async function blocks(ps,ctx){const o=newOut();for(const p of ps)await para(p,ctx,o);if(!o.length||o.tbl)o.push(o.length?tiny():'<w:p/>');return o.join('')}
     const edge=(k,v)=>{const x=/^([\d.]+)px (\w+) ?(#\w{6})?/.exec(v||'');return x?`<w:${k} w:val="${{solid:'single',double:'double',dotted:'dotted',dashed:'dashed'}[x[2]]||'single'}" w:sz="${Math.max(2,Math.min(48,Math.round(+x[1]*.75*8)))}" w:space="0" w:color="${hex(x[3])||'000000'}"/>`:`<w:${k} w:val="nil"/>`};
     async function table(t,ctx,al){
+      // Word의 표는 63열까지이다. 넘는 표는 열을 잘라 버리지 않고 63열씩 나누어 이어 놓는다
+      const wide=Math.min(t.cols||1,Math.max(...t.cells.map(c=>c.c+c.cs)));
+      if(wide>63){lost.wide=(lost.wide||0)+1;const o=[];for(let s=0;s<wide;s+=63){const L=t.cells.filter(c=>c.c<s+63&&c.c+c.cs>s).map(c=>{const a=Math.max(c.c,s),b=Math.min(c.c+c.cs,s+63);return{...c,c:a-s,cs:b-a,w:c.w&&c.w*(b-a)/c.cs,ps:c.c>=s?c.ps:[]}});if(L.length)o.push(await table({...t,cols:Math.min(63,wide-s),cells:L,w:0},ctx,al))}return o.join('<w:p/>')}
       const C=Math.max(1,Math.min(63,t.cols||1,Math.max(...t.cells.map(c=>c.c+c.cs)))),cells=t.cells.filter(c=>c.c<C),rows=Math.min(20000,Math.max(1,t.rows||1,...cells.map(c=>c.r+1))),cw=Array(C).fill(0);
       for(const c of cells)if(c.cs===1&&c.w)cw[c.c]=Math.max(cw[c.c],c.w);
       for(const c of[...cells].sort((a,b)=>a.cs-b.cs)){if(c.cs<2||!c.w)continue;const z=[];let sum=0;for(let i=c.c;i<Math.min(C,c.c+c.cs);i++){sum+=cw[i];if(!cw[i])z.push(i)}for(const i of z)cw[i]=Math.max(8,(c.w-sum)/z.length)}
