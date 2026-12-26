@@ -86,10 +86,10 @@ async def 새_판이면_고친_자료를_받는다(a):
     import hashlib,base64
     p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);u=await p.evaluate("new URL('lib/hanzi.json',document.baseURI).href");good=(ROOT/'lib/hanzi.json').read_text(encoding='utf-8')
     get="u=>fetch(u).then(r=>r.text())";keep="u=>caches.open('later').then(c=>c.match(u)).then(r=>r?r.text():null)";old="([u,s])=>caches.open('later').then(c=>c.put(u,new Response('옛것',{headers:s?{'X-Sum':s}:{}})))"
-    for s in('','옛지문'):  # 지문을 적기 전 앱이 남긴 것, 앞의 판이 남긴 것
+    for s in('','old'):  # 지문을 적기 전 앱이 남긴 것, 앞의 판이 남긴 것
         await p.evaluate(old,[u,s]);assert await p.evaluate(get,u)==good,'옛 자료를 내주었다';await p.wait_for_timeout(200);assert await p.evaluate(keep,u)==good,'옛 자료가 남았다'
     await p.context.set_offline(True);assert await p.evaluate(get,u)==good,'인터넷 없이'
-    await p.evaluate(old,[u,'옛지문']);eq(await p.evaluate(get,u),'옛것','받을 수 없으면 있던 것이라도')
+    await p.evaluate(old,[u,'old']);eq(await p.evaluate(get,u),'옛것','받을 수 없으면 있던 것이라도')
     eq(p.context.err,[])
 @test
 async def 깨진_파일은_안내한다(a):
