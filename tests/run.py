@@ -236,20 +236,41 @@ async def 문서마다_초안이_따로_남는다(a):
     p=await a.new();A,B=twin('가.hwpx','가 문서'),twin('나.hwpx','나 문서')
     await a.open(p,A);await fix(p,'가를 고침');await p.click('#eclose');await a.open(p,B);await fix(p,'나를 고침');await p.click('#eclose')
     for f,w in((A,'가를 고침'),(B,'나를 고침')):
-        await a.open(p,f);await p.click('#edit');await p.wait_for_selector('#elist>p');assert await p.locator('#edr').is_visible(),f[0]+': 이어서 할 초안이 없다';await p.click('#edry');assert w in await p.inner_text('#elist'),f[0];await p.click('#eclose')
+        await a.open(p,f);await p.click('#edit');await p.wait_for_selector('#elist>p');assert await p.locator('#edr').is_visible(),f[0]+': 이어서 할 초안이 없다';await p.click('#edry');await p.wait_for_timeout(500);assert w in await p.inner_text('#elist'),(f[0],(await p.inner_text('#elist'))[:200]);await p.click('#eclose')
 @test
 async def 보관에_실패하면_초안을_지우지_않는다(a):
     p=await a.new();A=twin('가.hwpx','가 문서');await a.open(p,A);await fix(p,'가를 고침');await p.locator('#elist>p').first.click();await p.click('#esave');await p.wait_for_selector('#fdlg[open]');await p.evaluate(FULL);await p.click('#fkeep');await p.wait_for_timeout(2500)
     eq(await p.evaluate(DB,'docs')or[],[],'보관은 실패해야 하는 시험');await p.reload();await p.wait_for_function('window.moaGuard');await a.open(p,A);await p.click('#edit');await p.wait_for_selector('#elist>p');await p.wait_for_timeout(300);assert await p.locator('#edr').is_visible(),'초안이 사라졌다'
 @test
+async def 보관에_성공하면_초안을_치운다(a):
+    p=await a.new();A,B=twin('가.hwpx','가 문서'),twin('나.hwpx','나 문서');await a.open(p,B);await fix(p,'나를 고침');await p.click('#eclose')
+    await a.open(p,A);await fix(p,'가를 고침');await p.locator('#elist>p').first.click();await p.click('#esave');await p.wait_for_selector('#fdlg[open]');await p.click('#fkeep');await p.wait_for_function("moaShelf.docs.length===1");await p.wait_for_timeout(600)
+    await a.open(p,A);await p.click('#edit');await p.wait_for_selector('#elist>p');assert not await p.locator('#edr').is_visible(),'치우지 않았다';await p.click('#eclose')
+    await a.open(p,B);await p.click('#edit');await p.wait_for_selector('#elist>p');assert await p.locator('#edr').is_visible(),'다른 문서의 초안까지 지웠다'
+@test
+async def 초안을_옮기고_앞_버전의_초안도_잇는다(a):
+    p,IN=await inner(a);w="{id:ARG,name:ARG,n:2,m:{a:ARG}}"
+    await IN("idb('draft',%s)"%w,'옛문서');await IN("putDraft(ARG,%s)"%w,'새문서');eq(await IN("getDraft(ARG).then(x=>x?.m.a)",'옛문서'),'옛문서','앞 버전이 남긴 초안');eq(await IN("allDrafts().then(l=>l.length)"),2)
+    eq(await IN("idb('draft').then(x=>x.id)"),'새문서','앞 버전이 읽는 자리')
+    await p.click('#move');await p.wait_for_function("document.getElementById('vsum').textContent.includes('수정 4곳')");await p.click('#vout');await p.wait_for_selector('#fdlg[open]')
+    async with p.expect_download()as d:await p.click('#fdown')
+    z=TMP/'옮김.zip';await(await d.value).save_as(z);q,IN2=await inner(a);await q.click('#move');await q.set_input_files('#vfile',str(z));await q.wait_for_function("document.getElementById('vmsg').textContent.includes('가져왔습니다')",timeout=15000);eq(await IN2("allDrafts().then(l=>l.map(x=>x.id).sort())"),['새문서','옛문서'])
+    await IN("putDraft(ARG,null)",'새문서');eq(await IN("allDrafts().then(l=>l.map(x=>x.id))"),['옛문서'])
+@test
+async def 남기지_못하면_알리고_닫지_않는다(a):
+    p=await a.new();await a.open(p,twin('가.hwpx','가 문서'));await fix(p,'가를 고침');await p.evaluate("()=>{window.PUT=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){const r=PUT.apply(this,a);this.transaction.abort();return r}}")
+    await p.click('#eclose');await p.wait_for_timeout(400);assert await p.locator('#ed').is_visible(),'알리지 않고 닫았다';assert'남기지 못했습니다'in await p.inner_text('#est');await p.click('#eclose');await p.wait_for_timeout(300);assert not await p.locator('#ed').is_visible(),'두 번 눌러도 닫히지 않는다'
+@test
 async def 가운데만_다른_소리는_다른_파일이다(a):
     p=await a.new();K=[]
     for m in(0,1):await a.open(p,('같은이름.wav',wav(150,m)));K.append(await p.evaluate('moa.state().key'))
     assert K[0]!=K[1],K
+    for m,k in((0,K[0]),(1,K[1])):await a.open(p,('같은이름.wav',wav(150,m)));eq(await p.evaluate('moa.state().key'),k,'다시 열면 같은 파일')
+    import hashlib;b=wav(150);h='같은이름.wav|%d|'%len(b);eq(K[0],hashlib.sha256(h.encode()+b[:1<<20]+b[-(1<<16):]).hexdigest()[:32],'먼저 남긴 표시가 이어지는 이름표')
 @test
 async def 새_글_저장에_실패하면_다시_저장한다(a):
     p=await a.new();await p.click('#nnew')if await p.locator('#nnew').count()else await p.get_by_role('button',name='새 글').first.click();await p.fill('#enote','처음');await p.wait_for_timeout(1200)
-    await p.evaluate("()=>{const o=IDBObjectStore.prototype.put;window.BACK=()=>{IDBObjectStore.prototype.put=o};IDBObjectStore.prototype.put=function(){throw new DOMException('','QuotaExceededError')}}");await p.fill('#enote','처음 그리고 나중');await p.wait_for_timeout(1300);await p.evaluate('BACK()')
+    await p.evaluate("()=>{window.PUT=IDBObjectStore.prototype.put;window.BACK=()=>{IDBObjectStore.prototype.put=PUT};IDBObjectStore.prototype.put=function(...a){const r=PUT.apply(this,a);this.transaction.abort();return r}}");await p.fill('#enote','처음 그리고 나중');await p.wait_for_timeout(1300);await p.evaluate('BACK()')
     await p.click('#eclose');await p.wait_for_timeout(500);eq((await p.evaluate(DB,'notes'))[0]['text'],'처음 그리고 나중')
 def film():
     import subprocess
