@@ -45,7 +45,7 @@ function run(E,K,A,B,R,force=false){
   const cost=(i,a,j,b)=>{
     let nm=0,x=0,y=0,hit=0,ea=false,kb=false;for(let q=i-a;q<i;q++){x+=A[q].n;if(A[q].short&&A[q].l)ea=true}for(let q=j-b;q<j;q++){y+=B[q].n;if(B[q].short&&B[q].l)kb=true}x*=R;
     const seen=new Set();for(let q=i-a;q<i;q++)for(const w of A[q].k)if(!seen.has(w))for(let p=j-b;p<j;p++)if(B[p].k.has(w)){seen.add(w);if(A[q].nm?.has(w)||B[p].nm?.has(w))nm++;else hit+=w.length>2||/\d/.test(w)?1:.4;break}
-    let han=nm*2.4;if(A[i-a].h){for(let q=i-a;q<i;q++)for(const[w,v]of A[q].h)for(let p=j-b;p<j;p++)if(B[p].h.has(w)){han+=v;break}}
+    let han=nm*4;if(A[i-a].h){for(let q=i-a;q<i;q++)for(const[w,v]of A[q].h)for(let p=j-b;p<j;p++)if(B[p].h.has(w)){han+=v;break}}
     let c=Math.abs(Math.log((y+8)/(x+8)))*3*Math.min(1.5,Math.sqrt((x+y)/200))-Math.min(3,hit*.6)-Math.min(5,han*.9);
     if(ea!==kb)c+=3;else if(ea&&A[i-a].l&&A[i-a].l===B[j-b].l)c-=2;return c;
   };
