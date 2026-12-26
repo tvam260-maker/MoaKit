@@ -84,8 +84,9 @@ async function link(){
   const x=await use('sample');if(!x)return null;const opt=o=>({signal:o.signal,modelTier:o.tier,...(o.fresh?{cache:false}:{}),...(o.onText?{onText:u=>o.onText(u.text)}:{})}),f=(t,o={})=>x(t,opt(o));f.json=(t,o={})=>x.json(t,opt(o));return f;
 }
 for(const i of['aiterm','aisyn']){try{$(i).checked=localStorage.getItem(i)!=='0'}catch{}$(i).addEventListener('change',()=>{try{localStorage.setItem(i,$(i).checked?'1':'0')}catch{}})}
+$('aiask').hidden=!HOST||!!HOST.MOA_AI; // 클로드 기능이 없는 판에서는 문답판으로 안내한다
 async function aiJoin(){if(!CLS().length||HOST&&!HOST.MOA_AI){$('aibox').hidden=$('ainote').hidden=true;return}$('aibox').hidden=false;if(sample)return;aiSay(T('클로드에 연결하는 중…','Connecting to Claude…'));const late=setTimeout(()=>aiSay(T('연결이 늦어지고 있습니다. 1분쯤 지나도 그대로이면 페이지를 새로 고치세요.','This is taking a while. If nothing changes in a minute, reload the page.')),12000);sample=await link();clearTimeout(late);
-  aiSay(sample?'':T('이 화면에서는 클로드 번역을 쓸 수 없습니다. 클로드 계정이 있으면 이 앱을 복제해 쓰세요. claude.ai에 로그인하고, 맨 위의 앱 제목을 눌러 ‘복제(Duplicate)’를 고른 뒤 복제본을 열면 됩니다. 번역문 파일이 있으면 대조는 여기서도 할 수 있습니다.','Claude translation is not available here. If you have a Claude account, make your own copy: sign in to claude.ai, press the app title at the top, choose Duplicate, and open the copy. You can still compare a translation file here.'));aiOpen()}
+  aiSay(sample?'':T('이 화면에서는 클로드 번역을 쓸 수 없습니다. 무료 회원도 이 앱을 복제하면 쓸 수 있습니다. claude.ai에 가입하거나 로그인하고, 맨 위의 앱 제목을 눌러 ‘복제(Duplicate)’를 고른 뒤 복제본을 열면 됩니다. 번역문 파일이 있으면 대조는 여기서도 할 수 있습니다.','Claude translation is not available here. Anyone with a Claude account, free ones included, can make a copy and use it: sign up or sign in at claude.ai, press the app title at the top, choose Duplicate, and open the copy. You can still compare a translation file here.'));aiOpen()}
 aiJoin();
 // 분석한 문장이 어느 문단의 것인지 찾아 둔다
 const place=(p,L,only)=>L.map(x=>{const q=squeeze(x.s);return{...x,seg:only||p.eord.find(i=>squeeze(p.S[i].t).includes(q))||p.eord.find(i=>q.length>8&&squeeze(p.S[i].t).includes(q.slice(0,8)))||''}});

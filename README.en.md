@@ -99,7 +99,7 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 It was tested between Korean and English, Classical Chinese, German and French. Other languages may pair poorly.
 
-This app does not translate. Translation by Claude is in a separate app, MoaKit Ask.
+This app does not translate. Translation, syntax analysis and explanations by Claude are in a separate app, [MoaKit Ask](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i). A free Claude account is enough: sign in to claude.ai, open the app, press its title at the top, choose **Duplicate**, and use your copy. It uses your own Claude limits, which are small on the free plan.
 
 ## 8. What is stored
 
