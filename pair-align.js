@@ -75,6 +75,73 @@ export function cuts(E,K){
         const d=D[q*W+j-1];if(d===Infinity)continue;const x=(S[i]-S[q])*R,c=d+Math.abs(Math.log((y+8)/(x+8)))*3*Math.min(1.5,Math.sqrt((x+y)/200))-Math.min(12,han*1.4);if(c<D[i*W+j]){D[i*W+j]=c;F[i*W+j]=q}}}}
   if(D[n*W+m]===Infinity)return null;const o=E.map(()=>[]);let i=n;for(let j=m;j>0;j--){i=F[i*W+j];const u=U[i];if(u.a>0)o[u.i].push(u.a)}return o.map(x=>x.sort((a,b)=>a-b));
 }
+/* ---------- 문단이 없는 긴 원문 ---------- */
+// 원문을 문장으로 쪼개어 번역문의 문단에 차례대로 나누어 맡긴다. 번역문에만 있는 해설·주석과 원문에만 있는 글은 건너뛴다.
+// 단서: 길이, 병음으로 적은 이름(許由 → Xu You), 자주 쓰는 낱말의 번역어, 한자어의 한글 독음, 숫자
+const stem=w=>w.length>4?w.replace(/ies$/,'y').replace(/(ing|ed|es|s)$/,''):w.length>3?w.replace(/s$/,''):w;
+const PLAIN=new Set('you he she me men man an do so to can long song sang pan ran fan ban bin bang ding ping pin ma mama la hand hen hen ten tan den wan won wo who how no not now one on in if it is as at be but by for from go had has her him his its let may my nor of off old or our out own put said say see some such than that the then there they this up us was we what when why will with yes yet sun chi li wu yi ji'.split(' '));
+let lex=null;
+export async function hints(e,k,py){ // 낱말 사전은 한문·중국어와 영어를 견줄 때만 쓴다
+  if(py&&!lex&&(e==='zh'&&k==='en'||e==='en'&&k==='zh')){const{ZH_EN}=await import('./pair-lex.js');lex=new Map();for(const x of ZH_EN.split(',')){const m=/^\s*([\p{Script=Han}]+)(.+)$/u.exec(x);if(m)lex.set(m[1],[...(lex.get(m[1])||[]),...m[2].trim().split(' ').map(stem)])}}
+}
+// 글의 단서들. zh: 한문 쪽은 병음과 번역어로 바꾸어 적는다
+function clues(t,zh,py,ko){
+  const o=new Map(),add=(k,w)=>o.set(k,Math.max(w,o.get(k)||0));
+  if(zh&&py){const H=[...t.matchAll(/\p{Script=Han}+/gu)].map(m=>[...m[0]]);
+    for(const R of H)for(let i=0;i<R.length;i++){const a=py.get(R[i])||'';if(a.length>1&&!PLAIN.has(a))add('n:'+a,.6);if(a)for(const n of[2,3]){const x=R.slice(i,i+n).map(c=>py.get(c)||'');if(x.length===n&&x.every(Boolean)){const s=x.join('');if(s.length>3)add('n:'+s,n===2?2.2:3)}}if(lex)for(const n of[1,2])for(const w of lex.get(R.slice(i,i+n).join(''))||[])add('w:'+w,.8)}
+  }else if(py){const W=[...t.matchAll(/[A-Za-z’']+/g)];W.forEach((m,i)=>{const w=m[0].replace(/[’'].*$/,''),l=w.toLowerCase();if(/^[A-Z]/.test(w)){if(l.length>1&&!PLAIN.has(l))add('n:'+l,l.length>4?2.2:.6);const b=W[i+1];if(b&&/^[A-Z]/.test(b[0])&&b.index-m.index-m[0].length<3){const s=l+b[0].replace(/[’'].*$/,'').toLowerCase();if(s.length>3)add('n:'+s,2.4)}}if(lex)add('w:'+stem(l),.8)})}
+  if(ko)for(const w of pairsOf(t,/[가-힣]/.test(t)))add('h:'+w,1);
+  if(!zh)for(const m of t.matchAll(/\b[A-Z][a-z]{3,}|\d{2,}/g))add('l:'+m[0].toLowerCase(),1);else for(const m of t.matchAll(/[A-Za-z]{4,}|\d{2,}/g))add('l:'+m[0].toLowerCase(),1);
+  return o;
+}
+export function fit(E,K,le,lk,py){
+  const U=[];E.forEach((e,i)=>{const C=[0,...[...e.t.matchAll(SENT)].map(m=>m.index),e.t.length];for(let q=0;q<C.length-1;q++)if(e.t.slice(C[q],C[q+1]).trim())U.push({i,a:C[q],b:C[q+1],t:e.t.slice(C[q],C[q+1]).trim()})});
+  const n=U.length,m=K.length;if(m<E.length*1.6||n<m*.7||m<3)return null;
+  const han=le==='ko'&&lk==='zh'||le==='zh'&&/^(ko|zh)$/.test(lk),pin=/^(en|de|fr|es)$/.test(le)&&lk==='zh'||/^(en|de|fr|es)$/.test(lk)&&le==='zh'?py:null;
+  const A=U.map(u=>clues(u.t,le==='zh',pin,han)),B=K.map(k=>clues(k.t,lk==='zh',pin,han)),da=new Map(),db=new Map();for(const[X,D]of[[A,da],[B,db]])for(const o of X)for(const w of o.keys())D.set(w,(D.get(w)||0)+1);
+  // 주석: 번호로 시작하는 문단이 이어지는 곳. 건너뛰기 쉽게 한다
+  const num=K.map(k=>+(/^(\d{1,3})\.\s/.exec(k.t)?.[1]||0)),note=num.map((v,j)=>{if(!v)return false;let c=0;for(let q=Math.max(0,j-4);q<=Math.min(m-1,j+4);q++)if(num[q]&&num[q]-v===q-j)c++;return c>1});
+  for(let j=1;j<m-1;j++)if(!note[j]&&note[j-1]&&(note[j+1]||num[j+1]))note[j]=true;
+  // 단서가 만나는 점들. 드문 단서일수록 무겁다
+  const at=new Map();B.forEach((o,j)=>{for(const w of o.keys())if(da.has(w)){let l=at.get(w);if(!l)at.set(w,l=[]);l.push(j)}});
+  const wt=(w,a,b)=>Math.min(a,b)*Math.min(1,6/Math.sqrt(da.get(w)*db.get(w)))*(w[0]==='w'?.9:1.4);
+  const hit=Array.from({length:m},()=>new Map());A.forEach((o,q)=>{for(const[w,v]of o)for(const j of at.get(w)||[]){const x=wt(w,v,B[j].get(w));if(x>.04)hit[j].set(q,(hit[j].get(q)||0)+x)}});
+  // 큰 흐름: 차례를 지키면서 무거운 점을 가장 많이 지나는 길
+  const Pt=[];hit.forEach((h,j)=>{if(!note[j])for(const[q,v]of h)if(v>=1.1)Pt.push([j,q,v])});Pt.sort((x,y)=>x[0]-y[0]||y[1]-x[1]);
+  const T=new Float64Array(n+2),TI=new Int32Array(n+2).fill(-1),best=[],prev=[];Pt.forEach(([j,q,v],x)=>{let s=0,p=-1;for(let i=q+1;i>0;i-=i&-i)if(T[i]>s){s=T[i];p=TI[i]}best[x]=s+v;prev[x]=p;for(let i=q+1;i<=n;i+=i&-i)if(best[x]>T[i]){T[i]=best[x];TI[i]=x}});
+  let z=best.length?best.reduce((b,v,x)=>v>best[b]?x:b,0):-1;const path=[];while(z>=0){path.push(Pt[z]);z=prev[z]}path.reverse();
+  // 외딴 점은 우연일 수 있으므로, 앞뒤 점과 비슷한 기울기로 모여 있는 점만 믿는다
+  const solid=path.filter((p,x)=>{let s=0;for(let y=Math.max(0,x-6);y<=Math.min(path.length-1,x+6);y++)if(Math.abs(path[y][0]-p[0])<=25&&Math.abs(path[y][1]-p[1])<=90)s+=path[y][2];return s>=6}),use=solid.length>=4?solid:[];
+  const su=[0],sk=K.map(k=>size(k.t));for(const u of U)su.push(su.at(-1)+size(u.t));
+  const br=[0,0];for(let q=1;q<n;q++)br.push(br.at(-1)+(U[q].i!==U[q-1].i?1:0));br.push(br.at(-1)); // 원문의 문단 경계를 넘어 한 짝이 되는 것을 꺼린다
+  let R=(()=>{const r=[];for(let x=0;x+12<use.length;x+=4){const[a,b]=[use[x],use[x+12]],X=su[b[1]]-su[a[1]];let y=0;for(let j=a[0];j<b[0];j++)if(!note[j])y+=sk[j];if(X>200&&y>200)r.push(y/X)}r.sort((a,b)=>a-b);return r.length>2?r[r.length>>1]:sk.reduce((a,b,j)=>a+(note[j]?0:b),0)/su[n]})();
+  const lo=new Int32Array(m+1),hi=new Int32Array(m+1).fill(n),W=use.length?110:Math.max(150,Math.round(n*.2));
+  if(use.length){let x=0;for(let j=0;j<=m;j++){while(x<use.length&&use[x][0]<j)x++;lo[j]=Math.max(0,(x?use[x-1][1]:0)-W);hi[j]=Math.min(n,(x<use.length?use[x][1]:n)+W)}for(let j=1;j<=m;j++)if(lo[j]<lo[j-1])lo[j]=lo[j-1];for(let j=m-1;j>=0;j--)if(hi[j]>hi[j+1])hi[j]=hi[j+1]}
+  else if(n*m>2e6)for(let j=0;j<=m;j++){const c=j/m*n;lo[j]=Math.max(0,Math.round(c-W));hi[j]=Math.min(n,Math.round(c+W))}
+  lo[0]=0;hi[m]=n;
+  let res=null;
+  for(let round=0;round<2;round++){
+    const SK=.55,D=[],F=[];let P=new Float64Array(hi[0]-lo[0]+1).fill(0);// 첫 단서보다 훨씬 앞과 마지막 단서보다 훨씬 뒤(머리말, 해설, 색인)는 거의 거저 건너뛴다
+    let j0=0,j1=m;if(use.length){let y=0;for(j0=use[0][0];j0>0&&y<su[use[0][1]]*R*1.25+150;)y+=note[--j0]?0:sk[j0];y=0;for(j1=use.at(-1)[0]+1;j1<m&&y<(su[n]-su[use.at(-1)[1]])*R*1.25+150;j1++)y+=note[j1]?0:sk[j1]}
+    // 원문의 앞부분은 거저 건너뛰지 못한다: 문장마다 조금씩 값을 치른다
+    const us=i=>i*.45;for(let i=lo[0];i<=hi[0];i++)P[i-lo[0]]=us(i);D.push(P);F.push(null);
+    for(let j=1;j<=m;j++){
+      const a=lo[j],b=hi[j],pa=lo[j-1],pb=hi[j-1],N=new Float64Array(b-a+1).fill(Infinity),f=new Int16Array(b-a+1).fill(-2),y=sk[j-1],h=hit[j-1],ps=new Float64Array(b-a+2),cap=note[j-1]?1:2.2+Math.sqrt(y)/5,off=Math.min(a,pa),pre=new Float64Array(b-off+2);
+      for(let q=off;q<=b;q++)pre[q-off+1]=pre[q-off]+(h.get(q)||0);
+      const out=j-1<j0||j-1>=j1,skip=out?.05:note[j-1]?.12:y<30?.3:SK+Math.min(1,y/900),w=3*Math.min(1.6,Math.sqrt(y/160)),base=out?6:note[j-1]?3.5:0;
+      for(let i=a;i<=b;i++){let v=i>=pa&&i<=pb?D[j-1][i-pa]+skip:Infinity,g=v<Infinity?0:-2;
+        for(let s=1;s<=46&&i-s>=pa;s++){if(i-s>pb)continue;const x=(su[i]-su[i-s])*R;if(x>y*4+260&&s>1)break;const c=D[j-1][i-s-pa]+Math.abs(Math.log((y+14)/(x+14)))*w-Math.min(cap,(pre[i-off]-pre[i-s-off])*.8)+base+(s-1)*.015+(br[i]-br[i-s+1])*.9;if(c<v){v=c;g=s}}
+        if(i>a&&N[i-1-a]+.45<v){v=N[i-1-a]+.45;g=-1}N[i-a]=v;f[i-a]=g}
+      D.push(N);F.push(f)}
+    // 뒤에서부터 되짚는다
+    const at2=[];let i=n,j=m;while(j>0){const g=F[j][i-lo[j]];if(g===-1){i--;continue}if(g<0)return null;at2.push([i-g,i,j-1]);i-=g;j--}at2.reverse();res=at2;
+    const r=at2.filter(([a,b,j])=>b>a&&sk[j]>120).map(([a,b,j])=>sk[j]/(su[b]-su[a])).sort((a,b)=>a-b);if(r.length>10)R=r[r.length>>1];
+  }
+  // 돌려주는 것: 쪼갠 원문 조각(p: 원래 문단)과 짝
+  const cut=[],rows=[],piece=(a,b)=>{const o=[];for(let q=a;q<b;){const s=q;while(q<b&&U[q].i===U[s].i)q++;o.push(cut.length);cut.push({i:U[s].i,a:U[s].a,b:U[q-1].b})}return o};let at0=0;
+  for(const[a,b,j]of res){if(a>at0)rows.push({e:piece(at0,a),k:[],chk:1});if(b>a){let g=0;for(let q=a;q<b;q++)g+=hit[j].get(q)||0;const L=Math.abs(Math.log((sk[j]+14)/((su[b]-su[a])*R+14)));rows.push({e:piece(a,b),k:[j],...(L>1.1&&g<1.2?{chk:1}:{})})}else rows.push({e:[],k:[j],end:1});at0=b}
+  if(at0<n)rows.push({e:piece(at0,n),k:[],end:1});return{cut,rows,R,anchors:use.length};
+}
 /* ---------- 각주 ---------- */
 const words=s=>new Set([...(s.toLowerCase().match(/[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}]{3,}/gu)||[]),...[...s.matchAll(/\p{Script=Han}(?=(\p{Script=Han}))/gu)].map(m=>m[0]+m[1])]),alike=(a,b)=>{const x=words(a),y=words(b);if(!x.size||!y.size)return 0;let n=0;for(const w of x)if(y.has(w))n++;return n/Math.min(x.size,y.size)*Math.min(1,Math.min(x.size,y.size)/Math.max(x.size,y.size)*2)};
 // 번역문 각주에 원문이 함께 적혀 있으면 나눈다. 번역어 글자가 처음 나오는 곳 앞의 마지막 문장 끝이 경계이다. 두 언어의 글자가 같으면(영어와 독일어 등) 나누지 않는다

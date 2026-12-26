@@ -88,7 +88,8 @@ export async function readLines(cv,scan,psm,min,photo=false){
 }
 function itemLines(items,H){
   const I=items.filter(i=>i.str?.trim()).map(i=>({x:i.transform[4],y:H-i.transform[5],w:i.width,h:Math.hypot(i.transform[2],i.transform[3])||i.height,t:i.str})),L=[];
-  for(const i of I){const l=L.findLast(l=>Math.abs(l.y-i.y)<Math.max(l.h,i.h)*.45&&i.x-l.r<l.h*4&&l.x-i.x<l.h*4);if(l){l.I.push(i);l.r=Math.max(l.r,i.x+i.w);l.x=Math.min(l.x,i.x);if(i.h>l.h){l.h=i.h;l.y=i.y}}else L.push({I:[i],x:i.x,r:i.x+i.w,y:i.y,h:i.h})}
+  for(const i of I){if(L.slice(-3).some(l=>l.I.some(o=>o.t===i.t&&Math.abs(o.x-i.x)<i.h*.3&&Math.abs(o.y-i.y)<i.h*.3)))continue; // 굵게 보이려고 겹쳐 찍은 글자
+    const l=L.findLast(l=>Math.abs(l.y-i.y)<Math.max(l.h,i.h)*.45&&i.x-l.r<l.h*4&&l.x-i.x<l.h*4);if(l){l.I.push(i);l.r=Math.max(l.r,i.x+i.w);l.x=Math.min(l.x,i.x);if(i.h>l.h){l.h=i.h;l.y=i.y}}else L.push({I:[i],x:i.x,r:i.x+i.w,y:i.y,h:i.h})}
   return L.map(l=>{l.I.sort((a,b)=>a.x-b.x);let t='',e=null;for(const i of l.I){if(e!==null&&i.x-e>l.h*.12&&!/\s$/.test(t))t+=' ';t+=i.t;e=i.x+i.w}t=t.replace(/\s+/g,' ').trim();return{x:l.x,r:l.r,y:l.y,t,n:count(t),c:100}}).sort((a,b)=>a.y-b.y);
 }
 
@@ -100,7 +101,13 @@ function joins(P){
   const base=glue?glue(P):()=>false,E=P.flatMap(p=>p.slice(0,-1).map((l,i)=>[l.t,p[i+1].t])).filter(([a,b])=>/[가-힣]$/.test(a)&&/^[가-힣]/.test(b)),last=t=>t.split(' ').at(-1),one=E.filter(([a])=>/^[가-힣]$/.test(last(a))).length,W=new Set(P.flat().flatMap(l=>l.t.split(' ').slice(1,-1)));
   if(one<3||one<E.length*.25)return base;return(a,b)=>base(a,b)||/[가-힣]$/.test(a)&&/^[가-힣]/.test(b)&&last(a).length===1&&!(W.has(last(a))&&W.has(b.split(' ')[0]));
 }
+// 여러 쪽의 맨 위나 맨 아래에 되풀이되는 줄(책 이름, 장 이름, 만든 이). 쪽 번호만 다른 것도 같은 줄로 본다
+function running(pages){
+  if(pages.length<4)return pages;const key=l=>l.t.replace(/\d+/g,'#').replace(/\s+/g,'').toLowerCase(),C=new Map(),edge=L=>new Set([...L.slice(0,3),...L.slice(-2)]);for(const L of pages)for(const k of new Set([...edge(L)].map(key)))C.set(k,(C.get(k)||0)+1);
+  return pages.map(L=>{const E=edge(L);return L.filter(l=>!(E.has(l)&&l.t.length<70&&!/^\W?\d{1,4}\W?$/.test(l.t)&&C.get(key(l))>=(l.n>4?Math.max(4,pages.length*.3):4)))});
+}
 export function paragraphs(pages){
+  pages=running(pages);
   const gaps=pages.flatMap(L=>L.slice(1).map((l,i)=>l.y-L[i].y)).filter(g=>g>0),P=(()=>{const b=new Map();const wid=pages.flat().filter(l=>l.n>4);const u=mid(gaps)||1;for(const g of gaps)if(g<u*2&&g>u*.4){const k=Math.round(g/u*25);b.set(k,(b.get(k)||0)+1+(b.get(k-1)||0)*.01)}const k=[...b].sort((a,b)=>b[1]-a[1])[0]?.[0]||25;return k*u/25})();
   // 머리글과 바닥글: 여러 쪽에서 같은 높이에 있고 본문과 떨어진 첫 줄·끝줄
   // 본문이 시작하고 끝나는 높이는 쪽마다 같다. 거기서 두 줄 넘게 떨어진 위아래 줄은 머리글과 쪽 번호이다
@@ -110,8 +117,9 @@ export function paragraphs(pages){
     for(const l of[...L.slice(0,a),...L.slice(b)]){const m=/^(\d{1,4})(?!\s*[-–—.])\b|\b(\d{1,4})$/.exec(l.t);if(m)num.push(+(m[1]||m[2])-i)}return L.slice(a,b)});
   const off=(()=>{const c=new Map();for(const n of num)c.set(n,(c.get(n)||0)+1);const t=[...c].sort((a,b)=>b[1]-a[1])[0];return t&&t[1]>=Math.min(2,pages.length)?t[0]:1})();
   const out=[],notes=[],all0=body.flat().map(l=>l.t).join(' '),glued=joins(body);let cur=null;
+  const low=often(body.map(L=>L.at(-1)?.y))[0];let shortPage=false; // 앞쪽이 덜 찬 채 끝났으면 새 쪽은 새 문단이다
   body.forEach((L0,pi)=>{
-    let L=L0,k=L.length;
+    let L=L0,k=L.length;if(pages.length>5&&shortPage&&cur){cur=null}shortPage=!!L.length&&L.at(-1).y<low-P*3.5;
     // 각주: 번호로 시작하고 거기부터 줄 간격이 본문보다 좁다
     for(let a=Math.floor(L.length/3);a<L.length;a++)if(/^[0-9gl*†]{1,2}[.,]?\s?\S/.test(L[a].t)&&!/^\d+\s*$/.test(L[a].t)){const g=L.slice(a+1).map((l,i)=>l.y-L[a+i].y);const above=a?L[a].y-L[a-1].y:0;if(g.length>1&&mid(g)<P*.92||/^\d{1,3}[.,]/.test(L[a].t)&&above>P*1.7&&g.every(v=>v<P*1.2)&&g.length<12){k=a;break}}
     if(k<L.length)noteLines(L.slice(k).map(l=>l.t),pi+off);L=L.slice(0,k);

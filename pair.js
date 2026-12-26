@@ -1,8 +1,9 @@
 // 번역 대조. 원문과 번역문을 문단별로 짝지어 나란히 보고, 고치고, 메모한다. 모아킷 안의 틀(pairbox.js)에서 열린다. 두 언어를 함께 담는다
 import{readPdf,readDocx,readText,Fail,SCAN}from'./pair-read.js';
-import{align,pairNotes,cuts,langOf,SENT}from'./pair-align.js';
+import{align,pairNotes,cuts,fit,hints,langOf,SENT}from'./pair-align.js';
+import{terms as askTerms,translate,why as aiWhy}from'./pair-ai.js';
 const en=window.UILANG==='en',T=(k,e)=>en?e:k,LN={en:T('영어','English'),ko:T('한국어','Korean'),zh:T('한문·중국어','Classical/modern Chinese'),ja:T('일본어','Japanese'),de:T('독일어','German'),fr:T('프랑스어','French'),es:T('스페인어','Spanish'),ru:T('러시아어','Russian'),el:T('그리스어','Greek')};
-const HOST=(()=>{try{return parent!==window&&parent.moaPair?parent:null}catch{return null}})(),mPage=n=>T(n+'쪽','p. '+n);
+const HOST=(()=>{try{return parent!==window&&parent.moaPair?parent:null}catch{return null}})(),mPage=n=>T(n+'쪽','p. '+n),CL=(()=>{try{return window.claude?.use?window.claude:HOST?.claude?.use?HOST.claude:null}catch{return null}})();
 if(en)for(const e of document.querySelectorAll('[data-en],[data-enl],[data-enp]')){if(e.dataset.en!=null){const x=[...e.childNodes].find(n=>n.nodeType===3&&n.data.trim());x?x.data=e.dataset.en:e.textContent=e.dataset.en}if(e.dataset.enl)e.setAttribute('aria-label',e.dataset.enl);if(e.dataset.enp)e.placeholder=e.dataset.enp}
 const $=i=>document.getElementById(i),el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e},btn=(t,f,c)=>{const b=el('button',c,t);b.type='button';b.addEventListener('click',f);return b};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),low=c=>{const l=c.toLowerCase();return l.length===c.length?l:c},squeeze=s=>[...s].filter(c=>!/\s/.test(c)).map(low).join('');
@@ -16,12 +17,12 @@ let tt;$('toast').addEventListener('click',()=>$('toast').hidden=true);const toa
 // 작업 P: S = 문단들 {id: {t: 글, p: 원문 쪽, h: 제목}}, rows = [{e: [원문 id], k: [번역 id], fix, chk, end}], off = {e: [뺀 원문], k: [뺀 번역]}, ord = 번역 문단의 원래 차례
 let P=null,docx=null,past=[],open=-1,only=null,sv;
 const save=()=>{clearTimeout(sv);const p=P;if(p)sv=setTimeout(()=>{p.at=Date.now();put('p:'+p.id,p).catch(e=>{console.error(e);toast(T('이 브라우저에 저장하지 못했습니다. "작업 파일 저장"으로 보관하세요.','Could not save in this browser. Use "Save work file" to keep your work.'),9000)})},300)};
-const act=f=>{past.push(JSON.stringify([P.S,P.rows,P.off,P.ord,P.eord,P.memos,P.notes]));if(past.length>60)past.shift();f();draw();save()};
+const act=f=>{past.push(JSON.stringify([P.S,P.rows,P.off,P.ord,P.eord,P.memos,P.notes]));while(past.length>60||past.length>3&&past.length*past.at(-1).length>3e7)past.shift();f();draw();save()};
 
 /* ---------- 첫 화면 ---------- */
 let src=null,tr=null,job=0;
 // 고른 것: File이거나 {name, data: 읽은 글}(텍스트 찍기에서 온 것)
-const chosen=(side,f)=>{if(side==='src')src=f;else tr=f;$(side==='src'?'nsrc':'ntr').textContent=f.name;$('start').disabled=!(src&&tr);$('err').hidden=true};
+const chosen=(side,f)=>{if(side==='src')src=f;else tr=f;$(side==='src'?'nsrc':'ntr').textContent=f.name;$('start').disabled=!(src&&tr);$('aigo').disabled=!(src||$('aitext').value.trim());$('err').hidden=true};
 for(const[i,s]of[['fsrc','src'],['ftr','tr']])$(i).addEventListener('change',e=>{const f=e.target.files[0];if(f){chosen(s,f);$(s==='src'?'ksrc':'ktr').value=''}});
 function kept(){const L=[...HOST?.moaShelf?.docs||[]].sort((a,b)=>b.t-a.t);for(const[i,s]of[['ksrc','src'],['ktr','tr']]){const e=$(i);e.hidden=!L.length;e.replaceChildren(...[['',T('보관한 문서에서 고르기','Choose a kept document')],...L.map(d=>[d.id,d.name])].map(([v,n])=>{const o=el('option','',n);o.value=v;return o}));
   e.onchange=async()=>{if(!e.value)return;try{const v=await HOST.moaShelf.idb('d'+e.value);chosen(s,new File([v[0].b],v[0].n,{type:v[0].t}))}catch(x){console.error(x);e.value='';$('err').textContent=T('보관한 사본을 읽지 못했습니다.','The kept copy could not be read.');$('err').hidden=false}}}}
@@ -42,22 +43,50 @@ $('start').addEventListener('click',async()=>{
     tell(T('번역문을 읽는 중…','Reading the translation…'),0);const k=await read(tr,alive);if(!k.list.length)throw new Fail(T('번역문에 글자가 없습니다.','No text was found in the translation.'));tell(T('원문을 읽는 중…','Reading the original…'),0);const e=await read(src,alive);if(!alive())return;if(!e.list.length)throw new Fail(T('원문에서 글자를 찾지 못했습니다.','No text was found in the original.'));
     tell(T('문단을 짝짓는 중…','Pairing paragraphs…'),1);await new Promise(r=>setTimeout(r,30));
     const isDocx=!tr.data&&/\.docx$/i.test(tr.name),S={},lang={e:langOf(e.list.map(x=>x.t).join(' ')),k:langOf(k.list.map(x=>x.t).join(' '))};
-    // 문단을 나누지 않은 원문은 번역문의 문단에 맞추어 문장 끝에서 나눈다
-    const C=cuts(e.list,k.list);let made=0;if(C){const M=new Map();e.list=e.list.flatMap((x,i)=>{const B=[0,...C[i],x.t.length];M.set(i,0);made+=C[i].length;return B.slice(0,-1).map((a,q)=>({...x,t:x.t.slice(a,B[q+1]).trim()}))});if(made)for(const n of e.notes)delete n.ref}
+    // PDF의 한문은 글자 사이에 빈칸이 끼는 일이 있다
+    for(const[r,l]of[[e,lang.e],[k,lang.k]])if(l==='zh'||l==='ja')for(const x of r.list)x.t=x.t.replace(/(?<=[\p{Script=Han}ぁ-ヿ、。，；：？！」』）])\s+(?=[\p{Script=Han}ぁ-ヿ「『（])/gu,'');
+    // 원문의 문단이 번역문보다 훨씬 적으면 번역문의 문단에 맞추어 문장 끝에서 나눈다. 긴 글(책)은 이름과 낱말을 단서로 차례대로 맞춘다
+    await readings(lang.e,lang.k);let made=0,G=null;const long=e.list.length*1.6<k.list.length&&k.list.length>40;
+    if(long){tell(T('원문을 번역문의 문단에 맞추어 나누는 중…','Splitting the original to follow the translation…'),1);await new Promise(r=>setTimeout(r,30));await hints(lang.e,lang.k,py).catch(x=>console.error(x));G=fit(e.list,k.list,lang.e,lang.k,py)}
+    if(G){const o=e.list;e.list=G.cut.map(c=>({...(o[c.i].p!=null?{p:o[c.i].p}:{}),...(o[c.i].h?{h:1}:{}),t:o[c.i].t.slice(c.a,c.b).trim()}));made=G.cut.length-o.length;for(const n of e.notes)delete n.ref}
+    else{const C=cuts(e.list,k.list);if(C){const o=e.list;e.list=o.flatMap((x,i)=>{const B=[0,...C[i],x.t.length];made+=C[i].length;return B.slice(0,-1).map((a,q)=>({...x,t:x.t.slice(a,B[q+1]).trim()}))});if(made)for(const n of e.notes)delete n.ref}}
     const add=(l,c)=>l.map((x,i)=>{const id=c+i;S[id]={t:x.t,...(x.p!=null?{p:x.p}:{}),...(x.h?{h:1}:{})};return id});
-    const E=add(e.list,'e'),K=add(k.list,'k'),cap=id=>/^(그림|표|Figure|Table)\s*\d+\.?$/i.test(S[id].t),name=tr.name.replace(/\.\w+$/,'')||T('번역 대조','Compare');
+    const E=add(e.list,'e'),K=add(k.list,'k'),cap=id=>!G&&/^(그림|표|Figure|Table)\s*\d+\.?$/i.test(S[id].t),name=tr.name.replace(/\.\w+$/,'')||T('번역 대조','Compare');
     P={v:3,id:uid(),lang,name,src:src.name,tr:tr.name,S,ord:K,eord:E,off:{e:E.filter(cap),k:K.filter(cap)},rows:[],memos:[],notes:pairNotes(e.notes,k.notes,lang.e,lang.k).map((x,i)=>({id:'n'+i,en:x.en&&{n:x.en.n,p:x.en.p,t:x.en.t,...(x.en.ref?{seg:E[x.en.ref.i]}:{})},ko:x.ko,...(x.ref?{seg:K[x.ref.i],at:x.ref.at}:{}),...(x.why?{why:x.why}:{})})),terms:[],ocr:!!e.ocr,docx:isDocx,at:Date.now()};
-    await readings();const L=pair(E.filter(i=>!cap(i)),K.filter(i=>!cap(i)));P.R=L.R;P.rows=L.rows;// 번역하지 않은 장의 각주는 따지지 않는다
+    const L=G?{R:0,rows:G.rows.map(r=>({...r,e:r.e.map(i=>E[i]),k:r.k.map(i=>K[i])}))}:pair(E.filter(i=>!cap(i)),K.filter(i=>!cap(i)));if(!L.R)delete L.R;P.R=L.R;P.rows=L.rows;// 번역하지 않은 장의 각주는 따지지 않는다
     for(const n of P.notes)if(!n.ko&&(noteRow(n)<0||P.rows[noteRow(n)].end))n.away=1;docx=isDocx?tr:null;
     try{if(docx)await put('d:'+P.id,docx);await put('p:'+P.id,P)}catch(x){console.error(x);toast(T('이 브라우저에 저장할 수 없습니다. "작업 파일 저장"으로 보관하세요.','This browser cannot save. Use "Save work file" to keep your work.'),9000)}
     past=[];enter();const tried=lang.k==='ko'&&/^(en|zh|de|fr)$/.test(lang.e)||lang.e==='ko'&&/^(en|zh|de|fr)$/.test(lang.k);
-    const lone=s=>L.rows.filter(r=>r.end).reduce((n,r)=>n+r[s].length,0),many=lone('e')>E.length*.6||lone('k')>K.length*.6;const say=[e.ocr||k.ocr?T(`${e.ocr&&k.ocr?'두 글':e.ocr?'원문':'번역문'}은 그림에서 읽은 글이라 틀린 글자가 있을 수 있습니다.`,'Text recognized from images may contain errors.'):'',made?T('원문에 문단이 적어 번역문에 맞추어 나누었습니다. 자리가 맞는지 확인하세요.','The original had few paragraphs, so it was split to follow the translation. Check the breaks.'):'',tried||many?'':T(`짝을 지었습니다. 다만 ${LN[lang.e]||'원문'}에서 ${LN[lang.k]||'번역문'}로 옮긴 글은 충분히 시험하지 않아 어긋난 짝이 있을 수 있습니다.`,`Paired. ${LN[lang.e]||'This original'} to ${LN[lang.k]||'this translation'} has not been tested much, so some pairs may be off.`)].filter(Boolean);if(many)say.unshift(T('짝이 없는 문단이 많습니다. 두 글이 같은 부분인지 확인하세요. 짝이 없는 글은 위아래에 접혀 있습니다.','Many paragraphs have no pair. Check that both texts cover the same part. Unpaired text is folded above or below.'));if(say.length)toast(say.join(' '),9000);
+    const lone=s=>L.rows.filter(r=>r.end).reduce((n,r)=>n+r[s].length,0),many=lone('e')>E.length*.6||lone('k')>K.length*.6;const say=[e.ocr||k.ocr?T(`${e.ocr&&k.ocr?'두 글':e.ocr?'원문':'번역문'}은 그림에서 읽은 글이라 틀린 글자가 있을 수 있습니다.`,'Text recognized from images may contain errors.'):'',made?G?T(`원문을 번역문의 문단에 맞추어 나누어 ${L.rows.filter(r=>r.e.length&&r.k.length).length.toLocaleString()}쌍을 지었습니다. 번역문에만 있는 해설과 주석은 접어 두었습니다. 한두 문단씩 밀린 곳이 있을 수 있습니다.`,`Split the original to follow the translation: ${L.rows.filter(r=>r.e.length&&r.k.length).length.toLocaleString()} pairs. Introductions and notes found only in the translation are folded. Some places may be off by a paragraph.`):T('원문에 문단이 적어 번역문에 맞추어 나누었습니다. 자리가 맞는지 확인하세요.','The original had few paragraphs, so it was split to follow the translation. Check the breaks.'):'',tried||many||G?'':T(`짝을 지었습니다. 다만 ${LN[lang.e]||'원문'}에서 ${LN[lang.k]||'번역문'}로 옮긴 글은 충분히 시험하지 않아 어긋난 짝이 있을 수 있습니다.`,`Paired. ${LN[lang.e]||'This original'} to ${LN[lang.k]||'this translation'} has not been tested much, so some pairs may be off.`)].filter(Boolean);if(many)say.unshift(T('짝이 없는 문단이 많습니다. 두 글이 같은 부분인지 확인하세요. 짝이 없는 글은 위아래에 접혀 있습니다.','Many paragraphs have no pair. Check that both texts cover the same part. Unpaired text is folded above or below.'));if(say.length)toast(say.join(' '),9000);
   }catch(x){if(alive()){if(!(x instanceof Fail))console.error(x);$('err').textContent=x instanceof Fail?x.message:T('처리하지 못했습니다. 다른 파일로 해 보세요.','This could not be processed. Try another file.');$('err').hidden=false}}
   finally{if(alive()){$('prog').hidden=true;$('start').disabled=!(src&&tr)}}
 });
-$('cancel').addEventListener('click',()=>{job++;$('prog').hidden=true;$('start').disabled=false});
+/* ---------- 클로드로 번역하기 ---------- */
+let sample=null,ctl=null;if(CL)CL.use('sample').then(x=>{sample=x;$('aibox').hidden=!x}).catch(()=>{});
+const AIMAX=17000; // 한 번에 번역할 원문의 양(한자 1자를 2.6자로 침). 책 5쪽 안팎
+const weigh=t=>t.length+(t.match(/[\p{Script=Han}ぁ-ヿ]/gu)||[]).length*1.6;
+$('aitext').addEventListener('input',()=>{$('aigo').disabled=!(src||$('aitext').value.trim());$('airng').hidden=!!$('aitext').value.trim()});
+$('aigo').addEventListener('click',async()=>{
+  const me=++job,alive=()=>me===job,to=$('ailang').value,typed=$('aitext').value.trim();$('err').hidden=true;$('prog').hidden=false;$('aigo').disabled=true;let entered=false;ctl=new AbortController();const signal=ctl.signal;
+  try{
+    tell(T('원문을 읽는 중…','Reading the original…'),0);const r=typed?readText(typed):await read(src,alive);if(!alive())return;let L=r.list;const el0=langOf(L.map(x=>x.t).join(' '));if(!L.length)throw new Fail(T('원문에서 글자를 찾지 못했습니다.','No text was found in the original.'));
+    if(el0==='zh'||el0==='ja')for(const x of L)x.t=x.t.replace(/(?<=[\p{Script=Han}ぁ-ヿ、。，；：？！」』）])\s+(?=[\p{Script=Han}ぁ-ヿ「『（])/gu,'');
+    if(!typed&&L.some(x=>x.p!=null)){const a=Math.max(1,+$('aifrom').value||1),b=Math.max(a,+$('aito').value||a+4);L=L.filter(x=>x.p>=a&&x.p<=b);if(!L.length)throw new Fail(T(`${a}~${b}쪽에는 글자가 없습니다. 이 문서의 쪽 번호는 ${r.list[0].p}~${r.list.at(-1).p}입니다.`,`No text on pages ${a}–${b}. Page numbers here run ${r.list[0].p}–${r.list.at(-1).p}.`))}
+    // 긴 문단은 문장 끝에서 나눈다
+    L=L.flatMap(x=>{if(weigh(x.t)<900)return[x];const C=[0,...[...x.t.matchAll(SENT)].map(m=>m.index),x.t.length],o=[];let a=0;for(let i=1;i<C.length;i++)if(weigh(x.t.slice(a,C[i]))>520||i===C.length-1){o.push({...x,t:x.t.slice(a,C[i]).trim()});a=C[i]}return o.filter(y=>y.t)});
+    let w=0,n=0;while(n<L.length&&w<AIMAX)w+=weigh(L[n++].t);const over=L.length-n;L=L.slice(0,n);
+    const S={},E=L.map((x,i)=>{S['e'+i]={t:x.t,...(x.p!=null?{p:x.p}:{}),...(x.h?{h:1}:{})};return'e'+i}),K=L.map((x,i)=>{S['k'+i]={t:'…'};return'k'+i}),name=typed?typed.slice(0,18).replace(/\s+/g,' '):src.name.replace(/\.\w+$/,'');
+    tell(T('클로드가 주요 용어를 고르는 중…','Claude is choosing key terms…'),.05);let gloss=[];try{gloss=await askTerms(sample,L,to,signal)}catch(x){if(signal.aborted||x?.code)throw x;console.error(x)}if(!alive())return;
+    P={v:3,id:uid(),ai:1,lang:{e:el0,k:to},name:name+T(' (클로드 번역)',' (Claude)'),src:typed?T('붙여 넣은 글','Pasted text'):src.name,tr:'Claude',S,ord:K,eord:E,off:{e:[],k:[]},rows:E.map((x,i)=>({e:[x],k:[K[i]],fix:1})),memos:[],notes:[],terms:[],gloss,ocr:!!r.ocr,docx:false,at:Date.now()};docx=null;past=[];entered=true;enter();save();
+    const mine=P,node=i=>document.querySelector(`[data-seg="k${i}"]`);if(over)toast(T(`한 번에 5쪽쯤만 번역합니다. 뒤의 ${over}문단은 넣지 않았습니다. 이어서 번역하려면 시작 쪽을 옮기세요.`,`About 5 pages are translated at a time. The last ${over} paragraphs were left out.`),9000);
+    const miss=await translate(sample,L,to,gloss,{signal,onStep:(a,b)=>{if(P===mine)$('title').textContent=mine.name+T(` · 번역하는 중 ${a}/${b}`,` · translating ${a}/${b}`)},onPart:(i,t,done)=>{mine.S['k'+i].t=t;if(P===mine){const e=node(i);if(e)e.textContent=t}if(done&&P===mine)save()}});
+    for(const i of miss){mine.S['k'+i].t=T('(번역하지 못함)','(not translated)');mine.rows[i].chk=1}mine.at=Date.now();await put('p:'+mine.id,mine).catch(()=>{});if(P===mine){$('title').textContent=mine.name;draw();toast(T('번역을 마쳤습니다. 초벌이므로 원문과 대조하세요. "글자 고치기"로 고칠 수 있습니다.','Translation finished. Treat it as a draft and check it against the original.'),8000)}
+  }catch(x){if(alive()){if(!(x instanceof Fail))console.error(x);const m=signal.aborted?T('번역을 멈추었습니다.','Stopped.'):x instanceof Fail?x.message:aiWhy(x,T);if(entered){for(const k of P?.ord||[])if(P.S[k].t==='…'){P.S[k].t=T('(번역하지 못함)','(not translated)')}$('title').textContent=P?.name||'';if(P){draw();save()}toast(m,9000)}else{$('err').textContent=m;$('err').hidden=false}}}
+  finally{if(alive()){$('prog').hidden=true;$('aigo').disabled=false;ctl=null}}
+});
+$('cancel').addEventListener('click',()=>{job++;ctl?.abort();$('aigo').disabled=!(src||$('aitext').value.trim());$('prog').hidden=true;$('start').disabled=false});
 // 중국어와 로마자 글을 견줄 때만 병음 표를 받는다. 받지 못해도 길이로 짝짓는다
-let py=null;async function readings(){const l=[P.lang.e,P.lang.k];if(py||!l.includes('zh')||!l.some(x=>/^(en|de|fr|es)$/.test(x)))return;try{const r=await fetch(new URL('lib/hanzi.json',document.baseURI));if(!r.ok)throw Error(r.status);const t=(await r.json()).py,m=new Map();for(const[k,v]of Object.entries(t))for(const c of v)m.set(c,k.replace('v','u'));py=m}catch(e){console.error(e)}}
+let py=null;async function readings(e=P.lang.e,k=P.lang.k){const l=[e,k];if(py||!l.includes('zh')||!l.some(x=>/^(en|de|fr|es)$/.test(x)))return;try{const r=await fetch(new URL('lib/hanzi.json',document.baseURI));if(!r.ok)throw Error(r.status);const t=await r.json(),m=new Map();for(const x of[t.pt||{},t.py])for(const[k,v]of Object.entries(x))for(const c of v)m.set(c,k.replace('v','u'));py=m}catch(e){console.error(e)}}
 function pair(E,K,R){const o=x=>x.map(id=>({id,t:P.S[id].t})),r=align(o(E),o(K),R,py),i=x=>x.map(s=>s.id);return{R:r.R,rows:r.map(q=>({e:i(q.e),k:i(q.k),...(q.end?{end:1}:!q.e.length||!q.k.length||q.c>2.8?{chk:1}:{})}))}}
 async function shelf(){
   let L=[];try{for(const k of await keys())if(String(k).startsWith('p:')){const p=await get(k);if(p)L.push(p)}}catch(e){console.error(e)}
@@ -72,8 +101,8 @@ function noteRow(n){
 }
 const srcOf=n=>n.ko?.s||n.en?.t||'';
 const WHY=w=>w==='none'?T('번역이 없습니다','Not translated'):w==='lost'?T('원문에서 찾지 못했습니다','Not found in the original'):w==='gone'?T('번역문에 없는 각주입니다','Missing from the translation'):/^n\d+$/.test(w)?T(`원서에서는 ${w.slice(1)}번입니다`,`No. ${w.slice(1)} in the original`):w;
-function enter(){P.notes??=[];P.lang??={e:'en',k:'ko'};if((P.v||1)<3){delete P.R;P.v=3}readings();open=-1;only=null;$('find').value=$('alts').value='';$('home').hidden=true;$('work').hidden=false;$('title').textContent=P.name;$('out').hidden=!P.docx;draw();scrollTo(0,0)}
-$('back').addEventListener('click',()=>{$('work').hidden=true;$('home').hidden=false;P=null;shelf();kept();scrollTo(0,0)});
+function enter(){P.notes??=[];P.lang??={e:'en',k:'ko'};if((P.v||1)<3){delete P.R;P.v=3}readings();open=-1;only=null;$('find').value=$('alts').value='';$('home').hidden=true;$('work').hidden=false;$('title').textContent=P.name;$('out').textContent=P.docx?T('Word 메모로 저장','Save as Word comments'):T('대역 DOCX로 저장','Save as two-column DOCX');draw();scrollTo(0,0)}
+$('back').addEventListener('click',()=>{if(ctl){ctl.abort();ctl=null}$('work').hidden=true;$('home').hidden=false;P=null;shelf();kept();scrollTo(0,0)});
 
 /* ---------- 용어 찾기 ---------- */
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -116,11 +145,12 @@ function notesOf(i,F){
 function draw(){
   NR=[];for(const n of P.notes){const r=noteRow(n);if(r>=0)(NR[r]??=[]).push(n)}for(const l of NR)l?.sort((a,b)=>(a.ko?.n??a.en.n)-(b.ko?.n??b.en.n));
   const F=scan();if(!F)terms();const out=[];let rest=[];const flush=()=>{if(!rest.length)return;const d=el('details','rest'),e=rest.flatMap(i=>P.rows[i].e),k=rest.flatMap(i=>P.rows[i].k);d.append(el('summary','',[e.length&&T(`번역이 없는 원문 ${e.length}문단`,`${e.length} untranslated paragraphs`),k.length&&T(`원문이 없는 번역 ${k.length}문단`,`${k.length} paragraphs without an original`)].filter(Boolean).join(', ')));const u=el('ul');for(const i of[...e,...k])u.append(el('li','',(P.S[i].p!=null?mPage(P.S[i].p)+'  ':'')+P.S[i].t.slice(0,160)+(P.S[i].t.length>160?'…':'')));d.append(u);if(!F)out.push(d);rest=[]};
+  if(P.gloss?.length&&!F){const d=el('details','rest gl');d.open=true;d.append(el('summary','',T(`주요 용어 풀이 ${P.gloss.length}`,`Key terms ${P.gloss.length}`)));const u=el('dl');for(const g of P.gloss){const h=el('dt'),b=btn(g.term,()=>{$('find').value=g.term;$('alts').value=g.translation.replace(/\s*[(（].*$/,'');draw();scrollTo(0,0)});b.lang=P.lang.e;h.append(b,el('span','',[g.reading,g.translation].filter(Boolean).join(' · ')));u.append(h,el('dd','',g.note))}d.append(u);out.push(d)}
   P.rows.forEach((w,i)=>{
     if(w.end&&!F){rest.push(i);return}flush();if(F&&!F.show.has(i))return;
     const r=el('article','row'+(w.chk?' chk':'')+(open===i?' now':''));r.dataset.i=i;const m=btn('⋯',()=>{open=open===i?-1:i;draw();at(i)});m.className='more';m.setAttribute('aria-label',(w.chk?T('확인이 필요한 짝. ','Needs checking. '):'')+T('이 짝 고치기와 메모','Edit this pair or add a note'));m.setAttribute('aria-expanded',open===i);r.append(cell(w,'e',F),cell(w,'k',F),m);if(open===i)r.append(tool(w,i));const fn=notesOf(i,F);if(fn)r.append(fn);out.push(r)});flush();
   if((P.off.e.length||P.off.k.length)&&!F){const d=el('details','rest');d.append(el('summary','',T(`짝에서 뺀 문단 ${P.off.e.length+P.off.k.length}개`,`${P.off.e.length+P.off.k.length} paragraphs set aside`)));const u=el('ul');for(const s of['e','k'])for(const id of P.off[s]){const li=el('li','',P.S[id].t.slice(0,160)+' ');li.append(btn(T('되살리기','Put back'),()=>act(()=>back(s,id))));u.append(li)}d.append(u);out.push(d)}
-  $('rows').replaceChildren(...out);const n=P.rows.filter(w=>w.chk).length+P.notes.filter(x=>x.why&&!x.away).length;$('chk').textContent=n?T(`확인할 곳 ${n}`,`${n} to check`):T('모두 확인함','All checked');$('chk').disabled=!n;$('undo').disabled=!past.length;$('memos').textContent=T(`메모 ${P.memos.length}`,`Notes ${P.memos.length}`);$('memos').disabled=$('out').disabled=!P.memos.length;
+  $('rows').replaceChildren(...out);const n=P.rows.filter(w=>w.chk).length+P.notes.filter(x=>x.why&&!x.away).length;$('chk').textContent=n?T(`확인할 곳 ${n}`,`${n} to check`):T('모두 확인함','All checked');$('chk').disabled=!n;$('undo').disabled=!past.length;$('memos').textContent=T(`메모 ${P.memos.length}`,`Notes ${P.memos.length}`);$('memos').disabled=!P.memos.length;$('out').disabled=!!P.docx&&!P.memos.length;
 }
 const at=i=>{const e=document.querySelector(`.row[data-i="${i}"]`);if(!e)return;const q=e.getBoundingClientRect(),h=$('top').offsetHeight;if(q.top<h||q.top>innerHeight-160)scrollBy({top:q.top-h-12})};
 $('chk').addEventListener('click',()=>{const L=P.rows.map((w,i)=>w.chk||NR[i]?.some(n=>n.why&&!n.away)?i:-1).filter(i=>i>=0);if(!L.length)return;$('find').value=$('alts').value='';open=L.find(i=>i>open)??L[0];draw();at(open)});
@@ -128,7 +158,7 @@ $('undo').addEventListener('click',()=>{const s=past.pop();if(!s)return;[P.S,P.r
 
 /* ---------- 짝 고치기 ---------- */
 // r번 짝까지는 그대로 두고, 그 아래를 다음 '확인한 짝' 앞까지 다시 맞춘다
-function redo(r,E=[],K=[]){let j=r+1;while(j<P.rows.length&&!P.rows[j].fix){E.push(...P.rows[j].e);K.push(...P.rows[j].k);j++}const L=E.length||K.length?pair(E,K,P.R).rows:[];
+function redo(r,E=[],K=[]){let j=r+1;while(j<P.rows.length&&!P.rows[j].fix&&(P.rows.length<400||j-r<=16)){E.push(...P.rows[j].e);K.push(...P.rows[j].k);j++}const L=E.length||K.length?pair(E,K,P.R).rows:[];
   // 접어 두는 것은 문서 끝에 남은 문단뿐이다. 가운데에서 짝을 잃은 문단은 보이게 둔다
   let z=L.length;if(j>=P.rows.length)while(z&&L[z-1].end)z--;for(const w of L.slice(0,z))if(w.end){delete w.end;w.chk=1}P.rows.splice(r+1,j-r-1,...L)}
 const fixed=w=>{w.fix=1;delete w.chk;delete w.end};
@@ -169,7 +199,7 @@ $('memos').addEventListener('click',()=>{$('mlist').replaceChildren(...sorted().
 
 /* ---------- 내보내기 ---------- */
 async function give(name,blob){
-  let d=null;try{if(window.claude?.use)d=await Promise.race([window.claude.use('downloads'),new Promise(k=>setTimeout(()=>k(null),9000))])}catch{}
+  let d=null;try{if(CL)d=await Promise.race([CL.use('downloads'),new Promise(k=>setTimeout(()=>k(null),9000))])}catch{}
   if(d){await d.save({filename:name,data:blob});return}const a=el('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 // 각주 안에는 Word 메모가 제대로 붙지 않으므로, 각주 번호 바로 앞의 낱말에 단다
@@ -178,13 +208,25 @@ const file=s=>s.replace(/[\\/:*?"<>|]/g,' ').trim()||T('번역 대조','Compare'
 $('out').addEventListener('click',async()=>{
   const b=$('out'),n=b.textContent;b.disabled=true;b.textContent=T('만드는 중…','Working…');
   try{
+    if(!P.docx){await give(file(P.name)+T('_대역.docx','_two-column.docx'),await twoCol());toast(T('원문과 번역을 나란히 놓은 DOCX를 만들었습니다.','Made a two-column DOCX.'));return}
     if(!docx)throw new Fail(T('번역문 파일이 이 브라우저에 없습니다. 저장한 작업 파일을 열어 주세요.','The translation file is not in this browser. Open your saved work file.'));
     const A={};let all='';for(const id of P.ord){A[id]=all.length;all+=squeeze(P.S[id].t)}
     const marks=sorted().map(m0=>{const nt=m0.note&&P.notes.find(n=>n.id===m0.note),m=nt?{...m0,...near(nt)}:m0,t=P.S[m.seg].t,x=m.a!=null?t.slice(0,m.a):'',i=A[m.seg]+squeeze(x).length,q=squeeze(m.a!=null?t.slice(m.a,m.b):t),w=P.rows[memoRow(m0)],p=nt?nt.en?.p:w?.e.map(e=>P.S[e].p).find(v=>v!=null);return{id:m.id,q,pre:all.slice(Math.max(0,i-24),i),post:all.slice(i+q.length,i+q.length+24),at:i/(all.length||1),memo:(nt?T(`각주 ${nt.ko.n}: `,`Note ${nt.ko.n}: `):'')+m.t+(p!=null?T(`\n(원문 ${p}쪽)`,`\n(original p. ${p})`):''),plain:m.a==null||!!nt}});
     const r=await WMemo.make(await docx.arrayBuffer(),marks,T('모아킷 번역 대조','MoaKit Compare'));if(!r.memos)throw new Fail(T('번역문에서 메모의 자리를 찾지 못했습니다.','The places for the notes were not found in the translation.'));
     await give(file(P.name)+T('_대조메모.docx','_notes.docx'),r.blob);toast(T(`메모 ${r.memos}개를 넣었습니다.${r.lost.length?` ${r.lost.length}개는 자리를 찾지 못해 넣지 못했습니다.`:''}`,`${r.memos} notes added.${r.lost.length?` ${r.lost.length} could not be placed.`:''}`));
-  }catch(e){if(!(e instanceof Fail))console.error(e);toast(e instanceof Fail?e.message:T('저장하지 않았습니다.','Not saved.'))}finally{b.disabled=!P?.memos.length;b.textContent=n}
+  }catch(e){if(!(e instanceof Fail))console.error(e);toast(e instanceof Fail?e.message:T('저장하지 않았습니다.','Not saved.'))}finally{b.disabled=!!P?.docx&&!P.memos.length;b.textContent=n}
 });
+// 원문과 번역을 두 칸 표로, 용어 풀이와 메모를 뒤에 붙인 DOCX
+async function twoCol(){
+  const x=t=>String(t).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]),p=(t,b,sz=21)=>`<w:p><w:pPr><w:spacing w:after="80"/></w:pPr>${String(t).split('\n').map((l,i)=>`<w:r><w:rPr>${b?'<w:b/>':''}<w:sz w:val="${sz}"/></w:rPr>${i?'<w:br/>':''}<w:t xml:space="preserve">${x(l)}</w:t></w:r>`).join('')}</w:p>`;
+  const cell=(c,w)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${c||p('')}</w:tc>`,B='<w:tblBorders>'+['top','bottom','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="B8C4C8"/>`).join('')+'</w:tblBorders>',tbl=(R,a,b)=>`<w:tbl><w:tblPr><w:tblW w:w="${a+b}" w:type="dxa"/>${B}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${a}"/><w:gridCol w:w="${b}"/></w:tblGrid>${R.map(([l,r])=>`<w:tr>${cell(l,a)}${cell(r,b)}</w:tr>`).join('')}</w:tbl>`;
+  const rows=P.rows.filter(w=>!w.end||w.e.length).map(w=>[w.e.map(i=>p(P.S[i].t,P.S[i].h)).join(''),w.k.map(i=>p(P.S[i].t,P.S[i].h)).join('')]);
+  const body=p(P.name,true,30)+(P.ai?p(T('클로드가 번역한 초벌입니다. 원문과 대조하십시오.','Draft translation by Claude. Check it against the original.')):'')+tbl([[p(T('원문','Original'),true),p(T('번역','Translation'),true)],...rows],4500,4500)+(P.gloss?.length?p('')+p(T('주요 용어 풀이','Key terms'),true,26)+tbl(P.gloss.map(g=>[p(g.term,true)+p([g.reading,g.translation].filter(Boolean).join(' · ')),p(g.note)]),2700,6300):'')+(P.memos.length?p('')+p(T('메모','Notes'),true,26)+sorted().map(m=>p('“'+(m.a!=null?P.S[m.seg].t.slice(m.a,m.b):P.S[m.seg].t.slice(0,40)+'…')+'”\n'+m.t)).join(''):'');
+  const z=new JSZip();z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1450" w:bottom="1300" w:left="1450" w:header="700" w:footer="700" w:gutter="0"/></w:sectPr></w:body></w:document>');
+  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+}
 const b64=async f=>{const u=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<u.length;i+=30000)s+=String.fromCharCode(...u.subarray(i,i+30000));return btoa(s)};
 $('keep').addEventListener('click',async()=>{try{await give(file(P.name)+T('_대조작업.json','_compare.json'),new Blob([JSON.stringify({app:'moa-pair',P,docx:docx?await b64(docx):null})],{type:'application/json'}))}catch(e){console.error(e);toast(T('저장하지 않았습니다.','Not saved.'))}});
 $('fjson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('err').hidden=true;
