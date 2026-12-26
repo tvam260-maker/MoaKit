@@ -16,11 +16,13 @@ KO="{name:'한국어',lang:'ko-KR',localService:true,default:true,voiceURI:'k'}"
 def voice(ms=5000,v=f'{KO},{EN}'):return"""(()=>{window.SAID=[];window.MS=%d;const V=[%s];let q=null,t;const s={speaking:false,pending:false,getVoices:()=>V,speak(u){if(!u.volume)return;clearTimeout(t);q=u;s.speaking=true;SAID.push([u.voice&&u.voice.voiceURI,u.text]);setTimeout(()=>u.onstart&&u.onstart(),5);t=setTimeout(()=>{s.speaking=false;if(q===u){q=null;u.onend&&u.onend()}},MS)},cancel(){clearTimeout(t);s.speaking=false;const u=q;q=null;u&&u.onerror&&u.onerror({error:'canceled'})},addEventListener(){}};Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;this.volume=1;this.rate=1}}})()"""%(ms,v)
 class App:
     def __init__(s,b):s.b=b;s.ctx=[]
-    async def new(s,loc='ko-KR',w=390,h=800,init=(),sw='block',net=False,**k):
+    async def new(s,loc='ko-KR',w=390,h=800,init=(),sw='block',net=False,pre=None,**k):
         c=await s.b.new_context(locale=loc,viewport={'width':w,'height':h},service_workers=sw,accept_downloads=True,**k);s.ctx.append(c);c.err=[]
         if not net:await c.route(lambda u:not u.startswith((U,'blob:','data:')),lambda r:r.abort())
         for i in init:await c.add_init_script(i)
-        p=await c.new_page();p.on('pageerror',lambda e:c.err.append(str(e)));await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');return p
+        p=await c.new_page();p.on('pageerror',lambda e:c.err.append(str(e)))
+        if pre:await pre(p)
+        await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');return p
     async def open(s,p,f):
         f=str(f if isinstance(f,pathlib.Path)else mk(*f));await p.set_input_files('#file',f);n=pathlib.Path(f).name;await p.wait_for_function("n=>moa.state().key&&moa.state().name===n",arg=n,timeout=20000);await p.wait_for_timeout(250)
     async def read(s,p):await p.click('#alb');await p.wait_for_function('SAID.length>0')
@@ -204,6 +206,85 @@ async def 판마다_다른_기능(a):
                 await p.wait_for_timeout(100)
             eq(await f.locator('.cw').count()>1,True,'고전')
         eq(p.context.err,[])
+# ---- 편집 초안, 새 글, 소리와 자막, 인쇄: 2026-12-27 외부 점검에서 나온 하자 아홉 가지
+DB="k=>new Promise(o=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const q=r.result.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{r.result.close();o(q.result??null)}}})"
+FULL="()=>{navigator.storage.estimate=async()=>({quota:10,usage:10})}"
+async def inner(a,**k):  # 앱 안쪽의 값을 볼 수 있게 IN('식')을 붙여 연다
+    async def add(r):await r.fulfill(body=(ROOT/'app.js').read_text(encoding='utf-8')+'\n;window.IN=s=>eval(s);',content_type='text/javascript')
+    p=await a.new(pre=lambda p:p.route(re.compile(r'/app\.js'),add),**k)
+    async def IN(s,arg=None):return await p.evaluate("([s,a])=>{window.ARG=a;return IN(s)}",[s,arg])
+    return p,IN
+def twin(n,w):
+    import zipfile,io
+    b=io.BytesIO()
+    with zipfile.ZipFile(F/'a.hwpx')as z,zipfile.ZipFile(b,'w')as o:
+        for i in z.infolist():
+            d=z.read(i)
+            if i.filename.endswith('section0.xml'):d=d.replace('한글 시험'.encode(),w.encode())
+            o.writestr(i,d)
+    return n,b.getvalue()
+def wav(sec,mid=0,hz=8000):
+    import struct,math
+    n=sec*hz;b=bytearray(b''.join(struct.pack('<h',int(3000*math.sin(i/9)))for i in range(n)))
+    if mid:b[len(b)//2:len(b)//2+4000]=bytes(4000)
+    return b'RIFF'+struct.pack('<I',36+len(b))+b'WAVEfmt '+struct.pack('<IHHIIHH',16,1,1,hz,hz*2,2,16)+b'data'+struct.pack('<I',len(b))+bytes(b)
+def srt(*l):return''.join(f'{i}\n00:00:{a:02d},000 --> 00:00:{b:02d},000\n{t}\n\n'for i,(a,b,t)in enumerate(l,1))
+async def fix(p,w):
+    await p.click('#edit');await p.wait_for_selector('#elist>p');await p.locator('#elist>p').first.click();await p.locator('#elist textarea').fill(w)
+@test
+async def 문서마다_초안이_따로_남는다(a):
+    p=await a.new();A,B=twin('가.hwpx','가 문서'),twin('나.hwpx','나 문서')
+    await a.open(p,A);await fix(p,'가를 고침');await p.click('#eclose');await a.open(p,B);await fix(p,'나를 고침');await p.click('#eclose')
+    for f,w in((A,'가를 고침'),(B,'나를 고침')):
+        await a.open(p,f);await p.click('#edit');await p.wait_for_selector('#elist>p');assert await p.locator('#edr').is_visible(),f[0]+': 이어서 할 초안이 없다';await p.click('#edry');assert w in await p.inner_text('#elist'),f[0];await p.click('#eclose')
+@test
+async def 보관에_실패하면_초안을_지우지_않는다(a):
+    p=await a.new();A=twin('가.hwpx','가 문서');await a.open(p,A);await fix(p,'가를 고침');await p.locator('#elist>p').first.click();await p.click('#esave');await p.wait_for_selector('#fdlg[open]');await p.evaluate(FULL);await p.click('#fkeep');await p.wait_for_timeout(2500)
+    eq(await p.evaluate(DB,'docs')or[],[],'보관은 실패해야 하는 시험');await p.reload();await p.wait_for_function('window.moaGuard');await a.open(p,A);await p.click('#edit');await p.wait_for_selector('#elist>p');await p.wait_for_timeout(300);assert await p.locator('#edr').is_visible(),'초안이 사라졌다'
+@test
+async def 가운데만_다른_소리는_다른_파일이다(a):
+    p=await a.new();K=[]
+    for m in(0,1):await a.open(p,('같은이름.wav',wav(150,m)));K.append(await p.evaluate('moa.state().key'))
+    assert K[0]!=K[1],K
+@test
+async def 새_글_저장에_실패하면_다시_저장한다(a):
+    p=await a.new();await p.click('#nnew')if await p.locator('#nnew').count()else await p.get_by_role('button',name='새 글').first.click();await p.fill('#enote','처음');await p.wait_for_timeout(1200)
+    await p.evaluate("()=>{const o=IDBObjectStore.prototype.put;window.BACK=()=>{IDBObjectStore.prototype.put=o};IDBObjectStore.prototype.put=function(){throw new DOMException('','QuotaExceededError')}}");await p.fill('#enote','처음 그리고 나중');await p.wait_for_timeout(1300);await p.evaluate('BACK()')
+    await p.click('#eclose');await p.wait_for_timeout(500);eq((await p.evaluate(DB,'notes'))[0]['text'],'처음 그리고 나중')
+def film():
+    import subprocess
+    f=TMP/'v.webm'
+    if not f.exists():subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc=s=160x120:r=10:d=12','-c:v','libvpx','-y',str(f)],check=True)
+    return f
+SHOWN="[...D.media.textTracks].filter(t=>t.mode==='showing').flatMap(t=>[...t.cues].map(c=>c.text))"
+@test
+async def 지운_자막은_화면에서도_사라진다(a):
+    import shutil
+    if not shutil.which('ffmpeg'):return'건너뜀: ffmpeg가 없다'
+    p,IN=await inner(a,w=900);await a.open(p,film())
+    put="(async t=>{T={name:'v',dur:12,t:12,cues:[{s:0,e:5,t},{s:5,e:11,t:t+'2'}],lang:'ko',model:'x',done:true,at:1};await idb('asr:'+D.key,T);videoText()})(ARG)"
+    await IN(put,'옛');eq(await IN(SHOWN),['옛','옛2']);await p.evaluate("document.getElementById('tbtn').click()");await p.wait_for_selector('#tdlg[open]');await p.evaluate("document.getElementById('tdel').click(),document.getElementById('tdel').click()");await p.wait_for_timeout(400);eq(await IN(SHOWN),[],'지운 뒤')
+    await IN(put,'새');eq(await IN(SHOWN),['새','새2'],'개수가 같은 새 글')
+@test
+async def 다음_곡이_깨져도_지금_곡은_남는다(a):
+    p,IN=await inner(a,w=900);await p.set_input_files('#file',[str(mk('1.wav',wav(5))),str(mk('2.mp3',b'ID3'+b'x'*9000))]);await p.wait_for_function("moa.state().key&&moa.state().name.startsWith('1.wav')");await p.wait_for_timeout(400)
+    await p.evaluate("document.getElementById('anext').click()");await p.wait_for_timeout(4000);eq(await IN("[moa.state().name.slice(0,5),!!D.media.getAttribute('src')]"),['1.wav',True])
+    await IN("D.media.play().then(()=>1)");await p.wait_for_function("IN('D.media.currentTime>0')",timeout=5000)
+@test
+async def 구간_반복이_문장_반복을_끈다(a):
+    p,IN=await inner(a,w=900);await a.open(p,('말.wav',wav(30)));await IN("addText(new File([ARG],'말.srt'))",srt((1,10,'하나'),(10,12,'둘'),(12,25,'셋')));await p.wait_for_selector('#trep:visible')
+    at="D.media.pause(),D.media.currentTime=ARG,new Promise(k=>setTimeout(k,250))"
+    await IN(at,10.5);await p.evaluate("document.getElementById('trep').click()");await IN(at,10);await p.evaluate("document.getElementById('abtn').click()");await IN(at,20);await p.evaluate("document.getElementById('abtn').click()");await IN(at,12.2)
+    await IN('lap()');assert await IN("D.media.currentTime")>12,'문장 반복이 끼어들었다';eq(await p.get_attribute('#trep','aria-pressed'),'false')
+@test
+async def 늦게_끝난_글자_추출이_다른_문서에_적히지_않는다(a):
+    p,IN=await inner(a);await a.open(p,F/'long.pdf')
+    await IN("(async()=>{const l=P.at(-1),v=await content(l);full=null;for(const x of P)x.paras=null;l.tc=new Promise(k=>window.GO=()=>k(v));window.JOB=ensure().then(()=>'끝',e=>e.message)})()");await p.wait_for_function('!!window.GO',timeout=20000)
+    await a.open(p,('나.md','# 나\n\n나의 글'));await p.evaluate("GO()");r=await p.evaluate('JOB');eq([r,await IN("[P.some(x=>x.paras?.length),!!D.hist]")],['stale',[False,False]])
+@test
+async def 인쇄한_뒤_다른_문서를_인쇄하면_그_문서가_나온다(a):
+    p=await a.new(w=900);await a.open(p,F/'a.hwpx');await p.evaluate("window.print=()=>dispatchEvent(new Event('afterprint'))");await p.evaluate("document.getElementById('topdf').click()");await p.wait_for_function("document.body.classList.contains('prt')");await p.wait_for_timeout(500)
+    await a.open(p,('나.md','# 나\n\n나의 글'));await p.emulate_media(media='print');eq(await p.evaluate("[!!document.querySelector('#prt')?.getClientRects().length,!!document.getElementById('main')?.getClientRects().length]"),[False,True])
 @test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
