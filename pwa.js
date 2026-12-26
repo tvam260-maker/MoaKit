@@ -1,6 +1,6 @@
 // 설치, 공유 받기, 파일 연결, 오프라인 실행. 문서는 서버로 보내지 않고 기기 안의 서비스 워커가 넘겨준다.
 const $=i=>document.getElementById(i),ua=navigator.userAgent,alone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error('sw',e));
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(e=>console.error('sw',e));
 
 // 공유 시트로 받은 파일
 if(new URLSearchParams(location.search).has('shared'))(async()=>{

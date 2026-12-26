@@ -9,6 +9,9 @@ def put(rev):
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*a):super().__init__(*a,directory=str(LIVE))
     def log_message(s,*a):pass
+    def send_head(s):
+        # GitHub Pages처럼 내용(ETag)으로 견준다. 날짜로 견주면 되돌린 옛 파일을 '바뀌지 않음'으로 답한다
+        del s.headers['If-Modified-Since'];return super().send_head()
     def end_headers(s):s.send_header('Cache-Control','no-cache');super().end_headers()
 sv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);threading.Thread(target=sv.serve_forever,daemon=True).start();U=f'http://localhost:{sv.server_port}/'
 ver=lambda p:p.evaluate("caches.keys().then(k=>k.filter(x=>x.startsWith('app-')).join())")

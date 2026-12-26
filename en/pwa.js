@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i),ua=navigator.userAgent,alone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error('sw',e));
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(e=>console.error('sw',e));
 
 if(new URLSearchParams(location.search).has('shared'))(async()=>{
   history.replaceState(null,'','./');
