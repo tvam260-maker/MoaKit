@@ -1,0 +1,63 @@
+"""판에 이름표를 붙이고, 문제가 생기면 앞의 판으로 되돌린다. 저장소에 올리는 일(git push)은 하지 않고, 올릴 명령만 알려 준다.
+
+python3 release.py 목록                지금까지의 판
+python3 release.py 새판 "무엇을 바꿨나"    날짜를 적고 검사한 뒤 이름표를 붙인다
+python3 release.py 되돌리기 [이름]        그 판의 앱으로 되돌린다(이름이 없으면 바로 앞의 판)
+python3 release.py 꺼내기 이름 폴더        그 판의 문답판과 링크판을 폴더에 만든다(클로드에 올릴 것)
+
+되돌리기는 지난 기록을 지우지 않는다. "예전 내용으로 바꾼 새 커밋"을 만들므로 언제든 다시 앞으로 갈 수 있다.
+이용자의 자료(문서, 표시, 메모)는 브라우저에 있어 어느 쪽으로 바꾸어도 그대로 남는다. 다만 자료의 모양을 바꾸는 판을 낼 때는
+예전 코드가 새 자료를 읽을 수 있는지 tests/back.py로 먼저 확인한다."""
+import sys,re,subprocess,datetime,pathlib,shutil,tempfile
+R=pathlib.Path(__file__).resolve().parent
+KEEP=['release.py','판기록.md','.github','tests']  # 되돌려도 지금 것을 쓰는 것
+def git(*a,ok=True):
+    r=subprocess.run(['git','-c','core.quotepath=off',*a],cwd=R,capture_output=True,text=True)
+    if ok and r.returncode:sys.exit(f'git {" ".join(a)}: {r.stderr.strip()}')
+    return r.stdout.strip()
+tags=lambda:[t for t in git('tag','--list','v*','--sort=creatordate','--merged','HEAD').split('\n')if t]
+def note(line):
+    p=R/'판기록.md';s=p.read_text(encoding='utf-8')if p.exists()else'# 판 기록\n\n새것이 위에 있다. `python3 release.py`가 적는다.\n\n';h,_,b=s.partition('적는다.\n\n');p.write_text(h+'적는다.\n\n'+line+'\n'+b,encoding='utf-8')
+def clean():
+    if git('status','--porcelain'):sys.exit('저장하지 않은 변경이 있습니다. 먼저 커밋하세요.')
+def check():
+    subprocess.run([sys.executable,'tests/check.py','--fix'],cwd=R,capture_output=True)
+    r=subprocess.run([sys.executable,'tests/check.py'],cwd=R,capture_output=True,text=True);print(r.stdout.strip());return not r.returncode
+def new(msg):
+    clean();d=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y-%m-%d');all_=git('tag','--list','v'+d+'*').split();n=d;k=2
+    while'v'+n in all_:n=f'{d}.{k}';k+=1
+    p=R/'upd.js';s=p.read_text(encoding='utf-8');s,c=re.subn(r"BUILT='[^']*'",f"BUILT='{n}'",s);assert c==1;p.write_text(s,encoding='utf-8')
+    if not check():git('checkout','--','.');sys.exit('검사에 걸려 이름표를 붙이지 않았습니다.')
+    note(f'- **v{n}** {msg}');git('add','-A');git('commit','-qm',f'v{n} {msg}');git('tag','-a','v'+n,'-m',msg);print(f'v{n} 이름표를 붙였습니다. 올리려면: git push origin main v{n}')
+def back(to=None):
+    clean();L=tags();cur=built()
+    if not to:
+        i=L.index('v'+cur)if'v'+cur in L else len(L);to=L[i-1]if i>0 else sys.exit('앞의 판이 없습니다.')
+    if to not in L:sys.exit(f'{to}라는 판이 없습니다. python3 release.py 목록')
+    now=git('ls-files').split('\n');was=set(git('ls-tree','-r','--name-only',to).split('\n'));keep=lambda f:any(f==k or f.startswith(k+'/')for k in KEEP)
+    for f in now:
+        if f not in was and not keep(f):git('rm','-q','--',f)
+    git('checkout',to,'--',*[f for f in was if not keep(f)])
+    note(f'- (되돌림) v{cur} → **{to}**');git('add','-A');git('commit','-qm',f'되돌리기: v{cur}에서 {to}로');bad=[f for f in was if not keep(f)and git('rev-parse',f'{to}:{f}')!=git('rev-parse',f'HEAD:{f}')]
+    print(f'앱을 {to}로 되돌렸습니다({"어긋난 파일 "+str(bad)if bad else"모든 파일이 그 판과 같습니다"}). 올리려면: git push origin main\n문답판과 링크판도 되돌리려면: python3 release.py 꺼내기 {to} 폴더');sys.exit(bool(bad))
+def built():return re.search(r"BUILT='([^']*)'",(R/'upd.js').read_text(encoding='utf-8'))[1]
+def take(to,out):
+    out=pathlib.Path(out).resolve();w=pathlib.Path(tempfile.mkdtemp())/'w';git('worktree','add','-q','--detach',str(w),to)
+    try:
+        if not(w/'build.py').exists():sys.exit(f'{to}에는 build.py가 없습니다(한 원본으로 합치기 전의 판). 클로드의 판 기록에서 되돌리세요.')
+        r=subprocess.run([sys.executable,'build.py'],cwd=w,capture_output=True,text=True);print(r.stdout.strip())
+        if r.returncode:sys.exit(1)
+        out.mkdir(parents=True,exist_ok=True)
+        for d in(w/'_build').iterdir():shutil.rmtree(out/d.name,ignore_errors=True);shutil.copytree(d,out/d.name)
+        print(f'{out}에 만들었습니다.')
+    finally:git('worktree','remove','--force',str(w))
+def main():
+    a=sys.argv[1:]
+    if a[:1]==['새판']and len(a)==2:new(a[1])
+    elif a[:1]==['되돌리기']and len(a)<3:back(*a[1:])
+    elif a[:1]==['꺼내기']and len(a)==3:take(a[1],a[2])
+    elif a[:1]==['목록']:
+        c=built()
+        for t in reversed(tags()):print('→'if t=='v'+c else' ',t,git('tag','-l','--format=%(contents:subject)',t))
+    else:print(__doc__)
+main()

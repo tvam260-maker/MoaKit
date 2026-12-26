@@ -39,6 +39,45 @@ async def 워드_열기(a):
     try:urllib.request.urlopen(urllib.request.Request('https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js',method='HEAD'),timeout=8)
     except Exception:return'건너뜀: 외부 부품을 받을 수 없는 곳'
     p=await a.new(net=True);await a.open(p,F/'a.docx');assert'사과와 배'in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+def parts():
+    t=(R/'parts.js').read_text(encoding='utf-8');return dict(re.findall(r"^'([^']+)':'([\w+/=]{44})'",t,re.M))
+def online(u):
+    import urllib.request
+    try:return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'moakit-test'}),timeout=60).read()
+    except Exception:return None
+@test
+async def 부품이_바뀌면_쓰지_않는다(a):
+    # 가짜 부품: 지문과 다르면 거절하고, 지문을 가짜에 맞추면 실린다
+    import hashlib,base64
+    N='https://cdn.jsdelivr.net/npm/';D='docx-preview@0.3.5/dist/docx-preview.min.js';T='tesseract.js-core@5.1.0/tesseract-core-simd-lstm.wasm.js'
+    fake={D:b"window.FAKE=1;window.docx={renderAsync:async(b,el)=>{const s=document.createElement('section');s.className='docx';s.textContent='fake';el.append(s)}}",T:b"self.TesseractCore=async()=>{throw Error('FAKE RAN')}"}
+    src=(ROOT/'parts.js').read_text(encoding='utf-8')
+    for good in(False,True):
+        p=await a.new(net=True);t=src
+        if good:
+            for k,v in fake.items():t=t.replace(parts()[k],base64.b64encode(hashlib.sha256(v).digest()).decode())
+        async def cdn(r):
+            k=r.request.url[len(N):];await r.fulfill(body=fake.get(k,b''),content_type='text/javascript',headers={'Access-Control-Allow-Origin':'*'})
+        await p.context.route(N+'**',cdn);await p.context.route('**/parts.js',lambda r:r.fulfill(body=t,content_type='text/javascript'));await p.reload();await p.wait_for_function('window.moaGuard')
+        await p.set_input_files('#file',str(F/'a.docx'));await p.wait_for_timeout(1500);eq(await p.evaluate('window.FAKE||0'),int(good),'Word 부품')
+        logs=[];p.on('console',lambda m:logs.append(m.text));m=await p.evaluate("(async()=>{const R=await import(new URL('pair-read.js',document.baseURI));const c=document.createElement('canvas');c.width=60;c.height=30;try{await R.ocr(c,'en');return'됨'}catch(e){return e.message}})()")
+        assert any('FAKE RAN'in x for x in logs)==good,(good,logs);
+        if not good:assert'확인해 둔 것과 달라'in m,m
+@test
+async def 진짜_부품의_지문(a):
+    import hashlib,base64
+    if online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json')is None:return'건너뜀: 외부 부품을 받을 수 없는 곳'
+    for k,h in parts().items():b=online('https://cdn.jsdelivr.net/npm/'+k);assert b and base64.b64encode(hashlib.sha256(b).digest()).decode()==h,k
+    p=await a.new(net=True)
+    r=await p.evaluate("""(async()=>{const o={};for(const u of partList().filter(u=>u.includes('@audio')&&!u.includes('/src/')))o[u.split('/')[5]]=typeof(await import(u)).decoder;
+      const R=await import(new URL('pair-read.js',document.baseURI)),c=document.createElement('canvas');c.width=900;c.height=160;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,900,160);x.fillStyle='#000';x.font='64px sans-serif';x.fillText('Judgment 2026',40,100);o.ocr=(await R.ocr(c,'en')).text.trim();return o})()""");eq([v for k,v in r.items()if k!='ocr'],['function','function'],'소리 부품');assert'Judgment'in r['ocr'],r
+@test
+async def 보관해_둔_부품도_견준다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    import hashlib,base64
+    p=await a.new(sw='allow',net=True);u='https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js';await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000)
+    await p.evaluate("u=>caches.open('later').then(c=>c.put(u,new Response('window.HACK=1',{headers:{'Content-Type':'text/javascript'}})))",u)
+    r=await p.evaluate("u=>fetch(u).then(r=>r.text()).catch(()=>'막음')",u);assert'HACK'not in r,'상한 사본을 내주었다';eq(await p.evaluate("u=>caches.open('later').then(c=>c.match(u)).then(r=>r?r.text():'').then(t=>t.includes('HACK'))",u),False,'상한 사본이 남았다')
 @test
 async def 깨진_파일은_안내한다(a):
     p=await a.new()

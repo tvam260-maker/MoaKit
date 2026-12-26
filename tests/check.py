@@ -48,6 +48,14 @@ for p in sorted((R/'en').glob('*.js')):
     for w in('addEventListener','localStorage','idb(','.hidden=','await '):
         x,y=rd(p.name).count(w),rd('en/'+p.name).count(w)
         if x!=y:bad.append(f'{p.name}와 en/{p.name}: "{w}"가 {x}번과 {y}번으로 다릅니다')
+# 밖에서 받는 부품에 모두 지문이 있다
+pt=rd('parts.js');have=set(re.findall(r"^'([^']+)':'[\w+/=]{44}'",pt,re.M));js=[*R.glob('*.js'),*(R/'en').glob('*.js')]
+for p in js:
+    if p.name=='parts.js':continue
+    t=p.read_text(encoding='utf-8')
+    for u in set(re.findall(r"cdn\.jsdelivr\.net/npm/([^'\"`\s]+@[\d.]+/[^'\"`\s]+\.(?:js|mjs|wasm))['\"`]",t))|set(re.findall(r"(?<!CD)N\+'([^']+\.js)'",t))|{'@audio/'+x for x in re.findall(r"CDN\+'([^']+\.js)'",t)}:
+        if u not in have:bad.append(f'{p.name}: 밖에서 받는 {u}의 지문이 parts.js에 없습니다')
+    for u in re.findall(r'https://(?:unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\'"`]*',t):bad.append(f'{p.name}: 확인하지 않는 곳에서 받습니다: {u}')
 # 5. 문법
 import shutil,tempfile
 if shutil.which('node'):

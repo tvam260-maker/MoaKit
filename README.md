@@ -521,3 +521,5 @@ HWPX가 필요하면 바꾼 DOCX를 한글에서 열어 "다른 이름으로 저
 | @audio/decode-wma (FFmpeg) | WMA 소리 변환 | LGPL-2.1 이상 |
 
 앱에 직접 담긴 파일의 라이선스 전문은 [`lib/LICENSE.txt`](lib/LICENSE.txt)에 있습니다. docx-preview, heic2any, UTIF.js, tesseract.js-core, @audio 모듈, Transformers.js는 jsDelivr에서 받아 쓰며, 각 라이선스는 해당 배포처에서 볼 수 있습니다. 일부 모듈은 안에 다른 공개 소프트웨어를 포함하고 있습니다.
+
+받은 부품은 미리 적어 둔 지문과 견주어 보고, 다르면 쓰지 않습니다. 두 가지는 견주지 않습니다. 음성 인식 모델(Whisper)은 huggingface.co에서 받는 자료라 지문을 두지 않았고, 글꼴은 Google Fonts가 기기마다 다른 파일을 줍니다.

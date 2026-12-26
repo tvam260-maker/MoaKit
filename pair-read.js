@@ -11,9 +11,9 @@ export class Fail extends Error{}
 export const SCAN={en:[T('영문','Latin letters (English)'),['eng']],ke:[T('한글·영문','Korean and English'),['kor','eng']],zs:[T('중국어(간체)','Chinese (simplified)'),['chi_sim']],kh:[T('한글·한자(번체)','Korean and traditional Chinese'),['kor','chi_tra']]};
 const CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/';
 const OCRW=`let M,A={};const post=(k,v)=>postMessage([k,v]);
-onmessage=async e=>{const {core,langs,data,img,psm}=e.data;try{
+onmessage=async e=>{const {core,sum,strict,langs,data,img,psm}=e.data;try{
   if(!M){const simd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
-    importScripts(core+'tesseract-core-'+(simd?'simd-':'')+'lstm.wasm.js');M=await TesseractCore({})}
+    const n='tesseract-core-'+(simd?'simd-':'')+'lstm.wasm.js';await partIn(core+n,sum[n],strict);M=await TesseractCore({})}
   for(const [l,b] of data)M.FS.writeFile('./'+l+'.traineddata',b);
   if(!A[langs]){const a=new M.TessBaseAPI();if(a.Init(null,langs,1)===-1)throw Error('init');A[langs]=a}const api=A[langs];
   api.SetVariable('tessedit_pageseg_mode',psm);api.SetVariable('user_defined_dpi','300');
@@ -27,9 +27,9 @@ export async function ocr(cv,scan='en',psm='3',langs=(SCAN[scan]||SCAN.en)[1]){
   const data=[];
   for(const l of langs)if(!has.has(l)){tdata[l]??=pack('ocr-'+l).then(p=>gunzip(bytes(p.gz)));try{data.push([l,await tdata[l]])}catch(e){console.error(e);delete tdata[l];throw new Fail(T('인식 데이터를 받지 못했습니다. 인터넷 연결을 확인하세요.','Could not get the recognition data. Check your internet connection.'))}}
   const img=await(await new Promise(k=>cv.toBlob(k,'image/png'))).arrayBuffer();
-  if(!ow){const u=URL.createObjectURL(new Blob([OCRW],{type:'text/javascript'}));ow=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000)}
-  const w=ow;return new Promise((ok,no)=>{const bad=v=>{console.error('ocr',v);endOcr();no(new Fail(/import|network|load/i.test(v)?T('인식 엔진을 받지 못했습니다. 인터넷 연결을 확인하세요.','Could not get the recognition engine. Check your internet connection.'):T('이 브라우저에서 글자 인식을 실행하지 못했습니다. Chrome에서 해 보세요.','Text recognition could not run in this browser. Try Chrome.')))};
-    w.onmessage=({data:[k,v]})=>{if(k==='done'){langs.forEach(l=>has.add(l));ok(v)}else bad(v)};w.onerror=e=>bad(e.message||'');w.postMessage({core:CORE,langs:langs.join('+'),data,img,psm})});
+  if(!ow){const u=URL.createObjectURL(new Blob([PARTW,OCRW],{type:'text/javascript'}));ow=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000)}
+  const w=ow;return new Promise((ok,no)=>{const bad=v=>{console.error('ocr',v);endOcr();no(new Fail(/part changed/.test(v)?T('받은 부품이 확인해 둔 것과 달라 쓰지 않았습니다. 새 판이 있는지 확인하고 다시 해 보세요.','A downloaded part did not match the checked copy, so it was not used. Check for a new version and try again.'):/import|network|load/i.test(v)?T('인식 엔진을 받지 못했습니다. 인터넷 연결을 확인하세요.','Could not get the recognition engine. Check your internet connection.'):T('이 브라우저에서 글자 인식을 실행하지 못했습니다. Chrome에서 해 보세요.','Text recognition could not run in this browser. Try Chrome.')))};
+    w.onmessage=({data:[k,v]})=>{if(k==='done'){langs.forEach(l=>has.add(l));ok(v)}else bad(v)};w.onerror=e=>bad(e.message||'');w.postMessage({core:CORE,sum:Object.fromEntries(['lstm.wasm.js','simd-lstm.wasm.js'].map(x=>'tesseract-core-'+x).map(x=>[x,partHash(CORE+x)])),strict:!!(window.frameElement?.ownerDocument||document).querySelector('[data-pwa],[data-rec]'),langs:langs.join('+'),data,img,psm})});
 }
 const mid=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:0};
 // 낱말 수. 한자와 가나는 띄어 쓰지 않으므로 세 글자를 한 낱말로 친다

@@ -141,4 +141,6 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 | @audio/decode-amr (opencore-amr) | AMR audio | Apache-2.0 |
 | @audio/decode-wma (FFmpeg) | WMA audio | LGPL-2.1 or later |
 
+Parts downloaded from jsDelivr are compared with fingerprints stored in the app, and a part that does not match is not used. The Whisper speech models (huggingface.co) and the fonts (Google Fonts) are not compared.
+
 The full licences of the files included in the app are in `lib/LICENSE.txt`. docx-preview, heic2any, UTIF.js, tesseract.js-core, Transformers.js and the @audio modules are downloaded from jsDelivr, where their licences can be read.

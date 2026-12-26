@@ -8,7 +8,7 @@ const LP='p,[data-p]',LEAF=root=>[...root.querySelectorAll(LP)].filter(p=>!p.que
 const textNodes=p=>{const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),o=[];let t;while(t=w.nextNode())if(!/^(rt|rp)$/.test(t.parentNode.localName))o.push(t);return o}; // 한자 위 독음은 건너뛴다
 
 /* ---------- 표시 모듈: 문서 종류에 맞는 것만 불러온다 ---------- */
-const loads={},script=u=>loads[u]??=new Promise((ok,no)=>{const e=el('script');e.src=u;e.onload=ok;e.onerror=()=>{delete loads[u];e.remove();no(new Fail('문서 표시 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 여세요.'))};document.head.append(e)});
+const loads={},script=u=>loads[u]??=new Promise((ok,no)=>{const e=el('script'),h=partHash(u);if(h){e.integrity='sha256-'+h;e.crossOrigin='anonymous'}e.src=u;e.onload=ok;e.onerror=()=>{delete loads[u];e.remove();no(new Fail('문서 표시 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 여세요.'))};document.head.append(e)});
 class Fail extends Error{}
 const packs={};
 const pack=n=>packs[n]??=fetch(at(`lib/${n}.json`)).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{delete packs[n];throw e});
@@ -1412,9 +1412,9 @@ $('mcopy').addEventListener('click',async()=>{const l=await order();try{await na
    누를 때만, 고른 영역만 이 기기 안에서 인식한다. 엔진과 언어 데이터도 이때 처음 받는다. */
 const CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/';
 const OCRW=`let M,api,cur='';const post=(k,v)=>postMessage([k,v]);
-onmessage=async e=>{const {core,langs,data,img}=e.data;try{
+onmessage=async e=>{const {core,sum,strict,langs,data,img}=e.data;try{
   if(!M){post('step','엔진을 준비하는 중…');const simd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
-    importScripts(core+'tesseract-core-'+(simd?'simd-':'')+'lstm.wasm.js');M=await TesseractCore({TesseractProgress(p){post('pct',Math.max(0,(p-30)/70))}})}
+    const n='tesseract-core-'+(simd?'simd-':'')+'lstm.wasm.js';await partIn(core+n,sum[n],strict);M=await TesseractCore({TesseractProgress(p){post('pct',Math.max(0,(p-30)/70))}})}
   for(const [l,b] of data)M.FS.writeFile('./'+l+'.traineddata',b);
   if(cur!==langs){if(api)api.End();api=new M.TessBaseAPI();if(api.Init(null,langs,1)===-1){api=null;cur='';throw Error('init')}cur=langs}
   api.SetVariable('tessedit_pageseg_mode','6');api.SetVariable('user_defined_dpi','200');
@@ -1431,11 +1431,11 @@ async function recognize(cv,langs,tell,alive){
   for(const l of langs)if(!owHas.has(l)){tell('인식 데이터를 받는 중… (처음 한 번)');try{tdata[l]??=gunzip(bytes((await pack('ocr-'+l)).gz));data.push([l,await tdata[l]])}catch{delete tdata[l];throw new Fail('인식 데이터를 받지 못했습니다. 인터넷 연결을 확인하세요.')}}
   const img=await(await new Promise(k=>cv.toBlob(k,'image/png'))).arrayBuffer();
   if(!alive())throw new Fail('취소했습니다.');
-  if(!ow){for(const l of langs)if(!data.some(d=>d[0]===l))data.push([l,await tdata[l]]);if(!alive())throw new Fail('취소했습니다.');const u=URL.createObjectURL(new Blob([OCRW],{type:'text/javascript'}));ow=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000)}
+  if(!ow){for(const l of langs)if(!data.some(d=>d[0]===l))data.push([l,await tdata[l]]);if(!alive())throw new Fail('취소했습니다.');const u=URL.createObjectURL(new Blob([PARTW,OCRW],{type:'text/javascript'}));ow=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000)}
   const w=ow;return new Promise((ok,no)=>{
-    w.onmessage=({data:[k,v]})=>{if(k==='step')tell(v);else if(k==='pct')tell('글자를 읽는 중…',v);else if(k==='done'){langs.forEach(l=>owHas.add(l));ok(v)}else{console.error('ocr',v);endOcr();no(new Fail(/import|network|load/i.test(v)?'인식 엔진을 받지 못했습니다. 인터넷 연결을 확인하세요.':'이 브라우저에서 글자 인식을 실행하지 못했습니다.'))}};
+    w.onmessage=({data:[k,v]})=>{if(k==='step')tell(v);else if(k==='pct')tell('글자를 읽는 중…',v);else if(k==='done'){langs.forEach(l=>owHas.add(l));ok(v)}else{console.error('ocr',v);endOcr();no(new Fail(/part changed/.test(v)?'받은 부품이 확인해 둔 것과 달라 쓰지 않았습니다. 새 판이 있는지 확인하고 다시 해 보세요.':/import|network|load/i.test(v)?'인식 엔진을 받지 못했습니다. 인터넷 연결을 확인하세요.':'이 브라우저에서 글자 인식을 실행하지 못했습니다.'))}};
     w.onerror=e=>{console.error(e.message);endOcr();no(new Fail('이 브라우저에서 글자 인식을 실행하지 못했습니다.'))};
-    w.postMessage({core:CORE,langs:langs.join('+'),data,img});
+    w.postMessage({core:CORE,sum:Object.fromEntries(['lstm.wasm.js','simd-lstm.wasm.js'].map(x=>'tesseract-core-'+x).map(x=>[x,partHash(CORE+x)])),strict:!!document.querySelector('[data-pwa],[data-rec]'),langs:langs.join('+'),data,img});
   });
 }
 // 두 면·두 단이면 가운데 빈 띠에서 나눈다
