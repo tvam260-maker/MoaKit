@@ -9,8 +9,8 @@ if(!inWide&&A&&$('newnote')){
 #slst{list-style:none;margin:16px 0 0;padding:0}#slst li{display:grid;grid-template-columns:76px 1fr;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}#slst img{width:76px;height:96px;object-fit:cover;border-radius:6px;grid-row:1/4;background:var(--up)}#slst b{font-weight:600}#slst span{color:var(--sub);font-size:14px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#slst .bad{color:var(--pink)}#slst div{display:flex;flex-wrap:wrap;gap:6px}#slst button{font-size:14px;font-weight:500;padding:0 12px;min-height:40px}
 #send{margin-top:18px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px}#send .sact{margin:0}#send .sact button{flex:1 1 150px}
 #srev{position:fixed;inset:0;z-index:3;background:var(--bg);display:flex;flex-direction:column}#spic{position:relative;flex:0 0 40%;overflow:auto;background:#0a161b;border-bottom:1px solid var(--line)}#spic>div{position:relative}#spic canvas,#spic img{display:block;width:100%}#sbx{position:absolute;outline:3px solid var(--sky);outline-offset:2px;border-radius:2px}#scr{position:absolute;border:3px solid var(--sky);background:#e6b17233}
-#sfix{display:flex;gap:6px;padding:8px 10px;background:var(--bar);align-items:center}#sfix input{flex:1}#snum{font-size:14px;color:var(--sub);padding:6px 12px 0;background:var(--bar)}#stxt{flex:1;width:100%;border:0;resize:none;padding:12px 14px;font:inherit;font-size:17px;line-height:1.7;background:var(--bg);color:var(--ink);outline-offset:-3px}
-@media(min-width:900px){#srev{display:grid;grid-template:auto auto auto 1fr/1fr 1fr}#srev>.shd{grid-column:1/-1}#spic{grid-row:2/5}}`;document.head.append(css);
+#sfix{display:flex;gap:6px;padding:8px 10px;background:var(--bar);align-items:center}#sfix input{flex:1}#scand{display:flex;gap:6px;overflow-x:auto;padding:0 10px 10px;background:var(--bar)}#scand button{flex:none;font-size:22px;min-width:48px;padding:0 8px;font-weight:500}#scand span{color:var(--sub);font-size:14px}#snum{font-size:14px;color:var(--sub);padding:6px 12px 0;background:var(--bar)}#stxt{flex:1;width:100%;border:0;resize:none;padding:12px 14px;font:inherit;font-size:17px;line-height:1.7;background:var(--bg);color:var(--ink);outline-offset:-3px}
+@media(min-width:900px){#srev{display:grid;grid-template:auto auto auto auto 1fr/1fr 1fr}#srev>.shd{grid-column:1/-1}#spic{grid-row:2/6}#srev>:not(.shd):not(#spic){grid-column:2}}`;document.head.append(css);
   const b=el('button','',T('텍스트 찍기','Scan text'));b.type='button';b.id='shotb';$('newnote').after(b);
   const d=el('dialog');d.id='sdlg';d.setAttribute('aria-labelledby','sh2');document.body.append(d);
   let S={scan:'ke',title:'',L:[]},busy=false,run=0,loaded=null,urls=[]; // L: [{id, img: 사진, rot, crop, st: wait|ok|err, why, P: [{img: 편 그림, w, h, lines: [{x,r,y,n}], raw, text, K: 의심되는 낱말 [{a,b,c,box}]}]}]
@@ -22,7 +22,7 @@ if(!inWide&&A&&$('newnote')){
   /* ---------- 화면 뼈대 ---------- */
   const hd=el('div');hd.id='sh1';const h2=el('h2','',b.textContent);h2.id='sh2';hd.append(h2,btn(T('닫기','Close'),()=>d.close()));
   const bd=el('div');bd.id='sbd';d.append(hd,bd);
-  const file=(id,label,cam,alt)=>{const i=el('input','vh');i.type='file';i.id=id;i.accept='image/*';if(cam)i.setAttribute('capture','environment');else i.multiple=true;i.addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';add(f)});const l=el('label','pick'+(alt?' alt':''),label);l.htmlFor=id;return[i,l]};
+  const file=(id,label,cam,alt)=>{const i=el('input','vh');i.type='file';i.id=id;i.accept=cam?'image/*':'image/*,.heic,.heif,.tif,.tiff';if(cam)i.setAttribute('capture','environment');else i.multiple=true;i.addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';add(f)});const l=el('label','pick'+(alt?' alt':''),label);l.htmlFor=id;return[i,l]};
   const act=el('div','sact'),[ci,cl]=file('scam',T('카메라로 찍기','Take a photo'),true),[pi,pl]=file('sphoto',T('찍어 둔 사진 고르기','Choose photos'),false,true);act.append(ci,cl,pi,pl);
   const opt=el('div');opt.id='sopt';const ol=el('label','',T('글자 종류','Letters'));ol.htmlFor='sscan';const sel=el('select');sel.id='sscan';opt.append(ol,sel);
   const tip=el('p','',T('글줄이 가로로 놓이게, 종이가 화면을 채우도록 밝은 곳에서 찍으세요. 펼친 두 면을 한꺼번에 찍어도 나누어 읽습니다. 한자와 중국어는 틀리는 곳이 많고, 세로쓰기는 읽지 못합니다.','Shoot in good light with the lines level and the page filling the frame. A two-page spread is split automatically. Chinese characters are often misread, and vertical text is not supported.')),msg=el('p');msg.setAttribute('role','status');msg.style.cssText='color:var(--sky);font-weight:600;margin-top:8px';msg.hidden=true;
@@ -34,14 +34,17 @@ if(!inWide&&A&&$('newnote')){
 
   async function add(L){
     try{await load();await mods()}catch(e){console.error(e);note(T('필요한 부분을 불러오지 못했습니다. 인터넷 연결을 확인하세요.','Could not load. Check your internet connection.'));return}
-    note(T('사진을 여는 중…','Opening photos…'));const was=S.L.length;for(const f of L){if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name||''))continue;try{const c=F.load(await pic(f));S.L.push({id:uid(),img:await jpg(c),rot:0,crop:null,st:'wait',P:[]});c.width=0}catch(e){console.error(e);note(T('열 수 없는 사진이 있습니다. JPEG로 찍거나 저장한 뒤 고르세요.','A photo could not be opened. Use JPEG.'))}}
-    if(msg.textContent===T('사진을 여는 중…','Opening photos…'))note('');if(S.L.length>was){await save();list();work();ul.lastChild?.scrollIntoView({block:'nearest'})}
+    note(T('사진을 여는 중…','Opening photos…'));const was=S.L.length,bad=[];for(const[n,f]of L.entries()){
+      const heic=/\.hei[cf]$/i.test(f.name||'')||/hei[cf]/.test(f.type);if(heic||L.length>1)note((heic?T('HEIC 사진을 바꾸는 중… 한 장에 몇 초 걸립니다.','Converting HEIC… a few seconds each.'):T('사진을 여는 중…','Opening photos…'))+(L.length>1?` ${n+1}/${L.length}`:''));
+      try{for(const i of await A.images(f)){const c=F.load(i);S.L.push({id:uid(),img:await jpg(c),rot:0,crop:null,st:'wait',P:[]});c.width=0;URL.revokeObjectURL(i.src)}}catch(e){console.error(e);bad.push(f.name||T('사진','photo'))}}
+    note(bad.length?T(`열지 못한 사진 ${bad.length}장: ${bad.slice(0,3).join(', ')}. 갤러리에서 JPEG로 저장한 뒤 고르세요.`,`Could not open ${bad.length}: ${bad.slice(0,3).join(', ')}. Save as JPEG and try again.`):'');
+    if(S.L.length>was){await save();list();work();ul.lastChild?.scrollIntoView({block:'nearest'})}
   }
   const pic=async f=>{const u=URL.createObjectURL(f),i=new Image();i.src=u;try{await i.decode();return i}finally{setTimeout(()=>URL.revokeObjectURL(u),20000)}},jpg=(c,q=.88)=>new Promise((k,no)=>c.toBlob(b=>b?k(b):no(Error('blob')),'image/jpeg',q));
 
   /* ---------- 읽기 ---------- */
   // 줄마다의 글을 모으고, 신뢰도가 낮은 낱말의 자리를 적는다
-  function gather(L){let t='';const K=[],lines=[];for(const l of L){if(t)t+='\n';const o=t.length;t+=l.t;lines.push({x:l.x,r:l.r,y:l.y});for(const w of l.w)if(w.c<(/^\p{Script=Han}$/u.test(l.t.slice(w.a,w.b))?65:80)&&/[\p{L}\p{N}]/u.test(l.t.slice(w.a,w.b)))K.push({a:o+w.a,b:o+w.b,c:Math.round(w.c),box:w.box})}return{raw:t,text:t,lines,K}}
+  function gather(L){let t='';const K=[],A=[],lines=[];for(const l of L){if(t)t+='\n';const o=t.length;t+=l.t;lines.push({x:l.x,r:l.r,y:l.y});for(const w of l.w){const x=l.t.slice(w.a,w.b);if(/[\p{L}\p{N}]/u.test(x))(w.c<(/^\p{Script=Han}$/u.test(x)?65:80)?K:A).push({a:o+w.a,b:o+w.b,c:Math.round(w.c),box:w.box})}}return{raw:t,text:t,lines,K,A}}
   async function work(){
     if(busy)return;busy=true;const me=run;
     try{let p;while((p=S.L.find(x=>x.st==='wait'))&&me===run){
@@ -88,6 +91,9 @@ if(!inWide&&A&&$('newnote')){
     w(T('글 복사','Copy text'),async()=>{const t=plain(made());try{await navigator.clipboard.writeText(t)}catch{const a=el('textarea');a.value=t;d.append(a);a.select();document.execCommand('copy');a.remove()}note(T('복사했습니다.','Copied.'))}),clr);
   async function pair(side){const o=made();d.close();await window.moaPair.open(side,{name:name(),data:o})}
 
+  // 병음·독음 → 한자 표(lib/hanzi.json). 흔한 글자가 앞에 온다. 두음법칙이 걸린 소리로도 찾는다
+  let hzP;const hanzi=()=>hzP??=fetch(at('lib/hanzi.json')).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{hzP=null;throw e});
+  const START={녀:'여',뇨:'요',뉴:'유',니:'이',랴:'야',려:'여',례:'예',료:'요',류:'유',리:'이',라:'나',래:'내',로:'노',뢰:'뇌',루:'누',릉:'능',량:'양',력:'역',련:'연',렬:'열',렴:'염',령:'영',륜:'윤',률:'율',륙:'육',림:'임',립:'입',락:'낙',란:'난',랑:'낭',랭:'냉',론:'논',롱:'농'};
   /* ---------- 한 면 확인하고 고치기 ---------- */
   let rv=null;
   const shut=()=>{if(!rv)return false;rv.box.remove();rv=null;save();list();return true};
@@ -97,21 +103,34 @@ if(!inWide&&A&&$('newnote')){
     const h=el('div','row shd');h.style.cssText='padding:10px 14px;background:var(--bar);flex-wrap:wrap';h.append(btn(T('마침','Done'),shut));if(p.P.length>1)p.P.forEach((_,k)=>{const x=btn(k?T('오른쪽 면','Right page'):T('왼쪽 면','Left page'),()=>review(p,k));x.setAttribute('aria-pressed',k===i);h.append(x)});
     const pv=el('div'),wrap=el('div'),im=el('img'),bx=el('i');pv.id='spic';bx.id='sbx';bx.hidden=true;im.alt=T('편 사진','Straightened photo');im.src=URL.createObjectURL(g.img);wrap.append(im,bx);pv.append(wrap);
     const num=el('div');num.id='snum';num.setAttribute('role','status');const fx=el('div');fx.id='sfix';const inp=el('input');inp.type='text';inp.setAttribute('aria-label',T('이 낱말 고치기','Fix this word'));const tx=el('textarea');tx.id='stxt';tx.spellcheck=false;tx.value=g.text;tx.setAttribute('aria-label',T('읽은 글','Recognized text'));
-    let cur=-1;const show=()=>{const k=g.K[cur];num.textContent=g.K.length?T(`의심되는 곳 ${g.K.length}곳`,`${g.K.length} doubtful`)+(k?` · ${cur+1}/${g.K.length} · ${T('신뢰도','confidence')} ${k.c}%`:''):T('의심되는 곳이 없습니다. 그래도 틀린 글자가 있을 수 있습니다.','Nothing doubtful, but there may still be errors.');fx.hidden=!g.K.length;bx.hidden=!k?.box;inp.value=k?g.text.slice(k.a,k.b):'';if(!k)return;
-      if(k.box){const[x,y,r,e]=k.box,z=Math.min(3.5,Math.max(1,26*g.w/((e-y)*pv.clientWidth)));wrap.style.width=z*100+'%';const s=wrap.clientWidth/g.w;bx.style.cssText=`left:${x*s}px;top:${y*s}px;width:${(r-x)*s}px;height:${(e-y)*s}px`;pv.scrollTo((x+r)/2*s-pv.clientWidth/2,(y+e)/2*s-pv.clientHeight/2)}
-      const f=(k.a/Math.max(1,g.text.length))*tx.scrollHeight;tx.scrollTop=f-tx.clientHeight/2};
-    const hop=n=>{if(!g.K.length)return;cur=cur<0?0:(cur+n+g.K.length)%g.K.length;show()};
+    let now=null;g.A??=[];const cd=el('div');cd.id='scand';cd.hidden=true;
+    const show=()=>{const k=now,n=g.K.indexOf(k);num.textContent=(g.K.length?T(`의심되는 곳 ${g.K.length}곳`,`${g.K.length} doubtful`):T('의심되는 곳이 없습니다. 그래도 틀린 글자가 있을 수 있습니다.','Nothing doubtful, but there may still be errors.'))+(n>=0?` · ${n+1}/${g.K.length} · ${T('신뢰도','confidence')} ${k.c}%`:k?T(' · 고른 글자',' · selected'):'');fx.hidden=!g.K.length&&!k;bx.hidden=!k?.box;inp.value=k?g.text.slice(k.a,k.b):'';cand();if(!k)return;
+      if(k.box){const[x,y,r,e]=k.box,z=Math.min(3.5,Math.max(1,26*g.w/((e-y)*pv.clientWidth)));wrap.style.width=z*100+'%';const s=wrap.clientWidth/g.w;bx.style.cssText=`left:${x/g.w*100}%;top:${y/g.h*100}%;width:${(r-x)/g.w*100}%;height:${(e-y)/g.h*100}%`;pv.scrollTo((x+r)/2*s-pv.clientWidth/2,(y+e)/2*s-pv.clientHeight/2)}};
+    const reach=()=>{if(now)tx.scrollTop=(now.a/Math.max(1,g.text.length))*tx.scrollHeight-tx.clientHeight/2};
+    const hop=n=>{if(!g.K.length)return;const i=g.K.indexOf(now);let j;if(i>=0)j=(i+n+g.K.length)%g.K.length;else{j=now?g.K.findIndex(k=>k.a>now.a):0;if(j<0)j=0;else if(n<0&&now)j=(j-1+g.K.length)%g.K.length}now=g.K[j];show();reach()};
     // 고친 만큼 뒤의 자리를 옮긴다
-    const shift=(a,b,n,skip)=>{for(const k of g.K)if(k!==skip&&k.a>=b){k.a+=n;k.b+=n}};
-    const ok=btn(T('맞음','OK'),()=>{const k=g.K[cur];if(!k)return hop(1);const v=inp.value.replace(/\n/g,' ');if(v!==g.text.slice(k.a,k.b)){const n=v.length-(k.b-k.a);g.text=g.text.slice(0,k.a)+v+g.text.slice(k.b);shift(k.a,k.b,n,k);tx.value=g.text}g.K.splice(cur,1);if(!g.K.length)cur=-1;else cur%=g.K.length;show();clearTimeout(rv?.t);if(rv)rv.t=setTimeout(save,600)},'pick');ok.id='sok';
+    const shift=(b,n,skip)=>{for(const k of[...g.K,...g.A])if(k!==skip&&k.a>=b){k.a+=n;k.b+=n}},later=()=>{if(rv){clearTimeout(rv.t);rv.t=setTimeout(save,600)}};
+    const ok=btn(T('맞음','OK'),()=>{const k=now;if(!k)return hop(1);const v=inp.value.replace(/\n/g,' ');if(v!==g.text.slice(k.a,k.b)){const n=v.length-(k.b-k.a);g.text=g.text.slice(0,k.a)+v+g.text.slice(k.b);shift(k.b,n,k);k.b+=n;const y=tx.scrollTop;tx.value=g.text;tx.scrollTop=y}
+      const i=g.K.indexOf(k);if(i>=0){g.K.splice(i,1);if(k.b>k.a)g.A.push(k);now=g.K.length?g.K[i%g.K.length]:null;show();reach()}else{if(k.b<=k.a){g.A=g.A.filter(x=>x!==k);now=null}show()}later()},'pick');ok.id='sok';
+    // 한자 고르기: 고치는 칸에 병음이나 한글 독음을 적으면 후보가 나온다. 자판에 중국어를 더하지 않아도 된다
+    const hz=S.scan==='zs'||S.scan==='kh';if(hz){inp.placeholder=T('병음이나 한글 독음','Pinyin or reading');inp.setAttribute('autocapitalize','off');inp.autocomplete='off'}
+    async function cand(){
+      const v=inp.value,m=hz&&/([가-힣]+|[a-zü]+)$/i.exec(v);if(!m||!now){cd.hidden=true;return}let H;try{H=await hanzi()}catch(e){console.error(e);cd.hidden=true;return}if(inp.value!==v)return;
+      const at=m.index,ko=/[가-힣]/.test(m[0]);let key='',L='';
+      if(ko){key=m[0][0];const t=H[S.scan==='kh'?'kt':'ko'],o=Object.keys(START).filter(k=>START[k]===key);const Q=[t[key]||'',...o.map(k=>t[k]||'')];for(let i=0;Q.some(x=>i<x.length);i++)for(const x of Q)L+=x[i]||''}
+      else{const w=m[0].toLowerCase().replace(/ü/g,'v');for(let n=Math.min(6,w.length);n&&!key;n--)if(H.py[w.slice(0,n)])key=w.slice(0,n);L=key?H.py[key]:''}
+      cd.replaceChildren(...(L?[...new Set(L)].slice(0,60).map(c=>{const x=btn(c,()=>{inp.value=v.slice(0,at)+c+v.slice(at+key.length);cand()});x.lang=S.scan==='kh'?'zh-Hant':'zh-Hans';return x}):[el('span','',T('맞는 한자가 없습니다','No match'))]));cd.hidden=false;cd.scrollLeft=0}
+    inp.addEventListener('input',cand);inp.addEventListener('focus',()=>{if(hz)inp.select()});
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ok.click()}});
     const up=btn('↑',()=>hop(-1)),dn=btn('↓',()=>hop(1));up.setAttribute('aria-label',T('이전','Previous'));dn.setAttribute('aria-label',T('다음','Next'));fx.append(inp,ok,up,dn);
-    tx.addEventListener('input',()=>{const o=g.text,n=tx.value;let a=0;while(a<o.length&&a<n.length&&o[a]===n[a])a++;let z=0;while(z<o.length-a&&z<n.length-a&&o[o.length-1-z]===n[n.length-1-z])z++;const e=o.length-z,c=g.K[cur];g.K=g.K.filter(k=>k.b<=a||k.a>=e);shift(a,e,n.length-o.length);cur=g.K.indexOf(c);g.text=n;show();clearTimeout(rv?.t);if(rv)rv.t=setTimeout(save,600)});
-    box.append(h,pv,num,fx,tx);d.append(box);try{await im.decode()}catch{}URL.revokeObjectURL(im.src);if(g.K.length)cur=0;show();
+    tx.addEventListener('input',()=>{const o=g.text,n=tx.value;let a=0;while(a<o.length&&a<n.length&&o[a]===n[a])a++;let z=0;while(z<o.length-a&&z<n.length-a&&o[o.length-1-z]===n[n.length-1-z])z++;const e=o.length-z,keep=k=>k.b<=a||k.a>=e;g.K=g.K.filter(keep);g.A=g.A.filter(keep);shift(e,n.length-o.length);if(now&&!g.K.includes(now)&&!g.A.includes(now))now=null;g.text=n;show();later()});
+    // 본문의 글자를 누르면 사진에서 그 자리를 보여 주고, 의심되지 않은 글자도 고칠 수 있게 한다
+    tx.addEventListener('click',()=>{const p=tx.selectionStart;if(p!==tx.selectionEnd)return;const hit=l=>l.find(k=>p>=k.a&&p<k.b)||l.find(k=>p===k.b),k=[g.K,g.A].flatMap(l=>l.filter(k=>p>=k.a&&p<k.b))[0]||hit(g.K)||hit(g.A);if(k&&k!==now){now=k;show()}});
+    box.append(h,pv,num,fx,cd,tx);d.append(box);try{await im.decode()}catch{}URL.revokeObjectURL(im.src);now=g.K[0]||null;show();reach();
   }
   // 읽을 곳 고르기: 사진 위에 네모를 그린다
   async function crop(p){
-    rv?.box.remove();const box=el('div');box.id='srev';rv={p,box};const h=el('div','row shd');h.style.cssText='padding:10px 14px;background:var(--bar);flex-wrap:wrap';const go=btn(T('이 부분만 읽기','Read this area'),()=>{const c=Z;shut();p.crop=c;redo(p)},'pick');go.disabled=true;let Z=null;
+    rv?.box.remove();const box=el('div');box.id='srev';rv={p,box};box.style.display='flex';const h=el('div','row shd');h.style.cssText='padding:10px 14px;background:var(--bar);flex-wrap:wrap';const go=btn(T('이 부분만 읽기','Read this area'),()=>{const c=Z;shut();p.crop=c;redo(p)},'pick');go.disabled=true;let Z=null;
     h.append(btn(T('취소','Cancel'),shut),go,btn(T('전체 읽기','Read all'),()=>{shut();p.crop=null;redo(p)}));const pv=el('div'),wrap=el('div'),r=el('i');pv.id='spic';pv.style.cssText='flex:1;grid-column:1/-1';wrap.style.cssText='touch-action:none;margin:auto';r.id='scr';r.hidden=true;const c=F.load(await pic(p.img),p.rot,null,2e6);wrap.append(c,r);pv.append(wrap);box.append(h,el('div','','')&&Object.assign(el('div'),{id:'snum',textContent:T('읽을 부분에 손가락으로 네모를 그리세요.','Draw a box over the part to read.')}),pv);d.append(box);
     wrap.style.width=Math.min(pv.clientWidth,pv.clientHeight*c.width/c.height)+'px';let a=null;const xy=e=>{const q=wrap.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-q.left)/q.width)),Math.min(1,Math.max(0,(e.clientY-q.top)/q.height))]};
     wrap.addEventListener('pointerdown',e=>{a=xy(e);wrap.setPointerCapture(e.pointerId)});wrap.addEventListener('pointermove',e=>{if(!a)return;const z=xy(e),x=Math.min(a[0],z[0]),y=Math.min(a[1],z[1]),w=Math.abs(a[0]-z[0]),h=Math.abs(a[1]-z[1]);r.hidden=false;r.style.cssText=`left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%`;Z=w>.04&&h>.02?[x,y,w,h]:null;go.disabled=!Z});for(const t of['pointerup','pointercancel'])wrap.addEventListener(t,()=>a=null);
