@@ -151,7 +151,7 @@ export async function readPdf(buf,tell,alive,scan='en'){
     if(chars/N>=100)return{...paragraphs(pages),ocr:false,pages:N};
     pages.length=0;const t0=performance.now();
     for(let i=1;i<=N;i++){
-      const left=i>2?Math.ceil((performance.now()-t0)/(i-1)*(N-i+1)/1000):0;tell(T(`글자 정보가 없는 PDF입니다. ${SCAN[scan][0]}을 읽는 중… ${i}/${N}쪽${left?` (약 ${left<60?left+'초':Math.ceil(left/60)+'분'} 남음)`:''}`,`Scanned PDF. Recognizing text… page ${i} of ${N}${left?` (about ${left<60?left+' sec':Math.ceil(left/60)+' min'} left)`:''}`),(i-1)/N);
+      const left=i>2?Math.ceil((performance.now()-t0)/(i-1)*(N-i+1)/1000):0;tell(T(`글자 정보가 없는 PDF입니다. ${SCAN[scan][0]}${scan==='zs'||scan==='kh'?'를':'을'} 읽는 중… ${i}/${N}쪽${left?` (약 ${left<60?left+'초':Math.ceil(left/60)+'분'} 남음)`:''}`,`Scanned PDF. Recognizing text… page ${i} of ${N}${left?` (about ${left<60?left+' sec':Math.ceil(left/60)+' min'} left)`:''}`),(i-1)/N);
       const p=await doc.getPage(i),b=p.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(b.width*b.height))),v=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
       const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvas:c,viewport:v}).promise;if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));pages.push(await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45));c.width=c.height=0;p.cleanup();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));
     }
