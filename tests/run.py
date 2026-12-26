@@ -269,7 +269,7 @@ async def 가운데만_다른_소리는_다른_파일이다(a):
     import hashlib;b=wav(150);h='같은이름.wav|%d|'%len(b);eq(K[0],hashlib.sha256(h.encode()+b[:1<<20]+b[-(1<<16):]).hexdigest()[:32],'먼저 남긴 표시가 이어지는 이름표')
 @test
 async def 새_글_저장에_실패하면_다시_저장한다(a):
-    p=await a.new();await p.click('#nnew')if await p.locator('#nnew').count()else await p.get_by_role('button',name='새 글').first.click();await p.fill('#enote','처음');await p.wait_for_timeout(1200)
+    p=await a.new();await p.click('#newnote');await p.fill('#enote','처음');await p.wait_for_timeout(1200)
     await p.evaluate("()=>{window.PUT=IDBObjectStore.prototype.put;window.BACK=()=>{IDBObjectStore.prototype.put=PUT};IDBObjectStore.prototype.put=function(...a){const r=PUT.apply(this,a);this.transaction.abort();return r}}");await p.fill('#enote','처음 그리고 나중');await p.wait_for_timeout(1300);await p.evaluate('BACK()')
     await p.click('#eclose');await p.wait_for_timeout(500);eq((await p.evaluate(DB,'notes'))[0]['text'],'처음 그리고 나중')
 def film():
