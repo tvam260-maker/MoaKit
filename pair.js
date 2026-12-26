@@ -3,7 +3,9 @@ import{readPdf,readDocx,readText,Fail,SCAN}from'./pair-read.js';
 import{align,pairNotes,cuts,fit,hints,langOf,SENT}from'./pair-align.js';
 import{terms as askTerms,translate,why as aiWhy}from'./pair-ai.js';
 const en=window.UILANG==='en',T=(k,e)=>en?e:k,LN={en:T('영어','English'),ko:T('한국어','Korean'),zh:T('한문·중국어','Classical/modern Chinese'),ja:T('일본어','Japanese'),de:T('독일어','German'),fr:T('프랑스어','French'),es:T('스페인어','Spanish'),ru:T('러시아어','Russian'),el:T('그리스어','Greek')};
-const HOST=(()=>{try{return parent!==window&&parent.moaPair?parent:null}catch{return null}})(),mPage=n=>T(n+'쪽','p. '+n),CL=(()=>{try{return window.claude?.use?window.claude:HOST?.claude?.use?HOST.claude:null}catch{return null}})();
+const HOST=(()=>{try{return parent!==window&&parent.moaPair?parent:null}catch{return null}})(),mPage=n=>T(n+'쪽','p. '+n),// 클로드 연결은 바깥 창의 것이 먼저이다. 틀 안의 창에도 같은 이름이 있을 수 있으나 답하지 않을 수 있다. 먼저 답한 쪽을 쓴다
+CLS=()=>{const o=[];for(const f of[()=>HOST?.claude,()=>window.claude])try{const c=f();if(c?.use&&!o.includes(c))o.push(c)}catch{}return o},
+use=(name,ms=0)=>new Promise(ok=>{const L=CLS();let n=L.length;if(!n)return ok(null);if(ms)setTimeout(()=>ok(null),ms);for(const c of L)Promise.resolve().then(()=>c.use(name)).catch(()=>null).then(x=>{if(x)ok(x);else if(!--n)ok(null)})});
 if(en)for(const e of document.querySelectorAll('[data-en],[data-enl],[data-enp]')){if(e.dataset.en!=null){const x=[...e.childNodes].find(n=>n.nodeType===3&&n.data.trim());x?x.data=e.dataset.en:e.textContent=e.dataset.en}if(e.dataset.enl)e.setAttribute('aria-label',e.dataset.enl);if(e.dataset.enp)e.placeholder=e.dataset.enp}
 const $=i=>document.getElementById(i),el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e},btn=(t,f,c)=>{const b=el('button',c,t);b.type='button';b.addEventListener('click',f);return b};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),low=c=>{const l=c.toLowerCase();return l.length===c.length?l:c},squeeze=s=>[...s].filter(c=>!/\s/.test(c)).map(low).join('');
@@ -22,7 +24,7 @@ const act=f=>{past.push(JSON.stringify([P.S,P.rows,P.off,P.ord,P.eord,P.memos,P.
 /* ---------- 첫 화면 ---------- */
 let src=null,tr=null,job=0;
 // 고른 것: File이거나 {name, data: 읽은 글}(텍스트 찍기에서 온 것)
-const chosen=(side,f)=>{if(side==='src')src=f;else tr=f;$(side==='src'?'nsrc':'ntr').textContent=f.name;$('start').disabled=!(src&&tr);$('aigo').disabled=!(src||$('aitext').value.trim());$('err').hidden=true};
+const chosen=(side,f)=>{if(side==='src')src=f;else tr=f;$(side==='src'?'nsrc':'ntr').textContent=f.name;$('start').disabled=!(src&&tr);aiOpen();$('err').hidden=true};
 for(const[i,s]of[['fsrc','src'],['ftr','tr']])$(i).addEventListener('change',e=>{const f=e.target.files[0];if(f){chosen(s,f);$(s==='src'?'ksrc':'ktr').value=''}});
 function kept(){const L=[...HOST?.moaShelf?.docs||[]].sort((a,b)=>b.t-a.t);for(const[i,s]of[['ksrc','src'],['ktr','tr']]){const e=$(i);e.hidden=!L.length;e.replaceChildren(...[['',T('보관한 문서에서 고르기','Choose a kept document')],...L.map(d=>[d.id,d.name])].map(([v,n])=>{const o=el('option','',n);o.value=v;return o}));
   e.onchange=async()=>{if(!e.value)return;try{const v=await HOST.moaShelf.idb('d'+e.value);chosen(s,new File([v[0].b],v[0].n,{type:v[0].t}))}catch(x){console.error(x);e.value='';$('err').textContent=T('보관한 사본을 읽지 못했습니다.','The kept copy could not be read.');$('err').hidden=false}}}}
@@ -62,10 +64,15 @@ $('start').addEventListener('click',async()=>{
   finally{if(alive()){$('prog').hidden=true;$('start').disabled=!(src&&tr)}}
 });
 /* ---------- 클로드로 번역하기 ---------- */
-let sample=null,ctl=null;if(CL)CL.use('sample').then(x=>{sample=x;$('aibox').hidden=!x}).catch(()=>{});
+let sample=null,ctl=null;
+// 공개 사이트처럼 클로드가 없는 곳에서는 칸을 두지 않고, 클로드 안에서는 처음부터 보이면서 연결 상태를 알려 준다
+const aiSay=t=>{$('aist').textContent=t||'';$('aist').hidden=!t},aiOpen=()=>{$('aigo').disabled=!sample||!(src||$('aitext').value.trim())};
+async function aiJoin(){if(!CLS().length){$('aibox').hidden=true;return}$('aibox').hidden=false;if(sample)return;aiSay(T('클로드에 연결하는 중…','Connecting to Claude…'));const late=setTimeout(()=>aiSay(T('연결이 늦어지고 있습니다. 1분쯤 지나도 그대로이면 페이지를 새로 고치세요.','This is taking a while. If nothing changes in a minute, reload the page.')),12000);sample=await use('sample');clearTimeout(late);
+  aiSay(sample?'':T('이 화면에서는 클로드에 연결되지 않습니다. claude.ai에 만든 사람의 계정으로 로그인해 열었는지 확인하고 새로 고치세요.','Claude is not available here. Check that you opened this on claude.ai signed in as its owner, then reload.'));aiOpen()}
+aiJoin();
 const AIMAX=17000; // 한 번에 번역할 원문의 양(한자 1자를 2.6자로 침). 책 5쪽 안팎
 const weigh=t=>t.length+(t.match(/[\p{Script=Han}ぁ-ヿ]/gu)||[]).length*1.6;
-$('aitext').addEventListener('input',()=>{$('aigo').disabled=!(src||$('aitext').value.trim());$('airng').hidden=!!$('aitext').value.trim()});
+$('aitext').addEventListener('input',()=>{aiOpen();$('airng').hidden=!!$('aitext').value.trim()});
 $('aigo').addEventListener('click',async()=>{
   const me=++job,alive=()=>me===job,to=$('ailang').value,typed=$('aitext').value.trim();$('err').hidden=true;$('prog').hidden=false;$('aigo').disabled=true;let entered=false;ctl=new AbortController();const signal=ctl.signal;
   try{
@@ -82,9 +89,9 @@ $('aigo').addEventListener('click',async()=>{
     const miss=await translate(sample,L,to,gloss,{signal,onStep:(a,b)=>{if(P===mine)$('title').textContent=mine.name+T(` · 번역하는 중 ${a}/${b}`,` · translating ${a}/${b}`)},onPart:(i,t,done)=>{mine.S['k'+i].t=t;if(P===mine){const e=node(i);if(e)e.textContent=t}if(done&&P===mine)save()}});
     for(const i of miss){mine.S['k'+i].t=T('(번역하지 못함)','(not translated)');mine.rows[i].chk=1}mine.at=Date.now();await put('p:'+mine.id,mine).catch(()=>{});if(P===mine){$('title').textContent=mine.name;draw();toast(T('번역을 마쳤습니다. 초벌이므로 원문과 대조하세요. "글자 고치기"로 고칠 수 있습니다.','Translation finished. Treat it as a draft and check it against the original.'),8000)}
   }catch(x){if(alive()){if(!(x instanceof Fail))console.error(x);const m=signal.aborted?T('번역을 멈추었습니다.','Stopped.'):x instanceof Fail?x.message:aiWhy(x,T);if(entered){for(const k of P?.ord||[])if(P.S[k].t==='…'){P.S[k].t=T('(번역하지 못함)','(not translated)')}$('title').textContent=P?.name||'';if(P){draw();save()}toast(m,9000)}else{$('err').textContent=m;$('err').hidden=false}}}
-  finally{if(alive()){$('prog').hidden=true;$('aigo').disabled=false;ctl=null}}
+  finally{if(alive()){$('prog').hidden=true;aiOpen();ctl=null}}
 });
-$('cancel').addEventListener('click',()=>{job++;ctl?.abort();$('aigo').disabled=!(src||$('aitext').value.trim());$('prog').hidden=true;$('start').disabled=false});
+$('cancel').addEventListener('click',()=>{job++;ctl?.abort();aiOpen();$('prog').hidden=true;$('start').disabled=false});
 // 중국어와 로마자 글을 견줄 때만 병음 표를 받는다. 받지 못해도 길이로 짝짓는다
 let py=null;async function readings(e=P.lang.e,k=P.lang.k){const l=[e,k];if(py||!l.includes('zh')||!l.some(x=>/^(en|de|fr|es)$/.test(x)))return;try{const r=await fetch(new URL('lib/hanzi.json',document.baseURI));if(!r.ok)throw Error(r.status);const t=await r.json(),m=new Map();for(const x of[t.pt||{},t.py])for(const[k,v]of Object.entries(x))for(const c of v)m.set(c,k.replace('v','u'));py=m}catch(e){console.error(e)}}
 function pair(E,K,R){const o=x=>x.map(id=>({id,t:P.S[id].t})),r=align(o(E),o(K),R,py),i=x=>x.map(s=>s.id);return{R:r.R,rows:r.map(q=>({e:i(q.e),k:i(q.k),...(q.end?{end:1}:!q.e.length||!q.k.length||q.c>2.8?{chk:1}:{})}))}}
@@ -199,7 +206,7 @@ $('memos').addEventListener('click',()=>{$('mlist').replaceChildren(...sorted().
 
 /* ---------- 내보내기 ---------- */
 async function give(name,blob){
-  let d=null;try{if(CL)d=await Promise.race([CL.use('downloads'),new Promise(k=>setTimeout(()=>k(null),9000))])}catch{}
+  let d=null;try{d=await use('downloads',9000)}catch{}
   if(d){await d.save({filename:name,data:blob});return}const a=el('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 // 각주 안에는 Word 메모가 제대로 붙지 않으므로, 각주 번호 바로 앞의 낱말에 단다
@@ -236,4 +243,4 @@ shelf();kept();
 $('leave').hidden=!HOST;$('leave').addEventListener('click',()=>HOST.moaPair.close());
 const goBack=()=>{const g=[...document.querySelectorAll('dialog[open]')].at(-1);if(g){g.close();return true}if(P){$('back').click();return true}return false};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&HOST&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!goBack())HOST.moaPair.close()});
-window.pairApi={back:goBack,set(side,f){if(P)$('back').click();chosen(side,f)},shown(){if(!P){shelf();kept()}}};
+window.pairApi={back:goBack,set(side,f){if(P)$('back').click();chosen(side,f)},shown(){if(!P){shelf();kept()}if(!sample)aiJoin()}};
