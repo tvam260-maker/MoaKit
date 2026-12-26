@@ -99,6 +99,8 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 Open the app once while online and wait for "Ready to use without internet."
 
+**Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, press **Check for updates**. Your documents, highlights and notes are kept.
+
 ## 9. Language
 
 MoaKit is in Korean if your device is set to Korean, and in English otherwise. Press **한국어** or **English** on the home screen to change it.
