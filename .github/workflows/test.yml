@@ -1,0 +1,25 @@
+name: 시험
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 코드끼리 맞는지
+        run: python3 tests/check.py
+      - name: 브라우저 준비
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: 브라우저에서 시험
+        run: python3 tests/run.py

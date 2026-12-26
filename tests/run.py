@@ -1,0 +1,156 @@
+"""브라우저로 앱을 실제로 열어 시험한다. 준비: pip install playwright && playwright install chromium
+python3 tests/run.py            전부
+python3 tests/run.py 낭독 옮기기   이름에 그 말이 든 것만
+소리는 가짜 음성으로 시험한다. 실제 소리, 폰의 손동작, 실제 한글·워드에서 열리는지는 tests/점검표.md를 보고 사람이 확인한다"""
+import asyncio,sys,re,json,pathlib,tempfile,threading,http.server,functools,traceback
+from playwright.async_api import async_playwright
+R=pathlib.Path(__file__).resolve().parent.parent;F=R/'tests/files';TMP=pathlib.Path(tempfile.mkdtemp());ALL=[]
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+SV=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(R)));threading.Thread(target=SV.serve_forever,daemon=True).start();U=f'http://localhost:{SV.server_port}/'
+def test(f):ALL.append(f);return f
+def eq(a,b,m=''):assert a==b,f'{m} 기대 {b!r}, 실제 {a!r}'
+# 가짜 음성: 읽으라고 한 글을 SAID에 적는다
+KO="{name:'한국어',lang:'ko-KR',localService:true,default:true,voiceURI:'k'}";EN="{name:'English',lang:'en-US',localService:true,voiceURI:'e'}"
+def voice(ms=5000,v=f'{KO},{EN}'):return"""(()=>{window.SAID=[];window.MS=%d;const V=[%s];let q=null,t;const s={speaking:false,pending:false,getVoices:()=>V,speak(u){if(!u.volume)return;clearTimeout(t);q=u;s.speaking=true;SAID.push([u.voice&&u.voice.voiceURI,u.text]);setTimeout(()=>u.onstart&&u.onstart(),5);t=setTimeout(()=>{s.speaking=false;if(q===u){q=null;u.onend&&u.onend()}},MS)},cancel(){clearTimeout(t);s.speaking=false;const u=q;q=null;u&&u.onerror&&u.onerror({error:'canceled'})},addEventListener(){}};Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;this.volume=1;this.rate=1}}})()"""%(ms,v)
+class App:
+    def __init__(s,b):s.b=b;s.ctx=[]
+    async def new(s,loc='ko-KR',w=390,h=800,init=(),sw='block',net=False,**k):
+        c=await s.b.new_context(locale=loc,viewport={'width':w,'height':h},service_workers=sw,accept_downloads=True,**k);s.ctx.append(c);c.err=[]
+        if not net:await c.route(lambda u:not u.startswith((U,'blob:','data:')),lambda r:r.abort())
+        for i in init:await c.add_init_script(i)
+        p=await c.new_page();p.on('pageerror',lambda e:c.err.append(str(e)));await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');return p
+    async def open(s,p,f):
+        f=str(f if isinstance(f,pathlib.Path)else mk(*f));await p.set_input_files('#file',f);n=pathlib.Path(f).name;await p.wait_for_function("n=>moa.state().key&&moa.state().name===n",arg=n,timeout=20000);await p.wait_for_timeout(250)
+    async def read(s,p):await p.click('#alb');await p.wait_for_function('SAID.length>0')
+def mk(n,t):
+    f=TMP/n;f.write_bytes(t if isinstance(t,bytes)else t.encode());return f
+MD='# 돈오(頓悟)와 점수\n\n첫 문장이다. 둘째 문장이다. 셋째 문장이다.\n\n北冥有魚，其名爲鯤。不亦說乎？\n'
+
+@test
+async def 형식별로_열기(a):
+    p=await a.new()
+    for f,k in((F/'long.pdf','돈오점수'),(F/'a.hwpx','한글 시험'),(('t.md',MD),'둘째 문장'),(('t.html','<h1>가</h1><p>나다라 문단</p>'),'나다라'),(('t.csv','이름,값\n홍길동,3\n'.encode('cp949')),'홍길동')):
+        await a.open(p,f);t=await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))");assert k in t,(str(f)[:40],t[:80])
+@test
+async def 워드_열기(a):
+    import urllib.request
+    try:urllib.request.urlopen(urllib.request.Request('https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js',method='HEAD'),timeout=8)
+    except Exception:return'건너뜀: 외부 부품을 받을 수 없는 곳'
+    p=await a.new(net=True);await a.open(p,F/'a.docx');assert'사과와 배'in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+@test
+async def 깨진_파일은_안내한다(a):
+    p=await a.new()
+    for n,b in(('e.pdf',b''),('f.pdf',b'%PDF-1.7\nx'),('c.pdf',(F/'long.pdf').read_bytes()[:3000]),('f.docx',b'PK\x03\x04zz'),('f.hwp',bytes([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])+b'0'*600),('e.md',b''),('f.epub',b'zz')):
+        await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900);eq(await p.evaluate('moa.state().key'),'',n);t=await p.inner_text('body');assert re.search('열지 못|열 수 없|빈 문서|손상',t),n
+    await a.open(p,('ok.md',MD));eq(p.context.err,[])
+@test
+async def 문서에_심은_코드는_돌지_않는다(a):
+    p=await a.new();X='<img src=x onerror="window.HACK=1"><script>window.HACK=2</script><a href="javascript:window.HACK=3">링크</a><iframe srcdoc="<script>parent.HACK=4</script>"></iframe><svg onload="window.HACK=5"></svg><p>글</p>'
+    for f in(('x.html','<h1>가</h1>'+X),('x.md','# 가\n'+X+'\n\n[눌러](javascript:window.HACK=6)\n')):
+        await a.open(p,f);await p.wait_for_timeout(600);eq(await p.evaluate("[window.HACK||0,document.querySelectorAll('a[href^=javascript]').length]"),[0,0],f[0])
+@test
+async def 되풀이해_열어도_메모리가_쌓이지_않는다(a):
+    p=await a.new();c=await p.context.new_cdp_session(p);L=[]
+    for i in range(10):
+        await a.open(p,F/'long.pdf');await p.click('#home');await p.wait_for_timeout(80)
+        if i in(3,9):await c.send('HeapProfiler.collectGarbage');L.append((await c.send('Memory.getDOMCounters'))['nodes'])
+    assert L[1]<L[0]*1.15,L
+@test
+async def 빨리_바꾸어도_꼬이지_않는다(a):
+    p=await a.new()
+    for f in(F/'long.pdf',mk('a.md','가나다'),F/'long.pdf',mk('last.md','마지막 글')):await p.set_input_files('#file',str(f));await p.wait_for_timeout(30)
+    await p.wait_for_timeout(2000);eq(await p.evaluate("[moa.state().name,document.getElementById('name').textContent]"),['last.md']*2);eq(p.context.err,[])
+@test
+async def 화면이_넘치지_않고_단추에_이름이_있다(a):
+    for l in('ko-KR','en-US'):
+        for w in(360,1300):
+            p=await a.new(l,w)
+            for s in(0,1):
+                if s:await a.open(p,F/'long.pdf')
+                eq(await p.evaluate('document.documentElement.scrollWidth>innerWidth'),False,f'{l} {w}');eq(await p.evaluate("[...document.querySelectorAll('button,select,input,textarea')].filter(x=>x.offsetParent&&!(x.textContent.trim()||x.ariaLabel||x.title||x.labels?.length||x.placeholder||x.getAttribute('aria-labelledby'))).map(x=>x.id)"),[],'이름 없는 단추')
+            if l=='en-US':
+                t=await p.evaluate("[...document.querySelectorAll('button,label,h1,h2')].filter(x=>x.offsetParent&&x.id!=='langb').map(x=>x.textContent).filter(x=>/[가-힣]/.test(x))");eq(t,[],'영어 화면에 남은 한국어')
+            await p.context.close()
+@test
+async def 첫_화면과_뒤로_가기(a):
+    p=await a.new(init=[voice()]);await a.open(p,F/'long.pdf');await p.click('#home');assert await p.is_visible('#empty')
+    await a.open(p,F/'long.pdf');await a.read(p);await p.go_back();await p.wait_for_timeout(400);eq(await p.evaluate("[document.getElementById('aldlg').open,!!moa.state().key]"),[False,True],'뒤로 한 번');await p.go_back();await p.wait_for_timeout(400);assert await p.is_visible('#empty')
+    await a.open(p,F/'long.pdf');await a.read(p);await p.locator('#alhd button').first.click();await p.wait_for_timeout(300);assert await p.is_visible('#empty')
+@test
+async def 낭독_읽는_말(a):
+    p=await a.new(init=[voice(25)]);await a.open(p,('r.md',MD));await a.read(p);await p.wait_for_function('!moaAloud.on');eq(await p.evaluate('SAID.map(x=>x[1])'),['돈오와 점수','첫 문장이다.','둘째 문장이다.','셋째 문장이다.','북명유어, 기명위곤.','불역열호?'])
+    p=await a.new(init=[voice(25)]);await a.open(p,('e.md','23\n\nThis is a long English sentence about judgment in Lisp.1 Looking back, he agreed with it.\n\n1.2\n'));await a.read(p);await p.wait_for_function('!moaAloud.on');eq(await p.evaluate('[...new Set(SAID.map(x=>x[0]))]'),['e'],'쪽 번호도 책의 말로');eq((await p.evaluate('SAID.map(x=>x[1])'))[1:3],['This is a long English sentence about judgment in Lisp.','Looking back, he agreed with it.'])
+@test
+async def 낭독_두드리기와_구간(a):
+    p=await a.new(init=[voice()]);await a.open(p,('r.md',MD));await a.read(p);await p.click('#almsg button');b=await p.locator('#altx').bounding_box();X,Y=b['x']+80,b['y']+b['height']*.7;cur=lambda:p.evaluate("+document.querySelector('#altx .on').dataset.i");on=lambda:p.evaluate('moaAloud.on')
+    await p.mouse.click(X,Y);await p.wait_for_timeout(450);eq(await on(),False,'한 번');await p.mouse.click(X,Y);await p.wait_for_timeout(600);eq(await on(),True,'다시')
+    await p.mouse.dblclick(X,Y);await p.wait_for_timeout(400);eq(await cur(),1,'두 번');await p.mouse.move(X,Y);await p.mouse.down();await p.wait_for_timeout(700);await p.mouse.up();await p.wait_for_timeout(300);eq(await cur(),0,'길게')
+    await p.locator('#alct button').nth(4).click();await p.click('#altx [data-i="1"]');await p.locator('#almsg button').nth(1).click();await p.evaluate('SAID.length=0;MS=30');await p.click('#altx [data-i="2"]');await p.wait_for_function('SAID.length>1&&!moaAloud.on');eq(await p.evaluate('SAID.map(x=>x[1])'),['첫 문장이다.','둘째 문장이다.'],'구간')
+@test
+async def 낭독_설정이_글을_가리지_않는다(a):
+    for w,h in((390,600),(360,560),(844,330),(1500,560)):
+        p=await a.new(w=w,h=h,init=[voice()]);await a.open(p,('r.md',MD));await a.read(p);await p.click('#alsb');await p.wait_for_timeout(200);r=await p.evaluate("(()=>{const r=i=>document.getElementById(i).getBoundingClientRect();return[r('altx').height,r('alset').top-r('altx').bottom,r('alct').bottom-innerHeight,r('alct').top-r('alset').bottom]})()");assert r[0]>=85 and abs(r[1])<2 and r[2]<=1 and r[3]>-1,(w,h,r)
+@test
+async def 낭독_위험한_목소리(a):
+    WIN='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36';V="{name:'Microsoft Heami - Korean (Korean)',lang:'ko-KR',localService:true,default:true,voiceURI:'h'},{name:'Google 한국의',lang:'ko-KR',localService:false,voiceURI:'g'}"
+    p=await a.new(init=[voice(v=V)],user_agent=WIN);await a.open(p,('r.md',MD));await p.click('#alb');await p.wait_for_timeout(700);eq(await p.evaluate('SAID.length'),0,'묻기 전에 부르지 않는다');await p.get_by_text('인터넷 음성 쓰기').click();await p.wait_for_function('SAID.length>0');eq(await p.evaluate('SAID[0][0]'),'g')
+    WV='Mozilla/5.0 (Linux; Android 14; SM-S928N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36'
+    p=await a.new(init=[voice()],user_agent=WV);await a.open(p,('r.md',MD));eq([await p.locator('#alb').count(),await p.evaluate('SAID.length')],[0,0],'앱 속 화면')
+@test
+async def 낭독이_끊기면_잇는다(a):
+    p=await a.new(init=[voice()]);await a.open(p,F/'long.pdf');await a.read(p);await p.locator('#alct button').nth(5).click();await p.wait_for_timeout(700);await p.reload();await p.wait_for_selector('#alcut');await p.locator('#alcut button').first.click();await p.wait_for_selector('#aldlg[open] .on',timeout=20000);assert'2쪽'in await p.inner_text('#alhd')
+    try:await p.goto('chrome://crash',timeout=3000)
+    except Exception:pass
+    q=await p.context.new_page();await q.goto(U);await q.wait_for_selector('#alcut');assert'갑자기 꺼졌습니다'in await q.inner_text('#alcut')
+async def pair(a,p,e='The cat sat.\n\nIt rained all day.\n\nWe went home late.\n',k='고양이가 앉았다.\n\n온종일 비가 왔다.\n\n우리는 늦게 집에 갔다.\n'):
+    await p.click('#pairb');fr=None
+    for _ in range(100):
+        fr=next((f for f in p.frames if'pair.html'in f.url),None)
+        if fr and await fr.evaluate('!!window.pairApi'):break
+        await p.wait_for_timeout(100)
+    await fr.set_input_files('#fsrc',str(mk('src.md',e)));await fr.set_input_files('#ftr',str(mk('tr.md',k)));await fr.click('#start');await fr.wait_for_selector('.row',timeout=20000);return fr
+@test
+async def 번역_대조(a):
+    for l in('ko-KR','en-US'):
+        p=await a.new(l,init=[voice()]);fr=await pair(a,p);n=await fr.locator('.row').count();eq(n,3,'짝');await p.wait_for_timeout(600);await fr.click('#loud');await p.wait_for_function('SAID.length>0');eq(await p.evaluate('SAID[0][1]'),'고양이가 앉았다.');await p.locator('#alhd button').nth(1).click();await p.wait_for_timeout(200)
+        await fr.click('#top0');await p.wait_for_timeout(400);assert await p.is_visible('#empty');eq(await p.evaluate('moaPair.count()'),1,'하던 작업');eq(p.context.err,[])
+@test
+async def 자료_옮기기(a):
+    p=await a.new();await a.open(p,('keep.md',MD));await p.click('#dkeep');await p.wait_for_function("moaShelf.docs.length===1");await p.evaluate("localStorage.setItem('mark:시험',JSON.stringify([{n:1,q:'돈오',memo:'메모'}]))");await p.click('#home');await pair(a,p);await p.evaluate('moaPair.home()')
+    await p.click('#move');await p.click('#vout');await p.wait_for_selector('#fdlg[open]')
+    async with p.expect_download()as d:await p.click('#fdown')
+    f=TMP/'data.zip';await(await d.value).save_as(f);assert await p.evaluate("+localStorage.getItem('bkt')>0"),'내보낸 때'
+    q=await a.new();await q.click('#move');await q.set_input_files('#vfile',str(f));await q.wait_for_function("moaShelf.docs.length===1",timeout=15000);await q.wait_for_function("document.getElementById('vmsg').textContent.includes('가져왔습니다')");eq(await q.evaluate("moaPair.count()"),1,'번역 대조');eq(await q.evaluate("JSON.parse(localStorage.getItem('mark:시험'))[0].memo"),'메모')
+    b=f.read_bytes();i=len(b)//3;await q.set_input_files('#vfile',str(mk('bad.zip',b[:i]+bytes([b[i]^255])+b[i+1:])));await q.wait_for_timeout(1200);assert not q.context.err
+@test
+async def 저장_자료_지키기(a):
+    ST="window.ASK=0;Object.defineProperty(navigator.storage,'persisted',{value:async()=>!!window.OKP});Object.defineProperty(navigator.storage,'persist',{value:async()=>{ASK++;return window.OKP=true}});"
+    p=await a.new(init=[ST]);await p.wait_for_timeout(1800);eq(await p.evaluate('ASK'),0,'자료가 없으면 요청하지 않는다');eq(await p.locator('#gnote').count(),0)
+    D="if(!localStorage.getItem('bk0')){localStorage.setItem('mark:시험','[{\"n\":1}]');localStorage.setItem('bk0',Date.now()-40*864e5)}"
+    for l,w in(('ko-KR','한 달 뒤에 알림'),('en-US','Remind me in a month')):
+        p=await a.new(l,init=[ST,D]);await p.wait_for_selector('#gnote');eq(await p.evaluate('ASK'),1,'요청');await p.locator('#gnote button').first.click();await p.wait_for_function("document.getElementById('gst').textContent.length>10");assert('켜짐'if l[0]=='k'else'on.')in await p.inner_text('#gst');await p.click('#vx');await p.get_by_text(w).click();eq(await p.locator('#gnote').count(),0);await p.reload();await p.wait_for_timeout(2200);eq(await p.locator('#gnote').count(),0,'미루면 다시 묻지 않는다')
+    p=await a.new(init=[ST,D],user_agent='Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101 Firefox/140.0');await p.wait_for_selector('#gnote');eq(await p.evaluate('ASK'),0,'파이어폭스는 눌렀을 때만')
+@test
+async def 인터넷_없이_열기(a):
+    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.context.unroute_all();await p.context.set_offline(True);await p.reload();await p.wait_for_function('window.moaGuard',timeout=20000);await a.open(p,F/'long.pdf');await p.click('#home');await pair(a,p)
+@test
+async def 사용법이_열린다(a):
+    for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
+        p=await a.new(l);await p.click('#help');await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+async def main():
+    want=sys.argv[1:];fail=0
+    async with async_playwright()as pw:
+        for f in ALL:
+            if want and not any(w in f.__name__ for w in want):continue
+            for go in(1,2): # 느린 기계에서 어쩌다 늦는 것과 진짜 하자를 가르려고 한 번 더 해 본다
+                b=await pw.chromium.launch();a=App(b)
+                try:r=await asyncio.wait_for(f(a),150);print('○',f.__name__,r or'','(두 번째에 통과)'if go==2 else'',flush=True);break
+                except Exception as e:
+                    m=str(e).split('\n')[0][:300]or type(e).__name__;tb=traceback.extract_tb(e.__traceback__);ln=[x.lineno for x in tb if x.filename.endswith('run.py')];
+                    if go==2:fail+=1;print('✗',f.__name__,m,'줄',ln[-1:],flush=True)
+                finally:
+                    try:await b.close()
+                    except Exception:pass
+    print(f'실패 {fail}개'if fail else'모두 통과');sys.exit(bool(fail))
+asyncio.run(main())

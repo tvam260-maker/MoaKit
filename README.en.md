@@ -106,7 +106,7 @@ This app does not translate. Translation, syntax analysis and explanations by Cl
 
 ## 8. What is stored
 
-**Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes, scanned text, comparisons and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file.
+**Keep** saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes, scanned text, comparisons and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file. MoaKit asks the browser not to delete this data by itself when space runs low. **Move my data** shows whether the browser agreed; installing the app usually turns this on. If you have not exported for 30 days, the home screen reminds you.
 
 **Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Audio and video are included only if you tick them. Importing never deletes what is already there. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
 

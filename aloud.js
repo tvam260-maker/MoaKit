@@ -112,7 +112,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   const look=()=>{box.style.fontSize=O.size+'px';box.setAttribute('aria-label',T('읽는 글','Text'));pl.textContent=on?T('멈춤','Pause'):T('읽기','Read');box.title=''};
   const note=(t='',...b)=>{ms.className='';ms.replaceChildren(t);ms.append(...b);ms.hidden=!t};
   function fill(){
-    const eg=$('aleg'),both=!!window.MOA_AI&&!!SP&&!WV;eg.hidden=!both;eg.replaceChildren(...[['d',T('기기 음성','Device voice')],['c',T('클로드 음성','Claude voice')]].map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));eg.value=byClaude()?'c':'d';vs.hidden=byClaude();$('alrt').textContent=(byClaude()?Math.min(1.5,Math.max(.7,O.rate)):O.rate).toFixed(1)+T('배','×');md.hidden=!X?.units.some(x=>x.parts);md.value=O.side||'k';const l=L[i]?speakable(L[i])[0]:en?'en':'ko',V=voices(l),w=O.voice[l]||'';vs.dataset.l=l;
+    const eg=$('aleg'),both=!!window.MOA_AI&&!!SP&&!WV&&(!noC||O.eng==='c');eg.hidden=!both;eg.replaceChildren(...[['d',T('기기 음성','Device voice')],['c',T('클로드 음성','Claude voice')]].map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));eg.value=byClaude()?'c':'d';vs.hidden=byClaude();$('alrt').textContent=(byClaude()?Math.min(1.5,Math.max(.7,O.rate)):O.rate).toFixed(1)+T('배','×');md.hidden=!X?.units.some(x=>x.parts);md.value=O.side||'k';const l=L[i]?speakable(L[i])[0]:en?'en':'ko',V=voices(l),w=O.voice[l]||'';vs.dataset.l=l;
     vs.replaceChildren(...[['',T(`${LN[l]||l} 목소리: 자동`,`${LN[l]||l} voice: automatic`)],...V.map(v=>[v.voiceURI,v.name+(far(v)?T(' (인터넷)',' (online)'):'')])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));vs.value=V.some(v=>v.voiceURI===w)?w:'';
   }
 
