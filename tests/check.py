@@ -61,6 +61,23 @@ for p in js:
     for u in set(re.findall(r"cdn\.jsdelivr\.net/npm/([^'\"`\s]+@[\d.]+/[^'\"`\s]+\.(?:js|mjs|wasm))['\"`]",t))|set(re.findall(r"(?<!CD)N\+'([^']+\.js)'",t))|{'@audio/'+x for x in re.findall(r"CDN\+'([^']+\.js)'",t)}:
         if u not in have:bad.append(f'{p.name}: 밖에서 받는 {u}의 지문이 parts.js에 없습니다')
     for u in re.findall(r'https://(?:unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh)[^\'"`]*',t):bad.append(f'{p.name}: 확인하지 않는 곳에서 받습니다: {u}')
+# 설계.md에 모든 파일과 저장 이름이 있고, 없어진 파일은 없다
+ds=rd('설계.md');tok=set(re.findall(r'`([^`\n]+)`',ds));src=[p for p in[*R.glob('*.js'),*R.glob('*.html'),*(R/'en').glob('*.js'),*(R/'editions/ask').rglob('*.js'),*(R/'editions/kit').rglob('*.js')]]
+files=[p.name for p in[*R.glob('*.js'),*R.glob('*.html'),*R.glob('*.py'),*R.glob('*.webmanifest')]]+['lib/'+p.name for p in(R/'lib').iterdir()]+['tests/'+p.name for p in(R/'tests').glob('*.py')if p.name!='run_en.py']
+for f in files:
+    if f not in tok:bad.append(f'설계.md의 파일 표에 {f}가 없습니다')
+for t in tok:
+    if re.fullmatch(r'(?:(?:lib|tests|en)/)?[\w.-]+\.(?:js|html|py)',t)and not(R/t).exists():bad.append(f'설계.md에 있는 {t} 파일이 없습니다')
+KEY=[r"\bidb\('([a-z]+:?)'",r"\bstore\.[gs]et\('([^']+)'",r"(?:local|session)Storage\.\w+Item\('([^']+)'",r"\b(?:put|get)\('([a-z]:)'",r"\bput\('(rec:?)'",r"\bls\('([a-z]+)'",r"\bset\('(bk\w)'",r"caches\.open\('([^']+)'",r"indexedDB\.open\('([^']+)'"]
+for p in src:
+    t=p.read_text(encoding='utf-8')
+    for k in{k for r in KEY+([r"\b(?:load|store)\('([a-z]+)',"]if p.name=='aloud.js'else[])for k in re.findall(r,t)}-{'t'}:
+        if k not in tok:bad.append(f'{p.relative_to(R)}: 저장 이름 {k}가 설계.md의 3절에 없습니다')
+    for n,ver in re.findall(r"indexedDB\.open\('([^']+)',(\d+)",t):
+        if ver!='1':bad.append(f'{p.relative_to(R)}: IndexedDB {n}의 판 번호를 올리면 앞의 판으로 되돌릴 수 없습니다(설계.md 3절)')
+# 개발기록.md에 판마다의 기록이 다 찼다
+sys.path.insert(0,str(R));import release
+bad+=release.gaps()
 # 5. 문법
 import shutil,tempfile
 if shutil.which('node'):

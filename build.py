@@ -16,7 +16,7 @@ python3 build.py ask --diff 폴더   만든 것과 그 폴더의 다른 점을 �
 editions/<판>/files/의 파일은 그대로 더한다."""
 import sys,re,json,shutil,pathlib,fnmatch,difflib,subprocess
 R=pathlib.Path(__file__).resolve().parent;E=R/'editions';OUT=R/'_build'
-SKIP=('tests/','editions/','_build/','.github/','.git','build.py','release.py','판기록.md')  # 어느 판에도 넣지 않는 것
+SKIP=('tests/','editions/','_build/','.github/','.git','build.py','release.py','판기록.md','설계.md','개발기록.md')  # 어느 판에도 넣지 않는 것
 MAN={'lib/manual.json':'README.md','lib/manual-en.json':'README.en.md'}
 class Bad(Exception):pass
 def source():

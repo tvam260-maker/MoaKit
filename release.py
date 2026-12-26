@@ -10,7 +10,7 @@ python3 release.py 꺼내기 이름 폴더        그 판의 문답판과 링크
 예전 코드가 새 자료를 읽을 수 있는지 tests/back.py로 먼저 확인한다."""
 import os,sys,re,subprocess,datetime,pathlib,shutil,tempfile
 R=pathlib.Path(__file__).resolve().parent
-KEEP=['release.py','판기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
+KEEP=['release.py','판기록.md','개발기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
 OLD={'v2026-12-26': '863efa62cc97', 'v2026-12-26.2': '10c27b796e03', 'v2026-12-26.3': '2e2bd4d90a92', 'v2026-12-26.4': '16a0838a900c', 'v2026-12-26.5': '33072f854774', 'v2026-12-26.6': '8cd69473e3d6', 'v2026-12-26.7': 'f6a28f464d1e'}  # 이름표를 붙이기 시작하기 전의 판
 def git(*a,ok=True):
     r=subprocess.run(['git','-c','core.quotepath=off',*a],cwd=R,capture_output=True,text=True)
@@ -29,6 +29,24 @@ def revive():
         if r.returncode:sys.exit(r.stderr)
 def note(line):
     p=R/'판기록.md';s=p.read_text(encoding='utf-8')if p.exists()else'# 판 기록\n\n새것이 위에 있다. `python3 release.py`가 적는다.\n\n';h,_,b=s.partition('적는다.\n\n');p.write_text(h+'적는다.\n\n'+line+'\n'+b,encoding='utf-8')
+# 개발기록.md: 판마다 채워야 하는 칸
+ROOMS=['문제','찾은 이','재현','고친 것','새 결정','한계'];FREE=['새 결정','한계'] # FREE: "없음"이라고 적어도 되는 칸
+LOG=R/'개발기록.md';SINCE='v2026-12-27'
+def rooms(head):
+    s=LOG.read_text(encoding='utf-8');m=re.search(r'^## '+re.escape(head)+r'[ \t]*\n(.*?)(?=^## |\Z)',s,re.M|re.S)
+    return None if not m else{k:' '.join(v.split())for k,v in re.findall(r'^- ([^:\n]+):(.*?)(?=^- |\n\n|\Z)',m[1],re.M|re.S)}
+def lacks(head):
+    r=rooms(head)
+    if r is None:return[f'개발기록.md에 "{head}"의 기록이 없습니다']
+    return[f'개발기록.md의 "{head}"에서 "{k}" 칸이 비어 있습니다'for k in ROOMS if len(r.get(k,''))<(2 if k in FREE else 6)or r.get(k)in('없음','.','-')and k not in FREE]
+def gaps():
+    p=R/'판기록.md';V=re.findall(r'^- \*\*(v[\d.-]+)\*\*',p.read_text(encoding='utf-8'),re.M)if p.exists()else[]
+    return[x for v in V if v>=SINCE for x in lacks(v)]
+def record(name):
+    L=lacks('다음 판');last=(tags()or[''])[-1];new_=(rooms('다음 판')or{}).get('새 결정','')
+    if new_ and new_.rstrip('.')!='없음'and last and not git('diff','--name-only',last,'HEAD','--','설계.md'):L.append('새 결정을 적었는데 설계.md가 앞의 판과 같습니다. 4절에 결정과 까닭을 적으세요')
+    if L:sys.exit('\n'.join('✗ '+x for x in L)+'\n이름표를 붙이지 않았습니다. 채우고 커밋한 뒤 다시 하세요.')
+    s=LOG.read_text(encoding='utf-8');LOG.write_text(s.replace('## 다음 판\n','## 다음 판\n\n'+'\n'.join(f'- {k}: 'for k in ROOMS)+f'\n\n## {name}\n',1),encoding='utf-8')
 def clean():
     if git('status','--porcelain'):sys.exit('저장하지 않은 변경이 있습니다. 먼저 커밋하세요.')
 def check():
@@ -37,9 +55,10 @@ def check():
 def new(msg):
     clean();d=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y-%m-%d');all_=git('tag','--list','v'+d+'*').split();n=d;k=2
     while'v'+n in all_:n=f'{d}.{k}';k+=1
+    record('v'+n);note(f'- **v{n}** {msg}')
     p=R/'upd.js';s=p.read_text(encoding='utf-8');s,c=re.subn(r"BUILT='[^']*'",f"BUILT='{n}'",s);assert c==1;p.write_text(s,encoding='utf-8')
     if not check():git('checkout','--','.');sys.exit('검사에 걸려 이름표를 붙이지 않았습니다.')
-    note(f'- **v{n}** {msg}');git('add','-A');git('commit','-qm',f'v{n} {msg}');git('tag','-a','v'+n,'-m',msg);print(f'v{n} 이름표를 붙였습니다. 올리려면: git push origin main v{n}')
+    git('add','-A');git('commit','-qm',f'v{n} {msg}');git('tag','-a','v'+n,'-m',msg);print(f'v{n} 이름표를 붙였습니다. 올리려면: git push origin main v{n}')
 def back(to=None):
     clean();L=tags();cur=now_()
     if not to:
@@ -74,4 +93,4 @@ def main():
         c=now_()
         for t in reversed(tags()):print('→'if t==c else' ',t,git('tag','-l','--format=%(contents:subject)',t))
     else:print(__doc__)
-main()
+if __name__=='__main__':main()
