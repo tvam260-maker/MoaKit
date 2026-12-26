@@ -36,6 +36,8 @@ const mid=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:0};
 const count=t=>Math.max(t.split(' ').length,Math.round((t.match(/[\p{Script=Han}ぁ-ヿ]/gu)||[]).length/3));
 // 줄: {x, r, y(글자 아랫선), t, n(낱말 수), c(신뢰도), w: [{a, b, c, box}] 낱말마다 줄 안의 자리와 그림 속 자리}
 // 엔진은 한글을 글자마다 따로 주므로, 띄어쓰기는 글 출력에서 가져온다
+// 신뢰도가 낮은 줄은 얼룩이나 그림이다. 절 제목(12c — …)처럼 짧아 신뢰도가 낮게 나오는 줄은 남긴다
+const sure=(l,min)=>l.c>=min||/^\w{2,4} [-–—·] \S/.test(l.t);
 export function ocrLines({text,tsv},min=70){
   const G=new Map();for(const row of tsv.split('\n')){const c=row.split('\t');if(c[0]!=='5'||!c[11]?.trim())continue;const k=c[2]+'/'+c[3]+'/'+c[4];if(!G.has(k))G.set(k,[]);G.get(k).push({x:+c[6],t0:+c[7],y:+c[7]+ +c[9],r:+c[6]+ +c[8],c:+c[10],t:c[11].trim()})}
   const L=text.split('\n').map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean),bare=s=>s.replace(/\s/g,'');let p=0;
@@ -43,12 +45,12 @@ export function ocrLines({text,tsv},min=70){
     const z=bare(w.map(a=>a.t).join(''));let q=p;while(q<L.length&&q<p+6&&bare(L[q])!==z)q++;let t;if(q<L.length&&bare(L[q])===z){t=L[q];p=q+1}else t=w.map(a=>a.t).join(' ');
     // 띄어 쓴 어절마다 자리와 신뢰도를 모은다
     const W=[...t.matchAll(/\S+/g)].map(m=>({a:m.index,b:m.index+m[0].length,c:100}));let k=0,at=0;for(const a of w){const i=t.indexOf(a.t[0],at);if(i>=0&&i-at<3)at=i;while(k<W.length-1&&W[k].b<=at)k++;const o=W[k];if(o){o.c=Math.min(o.c,a.c);o.box=o.box?[Math.min(o.box[0],a.x),Math.min(o.box[1],a.t0),Math.max(o.box[2],a.r),Math.max(o.box[3],a.y)]:[a.x,a.t0,a.r,a.y]}let left=bare(a.t).length;while(left&&at<t.length)if(!/\s/.test(t[at++]))left--}
-    return{x:Math.min(...w.map(a=>a.x)),r:Math.max(...w.map(a=>a.r)),y:mid(w.map(a=>a.y)),t,n:count(t),c:w.reduce((s,a)=>s+a.c,0)/w.length,w:W}}).filter(l=>/[\p{L}\p{N}]/u.test(l.t)&&l.w.some(w=>w.box)&&(l.c>=min||/^\w{2,4} [-–—·] \S/.test(l.t))).sort((a,b)=>a.y-b.y);
+    return{x:Math.min(...w.map(a=>a.x)),r:Math.max(...w.map(a=>a.r)),y:mid(w.map(a=>a.y)),t,n:count(t),c:w.reduce((s,a)=>s+a.c,0)/w.length,w:W}}).filter(l=>/[\p{L}\p{N}]/u.test(l.t)&&l.w.some(w=>w.box)&&sure(l,min)).sort((a,b)=>a.y-b.y);
 }
 // 그림 한 장의 줄들. 한글이 있는 글은 한글만으로도 한 번 더 읽어, 겹치는 낱말마다 신뢰도가 높은 쪽을 고른다
 // (여러 글자를 함께 읽으면 한글을 로마자로 잘못 읽는 일이 있고, 한글만 읽으면 로마자를 틀린다)
 export async function readLines(cv,scan,psm,min){
-  const A=ocrLines(await ocr(cv,scan,psm),0);if(scan==='en')return A.filter(l=>l.c>=min);const B=ocrLines(await ocr(cv,scan,psm,['kor']),0),top=l=>Math.min(...l.w.filter(w=>w.box).map(w=>w.box[1])),bot=l=>Math.max(...l.w.filter(w=>w.box).map(w=>w.box[3])),used=new Set(),out=[];
+  const A=ocrLines(await ocr(cv,scan,psm),0);if(scan==='en')return A.filter(l=>sure(l,min));const B=ocrLines(await ocr(cv,scan,psm,['kor']),0),top=l=>Math.min(...l.w.filter(w=>w.box).map(w=>w.box[1])),bot=l=>Math.max(...l.w.filter(w=>w.box).map(w=>w.box[3])),used=new Set(),out=[];
   for(const a of A){
     const t=top(a),b=bot(a),j=B.findIndex((x,i)=>!used.has(i)&&Math.min(b,bot(x))-Math.max(t,top(x))>Math.min(b-t,bot(x)-top(x))*.6&&Math.min(a.r,x.r)-Math.max(a.x,x.x)>0);if(j<0){out.push(a);continue}used.add(j);const L=B[j];
     // 가로로 겹치는 낱말끼리 묶는다
@@ -59,7 +61,7 @@ export async function readLines(cv,scan,psm,min){
       for(const x of S[sc[1]>=sc[0]?1:0]){if(s)s+=' ';W.push({...x.w,a:s.length,b:s.length+x.t.length});s+=x.t}}
     out.push({...a,t:s,w:W,n:count(s),c:W.reduce((q,w)=>q+w.c,0)/(W.length||1),x:Math.min(a.x,L.x),r:Math.max(a.r,L.r)});
   }
-  B.forEach((l,i)=>{if(!used.has(i))out.push(l)});return out.filter(l=>l.c>=min).sort((a,b)=>a.y-b.y);
+  B.forEach((l,i)=>{if(!used.has(i))out.push(l)});return out.filter(l=>sure(l,min)).sort((a,b)=>a.y-b.y);
 }
 function itemLines(items,H){
   const I=items.filter(i=>i.str?.trim()).map(i=>({x:i.transform[4],y:H-i.transform[5],w:i.width,h:Math.hypot(i.transform[2],i.transform[3])||i.height,t:i.str})),L=[];
