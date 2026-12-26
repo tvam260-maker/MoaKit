@@ -48,7 +48,7 @@ if(!inWide&&A&&$('newnote')){
       const go=()=>S.L.includes(p)&&p.st==='wait'&&me===run,key=JSON.stringify([p.rot,p.crop,S.scan]);say(p,T('펴는 중…','Straightening…'));
       try{const c=F.load(await pic(p.img),p.rot,p.crop),L=await F.flatten(c),P=[];c.width=0;
         for(const[i,x]of L.entries()){if(!go())break;say(p,T('글자를 읽는 중…','Reading text…')+(L.length>1?` ${i+1}/${L.length}`:''));const o=await R.readLines(x,S.scan,'4',S.scan==='kh'?25:45);P.push({...gather(o),w:x.width,h:x.height,img:await jpg(x,.8)});x.width=0}
-        if(!go()||key!==JSON.stringify([p.rot,p.crop,S.scan]))continue;p.P=P;p.st=P.some(x=>x.text)?'ok':'err';p.why=p.st==='err'?T('글자를 찾지 못했습니다. 돌리거나 다시 찍어 보세요.','No text found. Rotate it or take it again.'):'';
+        if(!go()||key!==JSON.stringify([p.rot,p.crop,S.scan]))continue;p.P=P;p.st=P.some(x=>x.text)?'ok':'err';p.why=p.st==='err'?T('글자를 찾지 못했습니다. 사진을 회전하거나 다시 찍어 보세요.','No text found. Rotate it or take it again.'):'';
       }catch(e){if(!go())continue;console.error(e);p.st='err';p.why=e instanceof R.Fail?e.message:T('읽지 못했습니다.','Could not be read.')}
       save();list();}
     }finally{busy=false;if(!S.L.some(x=>x.st==='wait')){clearTimeout(idle);idle=setTimeout(()=>{if(!busy)R?.endOcr()},60000)}else if(me!==run)work()}
@@ -62,7 +62,7 @@ if(!inWide&&A&&$('newnote')){
       const li=el('li'),m=el('img'),n=Math.max(1,p.P.length),k=left(p);li.dataset.id=p.id;m.alt='';m.src=url(p.P[0]?.img||p.img);const from=no+1;no+=n;
       const t=el('span',p.st==='err'?'bad':'',p.st==='err'?p.why:p.st==='wait'?T('기다리는 중…','Waiting…'):p.P.map(x=>x.text).join(' ').replace(/\s+/g,' ').slice(0,140)),c=el('div');
       let sure=0;const x=btn(T('지우기','Delete'),()=>{if(!sure){sure=1;x.textContent=T('정말 지우기','Really delete');setTimeout(()=>{sure=0;x.textContent=T('지우기','Delete')},4000);return}S.L=S.L.filter(q=>q!==p);save();list()});
-      if(p.st==='ok')c.append(btn(T('확인·고치기','Check'),()=>review(p,0)));c.append(btn(T('돌리기','Rotate'),()=>{p.rot=(p.rot+90)%360;p.crop=null;redo(p)}),btn(T('읽을 곳 고르기','Choose area'),()=>crop(p)));if(i)c.append(btn(T('위로','Move up'),()=>{S.L.splice(i,1);S.L.splice(i-1,0,p);save();list()}));c.append(x);
+      if(p.st==='ok')c.append(btn(T('확인·고치기','Check'),()=>review(p,0)));c.append(btn(T('사진 회전','Rotate'),()=>{p.rot=(p.rot+90)%360;p.crop=null;redo(p)}),btn(T('읽을 곳 고르기','Choose area'),()=>crop(p)));if(i)c.append(btn(T('위로','Move up'),()=>{S.L.splice(i,1);S.L.splice(i-1,0,p);save();list()}));c.append(x);
       li.append(m,el('b','',(n>1?T(`${from}~${no}번째 면`,`Pages ${from}–${no}`):T(`${from}번째 면`,`Page ${from}`))+(p.st==='ok'?k?T(` · 의심되는 곳 ${k}`,` · ${k} doubtful`):T(' · 의심되는 곳 없음',' · nothing doubtful'):'')),t,c);return li}));
     const any=S.L.length>0,ok=S.L.some(p=>p.st==='ok'),all=ok&&!S.L.some(p=>p.st==='wait');cl.textContent=any?T('다음 쪽 찍기','Take the next page'):T('카메라로 찍기','Take a photo');tip.hidden=any;end.hidden=!any;ti.value=S.title;for(const x of ea.querySelectorAll('button[data-w]'))x.disabled=!all;
   }
