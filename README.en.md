@@ -95,7 +95,7 @@ Files split from a password-protected PDF have no password. Digital signatures s
 - **to check** goes through the pairs that may be wrong. Use **⋯** beside a paragraph to add, move, split or set aside paragraphs, and **✎** to edit the translation (not for a DOCX translation; add a note instead).
 - Search for a term to see how it was translated everywhere.
 - Saving gives a copy with your notes as Word comments if the translation is DOCX, or a two-column DOCX otherwise.
-- **Save work file** makes a `.json` file that only this app opens. Use it to continue on another device. Work is also kept in this browser.
+- **Save work file** makes a `.json` file that only this app opens. Use it to continue on another device. Work is also kept in this browser. Text read from the last 8 PDFs is kept too, so choosing the same PDF again is quick. Deleting a comparison deletes its PDF text.
 
 It was tested between Korean and English, Classical Chinese, German and French. Other languages may pair poorly.
 
