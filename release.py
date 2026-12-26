@@ -8,14 +8,25 @@ python3 release.py 꺼내기 이름 폴더        그 판의 문답판과 링크
 되돌리기는 지난 기록을 지우지 않는다. "예전 내용으로 바꾼 새 커밋"을 만들므로 언제든 다시 앞으로 갈 수 있다.
 이용자의 자료(문서, 표시, 메모)는 브라우저에 있어 어느 쪽으로 바꾸어도 그대로 남는다. 다만 자료의 모양을 바꾸는 판을 낼 때는
 예전 코드가 새 자료를 읽을 수 있는지 tests/back.py로 먼저 확인한다."""
-import sys,re,subprocess,datetime,pathlib,shutil,tempfile
+import os,sys,re,subprocess,datetime,pathlib,shutil,tempfile
 R=pathlib.Path(__file__).resolve().parent
 KEEP=['release.py','판기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
+OLD={'v2026-12-26': '863efa62cc97', 'v2026-12-26.2': '10c27b796e03', 'v2026-12-26.3': '2e2bd4d90a92', 'v2026-12-26.4': '16a0838a900c', 'v2026-12-26.5': '33072f854774', 'v2026-12-26.6': '8cd69473e3d6', 'v2026-12-26.7': 'f6a28f464d1e'}  # 이름표를 붙이기 시작하기 전의 판
 def git(*a,ok=True):
     r=subprocess.run(['git','-c','core.quotepath=off',*a],cwd=R,capture_output=True,text=True)
     if ok and r.returncode:sys.exit(f'git {" ".join(a)}: {r.stderr.strip()}')
     return r.stdout.strip()
 tags=lambda:[t for t in git('tag','--list','v*','--sort=creatordate','--merged','HEAD').split('\n')if t]
+def revive():
+    """이름표가 저장소에 없거나 새로 받은 사본에 빠졌으면 되살린다: 새판 커밋의 제목이 'v날짜 …'이다"""
+    have=set(git('tag').split());L=dict(OLD)
+    for l in git('log','--format=%H %s').split('\n'):
+        h,_,m=l.partition(' ');r=re.match(r'(v\d{4}-\d\d-\d\d(?:\.\d+)?) ',m)
+        if r:L[r[1]]=h
+    for t,h in L.items():
+        if t in have or git('cat-file','-t',h,ok=False)!='commit':continue
+        r=subprocess.run(['git','tag','-a',t,h,'-m',re.sub(r'^v\S+ ','',git('show','-s','--format=%s',h))],cwd=R,env={**os.environ,'GIT_COMMITTER_DATE':git('show','-s','--format=%cI',h)},capture_output=True,text=True)
+        if r.returncode:sys.exit(r.stderr)
 def note(line):
     p=R/'판기록.md';s=p.read_text(encoding='utf-8')if p.exists()else'# 판 기록\n\n새것이 위에 있다. `python3 release.py`가 적는다.\n\n';h,_,b=s.partition('적는다.\n\n');p.write_text(h+'적는다.\n\n'+line+'\n'+b,encoding='utf-8')
 def clean():
@@ -55,6 +66,7 @@ def take(to,out):
     finally:git('worktree','remove','--force',str(w))
 def main():
     a=sys.argv[1:]
+    if a:revive()
     if a[:1]==['새판']and len(a)==2:new(a[1])
     elif a[:1]==['되돌리기']and len(a)<3:back(*a[1:])
     elif a[:1]==['꺼내기']and len(a)==3:take(a[1],a[2])
