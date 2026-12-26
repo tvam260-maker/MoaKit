@@ -1,0 +1,49 @@
+/* 묻기: 문서는 위에 남기고 아래(넓은 화면에서는 오른쪽)에 문답 판을 연다 */
+:root{--askh:62dvh;--askw:420px}
+#ask,#askb,#askp{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#askb{background:var(--sky);border-color:var(--sky);color:var(--dark)}
+#askp{position:fixed;z-index:8;right:12px;bottom:76px;background:var(--sky);border-color:var(--sky);color:var(--dark);box-shadow:0 8px 24px #0006}
+#ask{position:fixed;z-index:30;left:0;right:0;bottom:0;height:var(--askh);display:flex;flex-direction:column;background:var(--bg);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -2px 10px #0004;overflow:hidden}
+#ask .ah{display:flex;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
+#ask .ah h2{flex:1;margin:0;font-size:17px;font-weight:600;white-space:nowrap}
+#ask .ah button{font-size:15px;font-weight:500;padding:0 11px}
+#askl{flex:1;overflow:auto;overscroll-behavior:contain;padding:12px 14px;overflow-wrap:anywhere;word-break:keep-all}
+#askl>.tips{display:flex;flex-wrap:wrap;gap:8px}#askl>.tips p{flex-basis:100%;margin:0;color:var(--sub);font-size:15px}
+#askl>.tips button{font-weight:400;font-size:15px;white-space:normal;text-align:left}
+#askl article+article{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#askl .q{margin:0;padding:10px 14px;border-radius:var(--r);background:var(--up);white-space:pre-wrap;font-weight:600}
+#askl .w{margin:4px 2px 10px;font-size:13px;color:var(--sub)}
+#askl .a{font-size:17px;line-height:1.7;-webkit-user-select:text;user-select:text}
+#askl .a>:first-child{margin-top:0}#askl .a p,#askl .a ul,#askl .a ol,#askl .a blockquote{margin:0 0 .7em}
+#askl .a h3{font-size:17px;margin:1em 0 .4em;color:var(--sky)}#askl .a ul,#askl .a ol{padding-left:1.4em}#askl .a li{margin-bottom:.25em}
+#askl .a blockquote{padding-left:12px;border-left:3px solid var(--line);color:var(--sub)}
+#askl .a pre{overflow-x:auto;padding:10px;background:var(--bar);border-radius:6px;font-size:14px}#askl .a code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+#askl .tb{overflow-x:auto;padding-bottom:1px;margin:0 0 .7em}#askl table{border-collapse:collapse;font-size:15px}#askl :is(td,th){border:1px solid var(--line);padding:5px 9px;text-align:left;min-width:4em}
+#askl .c{display:inline;min-height:0;min-width:0;padding:2px 7px;margin:0 1px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.5;color:var(--sky);white-space:normal}
+#askl .n{margin:0 0 8px;font-size:15px;color:#ffd9a6}
+#askl .r{display:flex;flex-wrap:wrap;gap:8px}#askl .r button{font-size:15px}
+#ask .af{padding:8px 12px 10px;border-top:1px solid var(--line);background:var(--bar);display:grid;gap:6px}
+#asks{display:flex;gap:6px;border:0;margin:0;padding:0}#asks button{flex:1;padding:0 4px;font-size:15px;white-space:normal;line-height:1.2}
+#askpart{width:100%;min-width:0;height:44px;font:inherit;font-size:15px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}
+#askn{margin:0;font-size:14px;line-height:1.4;color:#ffd9a6;word-break:keep-all;overflow-wrap:anywhere}
+#ask .ai{display:flex;gap:8px;align-items:flex-end}
+#askq{flex:1;min-width:0;height:48px;max-height:120px;resize:none;font:inherit;line-height:1.4;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}
+#ask .an{display:flex;gap:8px;align-items:flex-end}#ask .an #askn{flex:1;min-width:0}#askcp{flex:none;font-size:15px;padding:0 11px;white-space:nowrap}
+#askgo,#askcp.go{min-height:48px;background:var(--sky);border-color:var(--sky);color:var(--dark)}
+#empty>#asknone{order:0;margin:0;color:#ffd9a6;font-weight:600}
+body.asking main{margin-bottom:var(--askh)}
+#ask.tall{height:100%;border-top:0;border-radius:0}
+@media(max-height:560px){#ask{height:100%;border-top:0;border-radius:0}body.asking main{margin-bottom:0}}
+@media(min-width:900px){#ask{left:auto;top:0;width:var(--askw);height:100%;border-top:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}#ask.tall{width:min(860px,100%)}body.asking{padding-right:var(--askw)}body.asking main{margin-bottom:0}}
+/* 답을 바로 받을 수 없을 때의 안내 */
+#asknone button{display:flex;margin:10px auto 0;font-size:15px}
+#needdlg p{margin:0 0 12px;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+#needdlg .nh{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}#needdlg .nh h2{flex:1;word-break:keep-all;margin:0;padding-top:8px}#needdlg .nh button{flex:none;width:auto;margin:0;padding:0 14px}#needdlg #needq{margin:0;color:var(--ink)}
+/* 자료 목록과 문답 판이 함께 뜨면 본문이 좁아지므로, 아주 넓은 창이 아니면 묻는 동안 목록을 숨긴다 */
+@media(max-width:1399px){.sided.asking{--side:0px}.sided.asking #side,.asking #sideb{display:none}}
+/* 그림으로 묻기 */
+.an:has(#askth:not([hidden])){flex-wrap:wrap;justify-content:space-between}#ask .an:has(#askth:not([hidden])) #askn{order:-1;flex:1 0 100%}
+@media(max-width:899px){body.asking[data-kind=video] #abar{display:none}}
+#asks button[hidden]{display:none}#askth{flex:none;display:flex;gap:4px;max-width:40%;overflow-x:auto}#askth[hidden]{display:none}#askth canvas{height:60px;width:auto;border:1px solid var(--line);border-radius:8px}
+#loop{position:fixed;z-index:31;touch-action:none;-webkit-user-select:none;user-select:none}#loop canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#loop .lb{position:absolute;left:12px;right:12px;bottom:16px;max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:20px;background:var(--bar);color:var(--ink);box-shadow:0 8px 24px #0008;font-size:15px;word-break:keep-all}#loop .lb span{flex:1}

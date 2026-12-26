@@ -23,3 +23,8 @@ jobs:
           sudo apt-get install -y fonts-noto-cjk
       - name: 브라우저에서 시험
         run: python3 tests/run.py
+      - name: 클로드에서 여는 판 시험
+        run: |
+          python3 build.py
+          python3 tests/run.py --판 kit
+          python3 tests/run.py --판 ask

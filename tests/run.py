@@ -1,13 +1,14 @@
 """브라우저로 앱을 실제로 열어 시험한다. 준비: pip install playwright && playwright install chromium
 python3 tests/run.py            전부
 python3 tests/run.py 낭독 옮기기   이름에 그 말이 든 것만
+python3 tests/run.py --판 ask     build.py로 만든 판을 시험한다(ask, kit, test)
 소리는 가짜 음성으로 시험한다. 실제 소리, 폰의 손동작, 실제 한글·워드에서 열리는지는 tests/점검표.md를 보고 사람이 확인한다"""
 import asyncio,sys,re,json,pathlib,tempfile,threading,http.server,functools,traceback
 from playwright.async_api import async_playwright
-R=pathlib.Path(__file__).resolve().parent.parent;F=R/'tests/files';TMP=pathlib.Path(tempfile.mkdtemp());ALL=[]
+R=pathlib.Path(__file__).resolve().parent.parent;F=R/'tests/files';ED=sys.argv.pop(sys.argv.index('--판')+1)if'--판'in sys.argv else'';ROOT=R/'_build'/ED if ED else R;TMP=pathlib.Path(tempfile.mkdtemp());ALL=[]
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
-SV=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(R)));threading.Thread(target=SV.serve_forever,daemon=True).start();U=f'http://localhost:{SV.server_port}/'
+SV=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(ROOT)));threading.Thread(target=SV.serve_forever,daemon=True).start();U=f'http://localhost:{SV.server_port}/'
 def test(f):ALL.append(f);return f
 def eq(a,b,m=''):assert a==b,f'{m} 기대 {b!r}, 실제 {a!r}'
 # 가짜 음성: 읽으라고 한 글을 SAID에 적는다
@@ -96,7 +97,9 @@ async def 낭독_위험한_목소리(a):
     WIN='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36';V="{name:'Microsoft Heami - Korean (Korean)',lang:'ko-KR',localService:true,default:true,voiceURI:'h'},{name:'Google 한국의',lang:'ko-KR',localService:false,voiceURI:'g'}"
     p=await a.new(init=[voice(v=V)],user_agent=WIN);await a.open(p,('r.md',MD));await p.click('#alb');await p.wait_for_timeout(700);eq(await p.evaluate('SAID.length'),0,'묻기 전에 부르지 않는다');await p.get_by_text('인터넷 음성 쓰기').click();await p.wait_for_function('SAID.length>0');eq(await p.evaluate('SAID[0][0]'),'g')
     WV='Mozilla/5.0 (Linux; Android 14; SM-S928N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36'
-    p=await a.new(init=[voice()],user_agent=WV);await a.open(p,('r.md',MD));eq([await p.locator('#alb').count(),await p.evaluate('SAID.length')],[0,0],'앱 속 화면')
+    p=await a.new(init=[voice()],user_agent=WV);await a.open(p,('r.md',MD));eq(await p.evaluate('SAID.length'),0,'앱 속 화면')
+    if ED in('ask','test'):await p.click('#alb');await p.wait_for_selector('#alno[open]',timeout=15000);eq(await p.evaluate('SAID.length'),0)
+    else:eq(await p.locator('#alb').count(),0,'앱 속 화면에는 단추가 없다')
 @test
 async def 낭독이_끊기면_잇는다(a):
     p=await a.new(init=[voice()]);await a.open(p,F/'long.pdf');await a.read(p);await p.locator('#alct button').nth(5).click();await p.wait_for_timeout(700);await p.reload();await p.wait_for_selector('#alcut');await p.locator('#alcut button').first.click();await p.wait_for_selector('#aldlg[open] .on',timeout=20000);assert'2쪽'in await p.inner_text('#alhd')
@@ -133,13 +136,28 @@ async def 저장_자료_지키기(a):
     p=await a.new(init=[ST,D],user_agent='Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101 Firefox/140.0');await p.wait_for_selector('#gnote');eq(await p.evaluate('ASK'),0,'파이어폭스는 눌렀을 때만')
 @test
 async def 인터넷_없이_열기(a):
+    if ED:return'건너뜀: 설치형에만 있다'
     p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.context.unroute_all();await p.context.set_offline(True);await p.reload();await p.wait_for_function('window.moaGuard',timeout=20000);await a.open(p,F/'long.pdf');await p.click('#home');await pair(a,p)
+@test
+async def 판마다_다른_기능(a):
+    want={'':'install move','kit':'newer move','ask':'askb move','test':'clsb move'}[ED].split();none={'':'newer askb clsb','kit':'askb clsb install','ask':'clsb newer install','test':'askb newer install'}[ED].split()
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);eq([i for i in want if not await p.locator('#'+i).count()],[],'있어야 할 것');eq([i for i in none if await p.locator('#'+i).count()],[],'없어야 할 것');eq(await p.evaluate("[!!window.MOA_AI,!!window.MOA_CLASSIC]"),[ED in('ask','test'),ED=='test'])
+        if ED=='ask':await a.open(p,('q.md',MD));await p.click('#askb');await p.wait_for_timeout(400);assert await p.evaluate("[...document.querySelectorAll('button')].some(x=>x.offsetParent&&/질문 복사|Copy question|Copy/.test(x.textContent))"),'질문 복사'
+        if ED=='test':
+            await p.click('#clsb')
+            for _ in range(80):
+                f=next((x for x in p.frames if'pair.html'in x.url),None)
+                if f and await f.locator('.cw').count():break
+                await p.wait_for_timeout(100)
+            eq(await f.locator('.cw').count()>1,True,'고전')
+        eq(p.context.err,[])
 @test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
         p=await a.new(l);await p.click('#help');await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
 async def main():
-    want=sys.argv[1:];fail=0
+    want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
         for f in ALL:
             if want and not any(w in f.__name__ for w in want):continue

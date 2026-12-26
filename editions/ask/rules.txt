@@ -1,0 +1,394 @@
+# 문답판: 공개판에 "묻기"와 클로드 번역, 클로드 음성을 넣는다
+& claude
+
+# 묻기가 질문 복사를 대신한다. ask.js와 ask.css는 files/에 있다
+! qcopy.js
+
+@ load.js
+- (()=>{const en=window.UILANG==='en',d=
++ window.MOA_AI=1;window.MOA_URL='https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i'; // 번역 대조에 클로드 번역을, 낭독에 클로드 음성을 보인다
++ (()=>{const en=window.UILANG==='en',d=
+
+- M=['app.js','qcopy.js'
++ M=['app.js','ask.js'
+
+- src="${(/^(qcopy|
++ src="${(/^(ask|
+
+- e.src=(/^(qcopy|
++ e.src=(/^(ask|
+
+# 그림, 동그라미, 동영상 장면을 잘라 주는 부분
+@ app.js en/app.js
+- $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
++< cap.js
++ $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
+
+@ app.js
+- 문서 표시 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요
++ PDF를 여는 부품을 받지 못했습니다. 인터넷을 확인한 뒤, 이 화면을 닫고 링크를 다시 여세요
+
+@ en/app.js
+- The document module could not be loaded. Check your internet connection and reload the page
++ Could not load the PDF module. Check your internet, then close this page and open the link again
+
+@ boot.js
+- ponent('모아킷MoaKit')+'&dis
++ ponent('모아킷 문답MoaKit Ask')+'&dis
+
+@ index.html wide.html
+- itle>모아킷(MoaKit)</title
++ itle>모아킷 문답(MoaKit Ask)</title
+
+- <meta name="claude:search" content="PDF, 한글(.hwp, .hwpx), Word(.docx),⋯ 파워포인트 뷰어, EPUB 전자책 리더, 사진·동영상 뷰어, 글자 인식(OCR), PDF reader.">
++ <meta name="claude:search" content="문서를 열어 놓고 그 내용을 클로드에게 물어보는 뷰어 앱. 문서 전체, 지금 보는 쪽, 고른 부분, 동그라미 친 그림 가운데 보낼 것을 고르고 보내기를 눌러야 전송되며, 되는 기기에서는 답을 소리로 듣는다. PDF, 한글(.hwp, .hwpx), Word, Excel, PowerPoint, 전자책(EPUB), MD, HTML과 그림, 동영상, 소리를 연다. 원본·읽기·반쪽보기, 검색, 형광펜, 글자 추출(OCR), 글자 고치기도 된다. 짙은 청록 바탕에 흰 종이, 살구빛 묻기 단추. PDF 질문, 문서 요약, AI 문서 도우미, 한글 뷰어, EPUB reader.">
+
+- /style></head><b
++ /style><link rel="stylesheet" href="ask.css"></head><b
+
+-   <button id="read
++   <button id="askb" aria-expanded="false" hidden>묻기</button><button id="read
+
+- qcb" hidden>질문 복사</button><button id="
+
+- #mdlg>button{margin-top:8px}
+- #qcp{position:fixed;z-index:8;right:12px;⋯cn{margin-top:12px;color:#ffd9a6}#qcd>button{margin-top:8px}
++ #mdlg>button{margin-top:8px}
+
+- AI에 물을 질문 복사
++ 이 글로 묻기
+
+- 소리와 글은 이 기기 밖으로 나가지 않습니다
++ 소리는 이 기기 밖으로 나가지 않습니다. 글은 ‘묻기’에서 ‘보내기’를 누를 때만, 고른 만큼 클로드로 전송됩니다
+
+- <small>MoaKit
++ 문답 <small>MoaKit Ask
+
+- 안에서만 처리되며 전송되지 않습니다
++ 안에서 열립니다. 문서 내용은 ‘묻기’에서 ‘보내기’를 누르거나 ‘번역 대조’에서 클로드 번역·구문 분석을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다
+
+- 내 기기에서 읽고 고치는 문서·전자책·미디어
++ 문서를 읽다가 클로드에게 바로 물어보는 뷰어
+
+- e">파일 열기</label>
++ e">파일 열기</label><p id="asknone" role="status" hidden></p>
+
+@ en/ui.js
+- AI에 물을 질문 복사":"Copy a question for AI
++ 이 글로 묻기":"Ask about this text
+
+- 소리와 글은 이 기기 밖으로 나가지 않습니다
++ 소리는 이 기기 밖으로 나가지 않습니다. 글은 ‘묻기’에서 ‘보내기’를 누를 때만, 고른 만큼 클로드로 전송됩니다
+
+- sound and the text never leave this device
++ audio stays on this device. Text or pictures are sent to Claude only when you press Send in Ask, and only the part you chose
+
+- ":"MoaKit","내 기기에서 읽고 고치는 문서·전자책·미디어":"Read & edit docs, e-books & media on your device
++  문답":"MoaKit Ask","묻기":"Ask","문서를 읽다가 클로드에게 바로 물어보는 뷰어":"A viewer where you can ask Claude about what you are reading
+
+- 안에서만 처리되며 전송되지 않습니다
++ 안에서 열립니다. 문서 내용은 ‘묻기’에서 ‘보내기’를 누르거나 ‘번역 대조’에서 클로드 번역·구문 분석을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다
+
+- processed only on this device and are never uploaded
++ opened on this device. Text or pictures are sent to Claude only when you press Send in Ask, or Claude translation or syntax analysis in Compare translation, and only the part you chose
+
+- ='MoaKit';for(co
++ ='MoaKit Ask';for(co
+
+@ README.md
+- # 모아킷(MoaKit)
++ # 모아킷 문답(MoaKit Ask)
+
+- 내 기기에서 읽고 고치는 문서·전자책·미디어
++ 문서를 읽다가 클로드에게 바로 물어보는 뷰어
+
+- 뷰어입니다. 휴대폰과 PC의 브라우저에서 작동합니다
++ 뷰어 모아킷에 **묻기**를 더한 앱입니다. 클로드 앱이나 claude.ai에서 링크로 엽니다
+
+- - 파일은 이용자의 기기 안에서만 처리되며 어디로도 전송되지 않습니다. 다만 **소리로 읽기**에서 인터넷 음성을 직접 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
+- - 회원 가입, 로그인, 광고가 없습니다.
+- - 설치하면 인터넷 없이도 쓸 수 있습니다.
++ - 파일은 이용자의 기기 안에서 열립니다. **묻기**에서 **보내기**를 누르거나 번역 대조에서 클로드 번역·구문 분석을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다. **소리로 읽기**에서 인터넷 음성이나 클로드 음성을 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
++ - AI 기능은 클로드를 이용합니다. 링크를 받은 다른 사람도 클로드에 가입해(무료 회원도 됩니다) 이 앱을 자기 계정으로 복제하면 답을 바로 받습니다. [방법](#1-묻기)은 아래에 있습니다. 복제하지 않으면 **질문 복사**로 쓰던 AI의 대화창에 붙여 넣어 묻습니다.
++ - **보내기**로 물을 때마다 묻는 사람 본인의 클로드 사용 한도를 씁니다.
++ - 인터넷에 연결되어 있어야 합니다. 설치형은 없습니다.
+
+- **무단 복제·재배포를 금합니다. 포함된 공개 소프트웨어는 각 라이선스를 따릅니다.**
+- 
++ **무단 복제·재배포를 금합니다. 포함된 공개 소프트웨어는 각 라이선스를 따릅니다.**
++ 
++ 다만 이 앱을 본인의 클로드 계정으로 복제해 직접 쓰는 것은 괜찮습니다.
++ 
+
+- 1. [설치](#1-설치)
++ 1. [묻기](#1-묻기)
+
+- 인터넷 없이 쓰기](#2-인터넷-없이-쓰기
++ 전송되는 것](#2-전송되는-것
+
+- ## 1. 설치
++ ## 1. 묻기
+
+- 설치하지 않고 주소만 열어도 쓸 수 있습니다. 설치하면 홈 화면 아이콘, 공유 메뉴, 인터넷 없이 쓰기가 추가됩니다.
++ 1. 문서를 열고 메뉴 맨 앞의 **묻기**를 누릅니다. 문서 아래(PC에서는 오른쪽)에 문답 판이 열립니다.
++ 2. 보낼 범위를 고릅니다.
++    - **문서 전체**: 문서의 글자를 모두 보냅니다. 긴 책은 한 번에 보낼 수 없어 여러 부분으로 나뉘며, 목록에서 하나를 고릅니다.
++    - **지금 보는 쪽**: 화면에 보이는 쪽만 보냅니다. 엑셀은 시트, 전자책·MD·HTML은 장이나 제목 아래입니다.
++    - **고른 부분**: 본문을 길게 눌러 고른 글자만 보냅니다.
++ 3. 질문을 적고, 단추 위의 안내에서 보낼 범위와 글자 수를 확인한 뒤 **보내기**를 누릅니다. 처음에는 클로드가 허용할지 묻습니다.
+
+- **안드로이드(갤럭시 등)**
++ - PDF는 표를 행과 칸으로 나누고, 기호나 작은 그림으로 들어 있던 『 』와 「 」를 되살려 보냅니다. 되살리는 동안 기다리지 않고 보내면 글자만 갑니다.
++ - 답에 나오는 쪽 번호를 누르면 문서의 그 자리로 갑니다.
++ - 이어서 물으면 앞선 문답도 최근 6개까지 함께 보냅니다. **문답 지우기**를 누르면 새로 시작합니다.
++ - **듣기**: 답을 소리로 읽습니다. 되는 기기에서만 단추가 나옵니다. 클로드 휴대폰 앱에서는 나오지 않을 수 있습니다.
++ - **말로 묻기**: 질문 칸을 누르고 자판의 마이크로 말합니다.
++ - **그림과 사진**: **그림 전체**를 고르면 보고 있는 그림을 보내 묻습니다.
++ - **동그라미**: **동그라미**를 누르고 물을 곳에 선을 그리면, 그 부분을 크게 자른 그림과 선을 그려 넣은 전체 그림을 함께 보냅니다. 그림, 동영상 장면, 문서 속 그림과 PDF의 쪽에서 됩니다.
++ - **동영상**: **지금 장면**은 멈춘 화면 한 장을, **영상 전체**는 고른 간격으로 뽑은 장면 12개를 보냅니다. **구간 시작**과 **구간 끝**으로 반복 구간을 정하면 그 구간에서만 장면을 뽑습니다. 자막을 붙였으면 자막 글도 함께 보냅니다. 장면 사이의 일은 답하지 못하므로 긴 영상은 구간을 나누어 물으십시오.
++ - **스캔 문서**: 글자가 없는 PDF는 **지금 보는 쪽**을 고르면 그 쪽을 그림으로 보냅니다. **글자 추출**로 읽은 뒤 **이 글자로 묻기**를 눌러도 됩니다.
++ - **받아쓴 오디오**: 소리나 동영상을 열고 **텍스트**, **이 글로 묻기**를 차례로 누릅니다. **받아쓴 글 전체**나 **지금 듣는 부분**(앞뒤 1분)을 시각과 함께 보냅니다. 답에 나오는 시각을 누르면 그 자리부터 재생합니다. 반복 구간을 정하면 **지금 듣는 부분** 대신 그 구간의 글을 보냅니다. 클로드는 소리를 직접 듣지 못하므로, 글이 없는 소리에는 물을 수 없습니다.
+
+- 1. **Chrome**으로 이 앱의 주소를 엽니다. 카카오톡 안에서 열렸다면 주소를 복사해 Chrome에 붙여넣습니다.
+- 2. **앱으로 설치**를 누르고 안내를 따릅니다.
++ ### 내 계정으로 복제해 쓰기
+
+- 삼성 인터넷에서는 설치가 잘되지 않을 수 있으니 Chrome을 쓰십시오.
++ 공개 링크로 연 화면에서는 클로드에 로그인해도 **묻기**의 답과 **클로드로 번역**이 나오지 않습니다. 앱을 자기 계정으로 복제해 쓰십시오. 무료 회원도 됩니다.
+
+- **아이폰, 아이패드**
++ 1. claude.ai에 가입하거나 로그인하고 이 앱의 링크를 엽니다.
++ 2. 맨 위의 앱 제목을 누르고 **복제(Duplicate)**를 고릅니다.
++ 3. 자기 계정에 생긴 복제본을 엽니다.
+
+- 1. **Safari**로 주소를 엽니다.
+- 2. 공유 단추를 누르고 **홈 화면에 추가**를 고릅니다.
++ - 복제본은 본인의 클로드 사용 한도를 씁니다. 무료 회원은 한도가 작으니 1~2쪽씩 번역하고 **주요 용어**와 **구문 분석**을 끄면 오래 쓸 수 있습니다.
++ - 원래 앱이 고쳐져도 복제본은 바뀌지 않습니다. 새 기능을 쓰려면 다시 복제하십시오. 복제하기 전에 **작업 파일 저장**이나 **자료 옮기기**로 자료를 받아 두십시오.
++ - 복제 메뉴가 보이지 않으면 PC의 Chrome에서 여십시오.
+
+- **PC(윈도우, 맥)**
++ ### 질문 복사
+
+- 1. Chrome이나 Edge로 주소를 엽니다.
+- 2. **앱으로 설치**를 누릅니다.
++ 고른 범위의 글자와 질문을 한꺼번에 복사합니다. 클로드에 로그인하지 않은 사람도 쓸 수 있고, 클로드가 아닌 AI에도 붙여 넣을 수 있습니다.
+
+- **앱으로 설치** 단추가 없는 주소(claude.ai 링크 등)에서는 설치와 인터넷 없이 쓰기를 할 수 없습니다. Chrome 메뉴(⋮)의 **홈 화면에 추가**로 아이콘만 만들 수 있습니다.
++ 1. **묻기**를 열어 범위를 고르고 질문을 적습니다.
++ 2. **질문 복사**를 누릅니다.
++ 3. 쓰시는 AI의 대화창을 길게 눌러 붙여 넣고 보냅니다.
+
+- **새 판:** 첫 화면 아래에 지금 쓰는 판의 날짜가 나옵니다. 앱이 새 판을 받으면 안내가 나오며, **다시 열기**를 누르면 바뀝니다. 바로 확인하려면 **새 판 확인**을 누르십시오. 보관한 문서, 표시, 메모는 그대로 남습니다.
++ - 그림이나 동영상에서는 단추가 **그림 복사**로 바뀝니다. 그림만 복사되니 질문은 그 AI의 대화창에 적습니다.
++ - 답은 그 AI의 대화창에 나오며, 이 앱의 문답에는 남지 않습니다. 이어서 물을 때는 그 대화창에서 물으십시오.
++ - 붙여 넣은 글이 너무 길다고 하면 범위를 좁혀 다시 복사하십시오.
+
+- ## 2. 인터넷 없이 쓰기
++ **클로드의 답은 틀릴 수 있습니다.** 중요한 내용은 쪽 번호를 눌러 원문과 대조하십시오.
+
+- 1. 와이파이에 연결한 상태로 설치합니다.
+- 2. 홈 화면의 아이콘으로 앱을 엽니다. 필요한 파일을 자동으로 받습니다.
+- 3. 첫 화면에 **"인터넷 없이 쓸 준비가 되었습니다."**가 나올 때까지 앱을 닫지 않습니다.
++ ## 2. 전송되는 것
+
+- 도중에 끊기면 안내가 나옵니다. 인터넷에 연결한 뒤 그 안내를 누르면 빠진 것만 다시 받습니다.
++ **보내기**를 누를 때만 다음이 클로드로 전송됩니다.
+
+- 열려는 문서나 음악은 기기에 저장되어 있어야 합니다. 클라우드에만 있는 파일은 인터넷 없이 열 수 없습니다.
++ - 고른 범위의 글자 또는 그림(동영상은 뽑은 장면과 자막 글)
++ - 파일 이름
++ - 질문과 앞선 문답(최근 6개까지)
++ 
++ 번역 대조에서 **클로드로 번역**을 누르면 고른 쪽이나 붙여 넣은 원문이, 문단의 **구문 분석(클로드)**을 누르거나 원문·번역문의 일부를 골라 **구문 분석**·**해설**을 누르면 그 문단의 원문과 번역문이 전송됩니다.
++ 
++ **질문 복사**는 클립보드에 담기만 하고 전송하지 않습니다. 붙여 넣어 보내면 그 내용이 그 AI 서비스로 전송됩니다.
++ 
++ 보낼 그림은 **보내기** 위에 작게 보입니다. 파일 원본과 소리는 전송되지 않습니다. 다른 사람의 얼굴이나 개인 정보가 담긴 사진은 필요한 부분만 동그라미로 골라도 전체 그림이 함께 가니 주의하십시오. 읽기, 찾기, 글자 추출, 고치기 같은 다른 기능은 문서 내용을 보내지 않습니다. 남에게 보이면 안 되는 문서는 묻기 전에 범위를 확인하십시오.
+
+-   5. 그래도 안 되면 **파일 열기**에서 첫 파일을 길게 눌러 여러 개를 고릅니다. 똑같이 이어서 재생합니다.
+- - **지난 폴더 열기**: 설치한 앱의 첫 화면에 나옵니다. 직전에 연 폴더를 다시 고르지 않고 엽니다. 허용할지 묻는 창이 나오면 "방문할 때마다 허용"을 고르십시오. 이 단추가 없는 기기나 주소에서는 같은 폴더를 다시 고르면 듣던 곡부터 이어집니다.
++   5. 그래도 안 되면 **파일 열기**에서 첫 파일을 길게 눌러 여러 개를 고릅니다. 똑같이 이어서 재생합니다.
+
+- 에서 눌러 듣던 곡부터 바로 엽니다. 여러 목록을 보관할 수 있고 **지우기**로 지웁니다. 파일 크기만큼 저장 공간을 쓰니 여럿이 쓰는 기기에서는 조심하십시오.
++ 에서 눌러 듣던 곡부터 바로 엽니다. 여러 목록을 보관할 수 있고 **지우기**로 지웁니다. 파일 크기만큼 저장 공간을 쓰니 여럿이 쓰는 기기에서는 조심하십시오.
++ - **지난 폴더**: 같은 폴더를 다시 고르면 듣던 곡부터 이어집니다.
+
+- - **보관(문서)**: 문서를 보다가 메뉴의 **보관**을 누르면 사본을 브라우저 안에 저장합니다. 다음부터는 첫 화면의 **보관한 문서**에서 눌러 보던 자리로 바로 엽니다. 여러 개를 보관할 수 있고 **지우기**로 지웁니다. 원본을 고쳐도 보관한 사본은 바뀌지 않습니다.
+- - **공유로 열기(안드로이드, 설치한 경우)**: 카카오톡이나 파일 앱에서 **공유**를 누르고 "모아킷"을 고릅니다.
++ - **보관(문서)**: 문서를 보다가 메뉴의 **보관**을 누르면 사본을 브라우저 안에 저장합니다. 다음부터는 첫 화면의 **보관한 문서**에서 눌러 보던 자리로 바로 엽니다. 여러 개를 보관할 수 있고 **지우기**로 지웁니다. 원본을 고쳐도 보관한 사본은 바뀌지 않습니다.
+
+- - **사용법**: 첫 화면에서 이 설명서를 엽니다.
+- - **뒤로 가기**: 폰의 뒤로 가기를 누르면 앱이 닫히지 않고 한 단계씩 돌아갑니다. 예: 흐르는 글 → 오디오 → 첫 화면. 첫 화면에서 한 번 더 누르면 앱이 닫힙니다.
++ - **사용법**: 첫 화면에서 이 설명서를 엽니다.
+
+- - 파일을 연 뒤 메뉴의 **자료 목록**을 누르면 목록을 접고 폅니다.
++ - 파일을 연 뒤 메뉴의 **자료 목록**을 누르면 목록을 접고 폅니다.
++ - **묻기**를 연 동안에는 창의 폭이 아주 넓을 때(약 1400픽셀 이상)만 목록이 함께 나옵니다. 묻기를 닫으면 돌아옵니다.
++ - 폴더를 열거나 목록에서 파일을 눌러도 아무것도 전송되지 않습니다.
+
+- 설치한 앱에서는 시계가 있는 맨 윗줄이 남는 대신 Chrome의 안내 상자가 나오지 않습니다. 
+
+-  든 음성을 먼저 씁니다. 이때 글은 기기 밖으로 나가지 않습니다. 이름에 "(인터넷)"이 붙은 음성을 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
++  든 음성을 먼저 씁니다. 이때 글은 기기 밖으로 나가지 않습니다. 이름에 "(인터넷)"이 붙은 음성을 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
++ - **클로드 음성**: 이 앱을 자기 계정으로 복제해 쓰면 설정에서 고를 수 있습니다. 읽는 글이 클로드로 전송되며, 처음에 허락을 묻습니다.
+
+- 니다. 인터넷 음성을 고르거나
++ 니다. 인터넷 음성이나 클로드 음성을 고르거나
+
+- - 카카오톡 같은 앱 안에서 연 화면에서는 이 단추가 나오지 않습니다. Chrome이나 설치한 앱에서 여십시오.
++ - **클로드 휴대폰 앱에서는 소리가 나지 않을 수 있습니다.** 그때는 안내에 나오는 주소를 복사해 Chrome에서 여십시오.
+
+- - **텍스트 복사**: 문서 전체의 글자를 복사합니다.
+- - **질문 복사**: 문서 글과 질문을 한꺼번에 복사해 클로드 같은 AI의 대화창에 붙여 넣습니다. 아래에 따로 설명합니다.
++ - **텍스트 복사**: 문서 전체의 글자를 복사합니다.
+
+- 글자가 그림으로 들어 있는 스캔 문서는 검색과 복사가 되지 않습니다. [글자 추출](#8-글자-추출)을 쓰십시오.
+- 
+- ### 질⋯질문 복사**를 누릅니다.
+- - 받아쓴 오디오는 **텍스트** 창의 **AI에 물을 질문 복사**를 누릅니다.
++ 글자가 그림으로 들어 있는 스캔 문서는 검색과 복사가 되지 않습니다. [글자 추출](#8-글자-추출)을 쓰십시오.
+
+- **1단계: 텍스트 추출** (설치한 앱에서만 됩니다)
++ **1단계: 텍스트 추출**
++ 
++ 이 앱에서는 받아쓰기가 되지 않습니다. 아래 순서로 모아킷 설치형(tvam260-maker.github.io/MoaKit)에서 받아쓴 뒤 **자료 옮기기**로 가져오거나, **자막 파일 붙이기**로 자막을 붙이십시오. 소리 파일은 이 앱에서 다시 열어야 하며, 이름을 바꾸면 같은 파일로 알아보지 못합니다.
+
+- 소리와 글은 기기 밖으로 나가지 않습니다
++ 소리는 기기 밖으로 나가지 않으며, 글은 **보내기**를 누를 때만 고른 만큼 전송됩니다
+
+- 문서를 PDF로 (설치형)
++ 문서를 PDF로
+
+- 1. HWP, HWPX, DOCX를 열고 메뉴를 왼쪽으로 밀어 **PDF로 저장**을 누릅니다.
+- 2. 인쇄 창에서 프린터를 **PDF로 저장**으로 고르고 저장합니다. 용지는 문서와 같은 크기(보통 A4)로 고릅니다.
+- 
+- **원본** 화면의 모양대로 나오며 글자를 검색할 수 있습니다. 글꼴과 쪽이 나뉘는 자리는 한글·Word와 다를 수 있습니다. 한 쪽에 다 들어가지 않는 부분은 다음 쪽으로 이어집니다. claude.ai 링크에서는 인쇄가 막혀 있어 이 단추가 나오지 않습니다.
+- 
+- 제출하거나 인쇄하기 전에 원본과 나란히 놓고 확인하십시오.
++ 이 앱에서는 인쇄가 막혀 있어 할 수 없습니다. 모아킷 설치형을 쓰십시오.
+
+- 번역문이 없으면 이 앱에서는 번역할 수 없습니다. 클로드로 번역하고 구문 분석과 해설을 받는 기능은 따로 만든 [모아킷 문답](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i)에 있습니다. 클로드 무료 회원이면 쓸 수 있습니다.
++ ### 클로드로 번역과 구문 분석
+
+- 1. claude.ai에 가입하거나 로그인하고 모아킷 문답을 엽니다.
+- 2. 맨 위의 앱 제목을 누르고 **복제(Duplicate)**를 고릅니다. 처음 한 번만 하면 됩니다.
+- 3. 자기 계정에 생긴 복제본에서 씁니다. 본인의 클로드 사용 한도를 쓰며, 무료 회원은 한도가 작습니다.
++ 번역문이 없을 때 클로드가 초벌로 번역합니다. 공개 링크로 연 화면에서는 되지 않으니 앱을 자기 계정으로 복제해 쓰십시오.
++ 
++ 1. 원문 파일을 고르고 쪽을 적거나, 원문을 칸에 붙여 넣습니다. 한 번에 책 5쪽 안팎까지 됩니다.
++ 2. 번역할 언어를 고르고 **클로드로 번역**을 누릅니다. 처음에는 클로드가 허용할지 묻습니다.
++ 3. 번역문과 함께 **주요 용어 풀이** 10개쯤과 **난해한 구문 분석** 5개쯤이 나옵니다. 필요 없으면 **주요 용어**나 **구문 분석** 표시를 끄십시오. 그만큼 빨리 끝나고 사용량도 줄어듭니다. 주요 용어를 끄면 같은 말이 곳에 따라 다르게 옮겨질 수 있습니다.
++ 
++ - 문단 하나만 분석하려면 그 문단의 **⋯**에서 **구문 분석(클로드)**을 누릅니다.
++ - **고른 부분 묻기**: 원문이나 번역문에서 낱말이나 문장을 골라 화면 아래의 **구문 분석**이나 **해설**을 누릅니다. 폰에서는 길게 눌러 고릅니다. 번역문에서 고르면 그에 해당하는 원문을 찾아 함께 풀이합니다. 결과는 그 문단 아래에 붙고 작업과 함께 저장됩니다. 직접 올린 번역문을 대조할 때도 됩니다.
++ - 누를 때마다 본인의 클로드 사용 한도를 씁니다.
++ - 번역과 분석은 틀릴 수 있습니다. 한문의 끊어 읽기와 허사 풀이는 주석서와 대조하십시오.
+
+- - 텍스트 찍기의 사진과 글, 번역 대조의 하던 작업
++ - 텍스트 찍기의 사진과 글, 번역 대조의 하던 작업
++ - 문답(문서마다 최근 20개, 문서 30개까지)과 적다 만 질문
+
+- - 자막 글자 크기, 반복 방식, 글자 추출의 글자 종류
+- - 소리로 읽던 자리
++ - 자막 글자 크기, 반복 방식, 글자 추출의 글자 종류
+
+- . 소리로 읽는 동안에는 끊겼을 때 잇도록 문서 사본을 하나 두었다가, 읽기 화면을 닫으면 지웁니다
+
+- 그래도 브라우저의 쿠키
++ 브라우저의 쿠키
+
+- 폰을 바꾸거나 앱의 주소가 바뀔
++ 모아킷의 자료를 이 앱으로 가져오거나 폰을 바꿀
+
+- 새 폰이나 새 주소의 모아킷에서
++ 이 앱(또는 새 폰의 모아킷)에서
+
+- ·동영상은 표시해야 담습니다.
++ ·동영상은 표시해야 담습니다. 문답은 담지 않습니다.
+
+- | "앱으로 설치"가 되지 않음 | Chrome(아이폰은 Safari)에서 열었는지 확인합니다. |
++ | "이 화면에서는 답을 바로 받을 수 없습니다"가 나옴 | 공개 링크로 연 화면에서는 되지 않습니다. 앱을 자기 계정으로 복제해 쓰십시오. 만든 사람이라면 본인의 클로드 계정으로 로그인했는지 확인합니다. |
++ | "묻기"가 보이지 않음 | 문서를 열어야 나옵니다. 소리와 동영상에서는 **텍스트** 창의 **이 글로 묻기**를 씁니다. |
++ | 묻기를 허용하지 않아 막힘 | 앱을 닫았다가 다시 열고 **보내기**를 누른 뒤 허용합니다. |
++ | "사용 한도에 닿았습니다" | 본인 계정의 한도입니다. 풀린 뒤 다시 묻거나 더 좁은 범위를 보냅니다. |
+
+-  안이 아니라 Chrome이나 설치한 앱에서 엽니다. 휴대
++  안이 아니라 Chrome에서 엽니다. 휴대
+
+- 인터넷에 연결한 채 앱을 완전히 닫았다가 두 번쯤
++ 앱을 완전히 닫았다가
+
+@ README.en.md
+- # MoaKit
++ # MoaKit Ask
+
+- Read & edit docs, e-books & media on your device
++ A viewer where you can ask Claude about what you are reading
+
+- MoaKit opens P
++ MoaKit Ask opens P
+
+- It runs in the browser on phones and computers.
++ Open it from its link in the Claude app or on claude.ai.
+
+- - Your files are processed only on your device and are never uploaded. The one exception is **Read aloud** with an online voice that you choose yourself: the sentences being read go to the company that provides the voice.
+- - No sign-up, no login, no ads.
+- - Once installed, it works without internet.
++ - Files are opened on your device. Text or pictures are sent to Claude only when you press **Send** in **Ask**, or Claude translation or syntax analysis in **Compare translation**, and only the part you chose. **Read aloud** sends the sentences being read only if you choose an online voice or the Claude voice.
++ - On a public link, answers do not appear inside the app. With a Claude account, free ones included, you can make your own copy: sign in to claude.ai, open the link, press the app title at the top, choose **Duplicate**, and open the copy. The copy uses your own Claude limits and does not update when the original does. Without a copy, press **Copy question** and paste it into the AI chat you use.
++ - **Send** uses your own Claude usage limit.
++ - It needs an internet connection.
+
+- ibution are prohibited. The open-source software included here follows its own licences.**
++ ibution are prohibited. The open-source software included here follows its own licences.**
++ 
++ You may make a copy in your own Claude account for your own use.
+
+-  shows the list.
++  shows the list. While **Ask** is open, the list stays only if the window is very wide (about 1400 pixels or more). Listing or opening files sends nothing.
+
+-  The Back button of your phone goes back one step at a time, down to the home screen.
+
+- - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
+- - **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
++ - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
+
+- The button does not appear inside other apps such as KakaoTalk
++ In your own copy of this app you can also choose the Claude voice, which sends the text being read to Claude. The Claude phone app may have no sound: copy the address it shows and open it in Chrome
+
+- - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
+- - **Save as PDF** is only in the installed version. In the print window, choose "Save as PDF" as the printer.
++ - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
+
+- turns speech into text, in the installed version only.
++ shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaKit (tvam260-maker.github.io/MoaKit), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
+
+- This app does not translate. Translation, syntax analysis and explanat⋯es your own Claude limits, which are small on the free plan.
++ **Translate with Claude.** If you have no translation, choose the original and its pages, or paste the text (about 5 book pages at a time), pick a language and press **Translate with Claude**. About 10 key terms and an analysis of about 5 hard sentences are optional; turn them off to finish sooner. For one paragraph, use **⋯**, then **Analyse syntax (Claude)**. For a word or passage, select it in the original or the translation and press **Analyse syntax** or **Explain** at the bottom; a selection in the translation is explained together with the original it renders. The result is added under the paragraph, and that paragraph and its translation are sent to Claude. It does not work on a public link: make your own copy of the app first. It uses your Claude limits. Treat the results as a draft and check them against the original.
+
+- ## 9. Install
++ ## 9. Ask
+
+- - **Android and computers**: open the address in Chrome and press **Install app**.
+- - **iPhone**: open the address in Safari, then Share → **Add to Home Screen**.
++ 1. Open a document and press **Ask**, the first button in the menu.
++ 2. Choose what to send: **Whole document**, **This page** or **Selection** (press and hold the text to select). A long book is split into parts.
++ 3. Type a question, check the note above the button, and press **Send**. Claude asks for permission the first time.
+
+- Open the app once while online and wait for "Ready to use without internet."
+- 
+- **Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, press **Check for updates**. Your documents, highlights and notes are kept.
++ - When you press Send, the chosen text, the file name, your question and up to six earlier answers are sent to Claude. For pictures, the picture is sent in place of text. The original file and its sound are not sent.
++ - For PDF files, tables are sent as rows and cells, and Korean quotation marks stored as symbols or small pictures are restored.
++ - Press a page number in an answer to go there. **Listen** reads the answer aloud and appears only where it works.
++ - **Pictures**: choose **Whole picture**, or press **Draw a circle** and circle a part. The part and the whole picture with your line on it are both sent. This also works on video frames, pictures in documents and PDF pages.
++ - **Video**: **This frame** sends one picture. **Whole video** sends 12 frames taken at equal intervals, with subtitles if you attached them. Set A and Set B limit it to that part. Claude cannot see what happens between frames, and cannot listen to sound.
++ - For scanned PDFs, **This page** sends the page as a picture.
++ - Answers stay in this browser until you press **Clear**. They can be wrong, so check them against the page.
+
+@ README.md
+- **저장 보호**: 저장한 자료가 있으면
++ 모아킷과 저장 공간이 다릅니다. 모아킷에 보관한 문서는 아래의 **자료 옮기기**로 가져오십시오.
++ 
++ **저장 보호**: 저장한 자료가 있으면

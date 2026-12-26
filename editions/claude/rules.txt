@@ -1,0 +1,33 @@
+# 클로드 링크로 여는 판(링크판, 문답판, 시험판)에 모두 적용한다. 설치와 인터넷 없이 쓰기가 되지 않는 곳이다
+
+# 설치형에서만 쓰는 파일
+! sw.js pwa.js en/pwa.js upd.js rec.js rec.html manifest.webmanifest manifest-en.webmanifest .nojekyll
+
+@ index.html
+- <meta name="description" content="PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 내 기기에서 읽고 고치는 앱, 모아킷(MoaKit)">
+- <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172f38"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="모아킷">
+
+-   <button id="install" hidden>앱으로 설치</button><p id="hint" role="status" hidden></p><p id="off" role="status" style="font-weight:600" hidden></p>
+
+-  data-pwa="1"
+
+# 링크로 열면 부품을 받다 끊기는 일이 있어 한 번 더 받아 본다
+@ app.js en/app.js
+- .min.js')).then(
++ .min.js')).catch(()=>new Promise(r=>setTimeout(r,1200)).then(()=>import(at('lib/pdf.min.js')+'?r='+Date.now()))).then(
+
+# 설치로 저장 보호를 켤 수 없는 곳이다
+@ guard.js
+- 앱으로 설치하면 대개 켜집니다. 가끔 내보내 두십시오.
++ 이 화면은 설치할 수 없으니 가끔 내보내 두십시오.
+
+- Installing the app usually turns it on. Export now and then.
++ This page cannot be installed, so export now and then.
+
+@ README.md
+- 꺼져 있으면 앱으로 설치해 보십시오. 대개 켜집니다.
++ 링크로 여는 이 앱에서는 켜지지 않을 수 있습니다. 그때는 가끔 내보내 두십시오.
+
+@ README.en.md
+- installing the app usually turns this on.
++ in this linked version it may stay off, so export now and then.

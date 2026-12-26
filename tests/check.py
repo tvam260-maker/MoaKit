@@ -56,4 +56,9 @@ if shutil.which('node'):
         r=subprocess.run(['node','--check',t.name],capture_output=True,text=True)
         if r.returncode:bad.append(f'{p.relative_to(R)} 문법 오류: {r.stderr.splitlines()[-3:]}')
         pathlib.Path(t.name).unlink()
+# 6. 다른 판의 지시서가 지금 원본과 맞는다
+sys.path.insert(0,str(R));import build
+for e in sorted(p.name for p in(R/'editions').iterdir()if(p/'rules.txt').exists()and p.name!='claude'):
+    try:build.make(e)
+    except build.Bad as x:bad.append(str(x))
 print('\n'.join('✗ '+x for x in bad)or f'통과: 파일 {len(core)}개, 판 {v}');sys.exit(bool(bad))
