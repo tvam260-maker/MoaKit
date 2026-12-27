@@ -181,6 +181,14 @@ async def 자료_옮기기(a):
     q=await a.new();await q.click('#move');await q.set_input_files('#vfile',str(f));await q.wait_for_function("moaShelf.docs.length===1",timeout=15000);await q.wait_for_function("document.getElementById('vmsg').textContent.includes('가져왔습니다')");eq(await q.evaluate("moaPair.count()"),1,'번역 대조');eq(await q.evaluate("JSON.parse(localStorage.getItem('mark:시험'))[0].memo"),'메모')
     b=f.read_bytes();i=len(b)//3;await q.set_input_files('#vfile',str(mk('bad.zip',b[:i]+bytes([b[i]^255])+b[i+1:])));await q.wait_for_timeout(1200);assert not q.context.err
 @test
+async def 가져온_번역_대조가_덮어쓰지_않는다(a):
+    # 같은 작업을 두 기기에서 고친 뒤 가져오면 둘 다 남는다. 이름에 붙임표가 든 작업도 빠뜨리지 않는다
+    for l,tag in(('ko-KR','(가져온 것)'),('en-US','(imported)')):
+        p=await a.new(l);await pair(a,p);await p.evaluate('moaPair.home()')
+        r=await p.evaluate("""async()=>{const d=async()=>(await moaPair.dump()).list.map(x=>x.p),[a]=await d(),L=async p=>{const r=await moaPair.load([{p:structuredClone(p)}],{});return[r.n,r.same]},k=a.ord[0],
+          b=structuredClone(a);b.at=a.at+1000;b.S[k].t='다른 기기에서 고친 글';const o=[await L(a),await L(b),await L(b),await L({...b,at:a.at-1000}),await L({...a,id:'cl-x'})],W=await d();return[o,W.length,W.find(p=>p.id===a.id).S[k].t===a.S[k].t,W.filter(p=>p.S[k].t==='다른 기기에서 고친 글').map(p=>p.name.slice(a.name.length+1))]}""")
+        eq(r,[[[0,1],[1,0],[0,1],[0,1],[1,0]],3,True,[tag]]);eq(p.context.err,[])
+@test
 async def 저장_자료_지키기(a):
     ST="window.ASK=0;Object.defineProperty(navigator.storage,'persisted',{value:async()=>!!window.OKP});Object.defineProperty(navigator.storage,'persist',{value:async()=>{ASK++;return window.OKP=true}});"
     p=await a.new(init=[ST]);await p.wait_for_timeout(1800);eq(await p.evaluate('ASK'),0,'자료가 없으면 요청하지 않는다');eq(await p.locator('#gnote').count(),0)

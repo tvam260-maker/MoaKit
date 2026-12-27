@@ -26,6 +26,9 @@ if(!inWide&&window.moaShelf&&$('newnote')){
     // 뒤로 가기: 겹친 창, 대조 화면, 첫 화면의 차례로 하나씩 닫는다
     back(){try{if(f.contentWindow.pairApi.back())return}catch(e){console.error(e)}d.close()},count:async()=>(await works()).length,
     async dump(){const list=[],files=[];for(const p of await works()){const x=p.docx?await kv('readonly',s=>s.get('d:'+p.id)):null,z=x&&`pair/${list.length+1}.docx`;if(x)files.push([z,new Blob([x])]);list.push({p,z})}return{list,files}},
-    async load(L,z){let n=0,same=0;const W=await works();for(const o of Array.isArray(L)?L:[]){const p=o?.p;if(!p||typeof p.id!=='string'||!/^[\w.]{1,60}$/.test(p.id)||!p.S||typeof p.S!=='object'||!['rows','memos','ord','eord'].every(k=>Array.isArray(p[k]))||!p.off)continue;
-      const y=W.find(w=>w.id===p.id);if(y&&y.at>=p.at){same++;continue}if(o.z)await z.get(o.z).then(b=>kv('readwrite',s=>s.put(b,'d:'+p.id))).catch(e=>{console.error(e);p.docx=false});await kv('readwrite',s=>s.put(p,'p:'+p.id));n++}return{n,same}}};
+    async load(L,z){let n=0,same=0;const W=await works();for(const o of Array.isArray(L)?L:[]){const p=o?.p;if(!p||typeof p.id!=='string'||!/^[\w.-]{1,60}$/.test(p.id)||!p.S||typeof p.S!=='object'||!['rows','memos','ord','eord'].every(k=>Array.isArray(p[k]))||!p.off)continue;
+      const y=W.find(w=>w.id===p.id);
+      // 이 기기의 작업은 덮어쓰지 않는다. 가져온 쪽이 더 새것이면 따로 둔다. 번호를 때에서 만들므로 같은 파일을 두 번 가져와도 하나만 생긴다
+      if(y){const c=(p.id+'.'+(+p.at||0).toString(36)).slice(-60);if(!(p.at>y.at)||W.some(w=>w.id===c)){same++;continue}p.id=c;p.name=(p.name||'')+T(' (가져온 것)',' (imported)')}
+      if(o.z)await z.get(o.z).then(b=>kv('readwrite',s=>s.put(b,'d:'+p.id))).catch(e=>{console.error(e);p.docx=false});await kv('readwrite',s=>s.put(p,'p:'+p.id));n++}return{n,same}}};
 }
