@@ -1698,11 +1698,12 @@ $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 // claude.ai 링크처럼 틀 안에 있을 때도 같다. 틀이 쌓은 기록도 브라우저의 뒤로 단추가 차례로 거친다
 if(!inWide){
   const shown=i=>!$(i).hidden,natFull=()=>!!document.fullscreenElement,oldDlg=!('CloseWatcher'in window);let depth=0,skip=false,again=false,warnT=0,t;
-  // 위에 있는 것부터: [열려 있나, 닫기]
-  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>document.body.classList.contains('asking'),()=>$('askb').click()],[()=>shown('mpop'),()=>$('mpop').hidden=true],
+  // 위에 있는 것부터: [열려 있나(여러 단계면 그 수), 닫기]
+  const L=[[()=>$('trdlg')?.open?window.moaPair.deep()+1:0,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>document.body.classList.contains('asking'),()=>$('askb').click()],[()=>shown('mpop'),()=>$('mpop').hidden=true],
     [()=>picking,()=>setPicking(false)],[()=>marking,()=>setMarking(false)],[()=>shown('sbar'),()=>showSubBar(false)],[()=>shown('fbar'),()=>$('find').click()],[()=>shown('flow'),()=>showFlow(false,true)],[()=>!!D&&!shown('ed')||shown('bar'),()=>$('home').click()],
     [()=>!!(Job||Get)&&Date.now()>warnT,()=>{warnT=Date.now()+4000;say("Transcription is running and stops if you close the app. Press Back again to close it.",'brief');setTimeout(sync,4100)}]];
-  const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.filter(x=>x[0]()).length+(oldDlg&&dlg()?1:0);
+  const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.reduce((a,x)=>{const v=x[0]();return a+(typeof v==='number'?v:v?1:0)},0)+(oldDlg&&dlg()&&dlg().id!=='trdlg'?1:0);
+  // 겹친 수만큼 기록을 미리 쌓는다. 뒤로 간 다음에 쌓으면 이용자가 누르지 않은 기록이라 크롬이 건너뛰어 앱이 닫힌다
   function sync(){
     clearTimeout(t);t=setTimeout(()=>{if(skip){again=true;return}const n=need();
       if(depth<n)while(depth<n)history.pushState({d:++depth},'');else if(depth>n){skip=true;history.go(n-depth);setTimeout(()=>{if(skip){skip=false;depth=history.state?.d||0;sync()}},1500)}},60);

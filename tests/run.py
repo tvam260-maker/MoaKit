@@ -510,6 +510,27 @@ def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 �
         n=n.encode('cp949');h=struct.pack('<HHHHHIIIHH',20,0,0,0,33,zlib.crc32(b),len(b),len(b),len(n),0);c+=b'PK\x01\x02'+struct.pack('<H',20)+h+struct.pack('<HHHII',0,0,0,0,len(o))+n;o+=b'PK\x03\x04'+h+n+b
     return o+c+b'PK\x05\x06'+struct.pack('<HHHHIIH',0,0,len(items),len(items),len(c),len(o),0)
 @test
+async def 뒤로_간_다음에_기록을_새로_쌓지_않는다(a):
+    # 뒤로 간 다음 쌓은 기록은 이용자가 누르지 않은 것이라 크롬이 건너뛰고 앱을 닫는다. 도구로는 건너뛰는 것까지 흉내 낼 수 없어, 단계마다 기록이 미리 쌓였는지 본다
+    p=await a.new();await p.evaluate("()=>{window.PUSH=0;const f=history.pushState.bind(history);history.pushState=(...x)=>{PUSH++;f(...x)}}");await p.click('#pairb')
+    for _ in range(80):
+        f=next((x for x in p.frames if'pair.html'in x.url),None)
+        if f and await f.evaluate('!!window.pairApi'):break
+        await p.wait_for_timeout(100)
+    d=lambda:p.evaluate("[history.state?.d||0,PUSH,document.getElementById('trdlg').open]")
+    A,B=str(mk('원.txt','One fine day.\n\nIt rained.\n')),str(mk('역.txt','어느 맑은 날.\n\n비가 왔다.\n')) # 다시 쓰면 브라우저가 고른 뒤에 바뀐 파일로 보고 읽지 않는다
+    async def work():
+        await f.set_input_files('#fsrc',A);await f.set_input_files('#ftr',B);await p.wait_for_timeout(200);await f.click('#start');await f.wait_for_function("!document.getElementById('work').hidden&&!!document.querySelector('.row')");await p.wait_for_timeout(400)
+    await work();eq(await d(),[2,2,True],'작업 화면');await p.go_back();await p.wait_for_timeout(500);eq(await d(),[1,2,True],'목록');assert not await f.is_visible('#work')
+    await p.go_back();await p.wait_for_timeout(500);eq(await d(),[0,2,False],'첫 화면')
+    # 화면의 단추로 닫으면 기록도 줄고, Esc로도 한 단계씩 돌아간다
+    await p.click('#pairb');await p.wait_for_timeout(400);await work();await f.click('#back');await p.wait_for_timeout(600);eq((await d())[0],1,'단추로 닫기')
+    await work();await p.keyboard.press('Escape');await p.wait_for_timeout(600);eq([(await d())[0],await f.is_visible('#work')],[1,False],'Esc');await f.click('h1');await p.keyboard.press('Escape');await p.wait_for_timeout(600);eq((await d())[::2],[0,False],'Esc로 닫기')
+    if ED=='test' and (ROOT/'lib/modern.json').exists():
+        await p.click('#modb');await f.click('.mnat button >> nth=0');await p.wait_for_timeout(500);eq((await d())[0],2,'나라');await f.locator('.cw:visible button.go').first.click();await f.wait_for_selector('.row');await p.wait_for_timeout(500);n=(await d())[1]
+        for k in(3,2,1):eq((await d())[0],k,'근대문학');await p.go_back();await p.wait_for_timeout(500)
+        eq(await d(),[0,n,False],'근대문학에서 첫 화면')
+@test
 async def 틀_안에서도_뒤로_가기가_한_단계씩_돌아간다(a):
     # claude.ai 링크처럼 다른 주소의 틀 안에 넣는다. 도구의 go_back은 새로 읽지 않는 이동을 기다리다 멈추므로 기록을 직접 옮긴다
     V=U.replace('localhost','127.0.0.1');p=await a.new();c=p.context;await c.route(lambda u:u.startswith(V),lambda r:r.continue_())

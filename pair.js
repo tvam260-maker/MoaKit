@@ -357,4 +357,5 @@ shelf();kept();
 $('leave').hidden=!HOST;$('leave').addEventListener('click',()=>HOST.moaPair.close());
 const goBack=()=>{const g=[...document.querySelectorAll('dialog[open]')].at(-1);if(g){g.close();return true}if(P){$('back').click();return true}return false};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&HOST&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!goBack())HOST.moaPair.close()});
-window.pairApi={back:goBack,set(side,f){if(P)$('back').click();chosen(side,f)},shown(){if(!P){shelf();kept()}if(!sample)aiJoin()}};
+// deep: 뒤로 가기를 몇 번 눌러야 이 화면의 맨 앞까지 오나. goBack이 하는 일과 같아야 한다
+window.pairApi={deep:()=>document.querySelectorAll('dialog[open]').length+(P?1:0),back:goBack,set(side,f){if(P)$('back').click();chosen(side,f)},shown(){if(!P){shelf();kept()}if(!sample)aiJoin()}};
