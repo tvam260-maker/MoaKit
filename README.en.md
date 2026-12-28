@@ -23,12 +23,12 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 |---|---|
 | Documents | PDF, HWP, HWPX, DOCX, XLSX, PPTX, CSV, MD, HTML, TXT |
 | E-books | EPUB |
-| Pictures | JPG, PNG, GIF, WebP, BMP, SVG, HEIC, TIFF and more |
+| Pictures | JPG, PNG, GIF, WebP, BMP, SVG, HEIC, TIFF and more, or a ZIP or CBZ of pictures |
 | Video | MP4, MOV, WebM, MKV (depends on your device) |
 | Audio | MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, AIFF, AMR |
 | Subtitles | SMI, SRT, VTT, ASS |
 
-**ZIP files.** Open a ZIP to see a list of the documents inside, then press one to read it. **ZIP list** in the menu brings you back to the list. The list is gone when you close or reload the app, so **Keep** the documents you need often. Password-protected ZIP files and RAR, 7Z, ALZ and EGG cannot be opened.
+**ZIP files.** Open a ZIP to see a list of the documents inside, then press one to read it. **ZIP list** in the menu brings you back to the list. The list is gone when you close or reload the app, so **Keep** the documents you need often. Password-protected ZIP files and RAR, CBR, 7Z, ALZ and EGG cannot be opened. A ZIP or CBZ that holds only pictures, such as a comic or a scanned book, opens at once as one long book in file-name order (600 MB at most). If it also holds documents, press **View … pictures in a row** at the top of the list.
 
 **Library on a computer.** When the window is wide (about 1000 pixels or more), a file list appears on the left and the file you choose opens on the right. It does not appear on phones.
 
@@ -43,7 +43,7 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 Swipe the menu row sideways to see all buttons. Buttons that do not apply to a file are hidden.
 
 - **Reading** fits the text to your screen. **Original** shows the pages as they are. In a PDF, headings, lists, tables and pictures are rebuilt from where the letters and lines are. Swipe a wide table sideways. If a page looks wrong, use **Original**.
-- **Half page** splits a page that holds two pages side by side.
+- **Half page** splits a page that holds two pages side by side. If the right side comes first, as in old East Asian and Japanese books, press **Right side first**. It is remembered for each document.
 - **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back. The Back button of your phone goes back one step at a time, down to the home screen.
 - **Search kept documents**: type a word in **Search kept documents** on the home screen (the left panel on a PC) to search the text of every document you kept. Click a result to go to it. The first search takes longer because each document is read once. Scans, password-protected PDFs and documents you have not kept cannot be searched. The text stays on this device and is deleted with the kept copy.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.

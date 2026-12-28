@@ -53,7 +53,9 @@ function setZoom(z){
 /* ---------- 원본 쪽 그리기: 화면 근처 쪽만 그리고 멀어지면 지운다 ---------- */
 let rt,busy=-1;
 const later=()=>{clearTimeout(rt);rt=setTimeout(pump,180)};
-const io=new IntersectionObserver(es=>{for(const e of es){const p=V[e.target.dataset.i];if(!p||p.box!==e.target)continue;p.near=e.isIntersecting;if(!p.near)drop(p)}pump()},{root:main,rootMargin:'80% 0px'});
+const io=new IntersectionObserver(es=>{for(const e of es){const p=V[e.target.dataset.i];if(!p||p.box!==e.target)continue;p.near=e.isIntersecting;if(D?.lazy)hang(p);else if(!p.near)drop(p)}pump()},{root:main,rootMargin:'80% 0px'});
+// 그림이 많은 묶음(D.lazy): 멀어진 그림은 주소를 떼어 메모리를 돌려준다. 자리의 크기는 그대로라 화면이 움직이지 않는다
+function hang(p){const i=p.box.querySelector('img');if(!i)return;const u=D.urls[p.n-1];if(!p.near)i.removeAttribute('src');else if(i.getAttribute('src')!==u)i.src=u}
 function drop(p){if(!p.page)return;if(p.cv){p.cv.width=p.cv.height=0;p.cv=null}p.scale=0;p.tl=p.inner=null;p.box.replaceChildren()}
 const want=p=>Math.min(zoom*p.f*PX*Math.min(devicePixelRatio||1,3),Math.sqrt(12e6/(p.w/PX*p.vp.height)));
 // busy: 지금 그리고 있는 문서의 job. 그리던 PDF를 닫으면 그리기가 끝나지 않을 수 있어, 다른 문서는 그것을 기다리지 않는다
@@ -135,11 +137,13 @@ addEventListener('resize',placeWide);
 $('rot').addEventListener('click',()=>{if(inWide)host.viewer.closeWide();else if(isI()||isV()&&!D.snd)rotate();else if(D&&!isV())openWide()});
 // 영역 표시는 돌리기 전 좌표로 저장한다
 const spin=([x,y,w,h],a)=>a===90?[1-y-h,x,h,w]:a===180?[1-x-w,1-y-h,w,h]:a===270?[y,1-x-w,h,w]:[x,y,w,h],rotOf=n=>P[n-1]?.rot||0,seen=m=>spin(m.rect,rotOf(m.n));
+// 오른쪽 면부터 읽는 문서(고서, 일본 책): 문서의 지문을 적어 둔다
+const rights=()=>{try{const a=JSON.parse(store.get('rtl')||'[]');return Array.isArray(a)?a:[]}catch{return[]}},right=()=>!!D&&rights().includes(D.key);
 function layout(){
   io.disconnect();V.forEach(drop);
   // 가로로 긴 쪽이 있으면 그 쪽만 나누고(세로 표지는 그대로), 없으면 모든 쪽을 나눈다
   const wide=P.some(p=>p.w>p.h),x=isX(),cut=p=>mode==='half'&&(x?p.w>500:!wide||p.w>p.h),pdf=isPdf();
-  V=P.flatMap(p=>(cut(p)?[0,1]:[null]).map(k=>{
+  V=P.flatMap(p=>(cut(p)?right()?[1,0]:[0,1]:[null]).map(k=>{
     const W=p.w,mid=p.cut||W/2,w=k===null?W:k?W-mid:mid,box=el('div',pdf?'pg':'pg fl');
     if(!pdf){const inner=el('div','full-w');inner.append(k===null&&mode==='page'?p.node:p.node.cloneNode(true));box.append(inner);if(mode==='half'&&p.counters)box.style.counterSet=p.counters}
     return{n:p.n,inner:isI()?box.firstChild:null,page:p.page,vp:p.vp,h:p.h,k,w,W,x:k===1?mid:0,f:1,box,scale:0};
@@ -147,7 +151,7 @@ function layout(){
   // 반쪽보기에서는 크기가 다른 쪽도 모두 화면 폭을 채우게 맞춘다
   if(mode==='half'){const m=Math.max(...V.map(v=>v.w));V.forEach(v=>v.f=x?Math.min(m/v.w,m/(main.clientWidth-16)*1.4):m/v.w)}
   V.forEach(dress);
-  pages.replaceChildren(...V.map(v=>v.box));if(pdf)V.forEach(v=>io.observe(v.box));
+  pages.replaceChildren(...V.map(v=>v.box));if(pdf||D.lazy)V.forEach(v=>io.observe(v.box));
 }
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
@@ -300,13 +304,14 @@ async function decode(f,type){ // 브라우저가 못 여는 형식만 해독 �
   throw new Fail(type==='HEIC'?'이 HEIC 사진은 변환하지 못했습니다. 갤러리에서 JPEG로 저장하거나 공유한 뒤 여세요.':`이 ${type} 그림은 열 수 없습니다. 손상되었거나 이 브라우저가 지원하지 않는 형식입니다.`);
 }
 async function openImages(list){
-  const pages=[],urls=[],info=[];
+  const pages=[],urls=[],info=[],lazy=list.length>12;
   for(const [f,type] of list){
     let got;try{got=await decode(f,type)}catch(e){if(list.length===1){urls.forEach(u=>URL.revokeObjectURL(u));throw e}info.push([f.name,'열지 못함']);continue}
-    for(const {i,u} of got){urls.push(u);const W=i.naturalWidth||800,H=i.naturalHeight||600,k=Math.min(1,1600/Math.max(W,H)),n=el('div','im');n.append(i);n.style.width=W*k+'px';n.style.height=H*k+'px';pages.push({node:n,w:W*k,h:H*k,its:[],tc:Promise.resolve()});info.push([f.name,`${type}, ${W.toLocaleString()} × ${H.toLocaleString()}, ${mb(f.size)}`])}
+    if(lazy&&pages.length%10===0)say(`그림을 살펴보는 중… ${pages.length}/${list.length}`,true);
+    for(const {i,u} of got){urls.push(u);const W=i.naturalWidth||800,H=i.naturalHeight||600,k=Math.min(1,1600/Math.max(W,H)),n=el('div','im');if(lazy)i.removeAttribute('src');n.append(i);n.style.width=W*k+'px';n.style.height=H*k+'px';pages.push({node:n,w:W*k,h:H*k,its:[],tc:Promise.resolve()});info.push([f.name,`${type}, ${W.toLocaleString()} × ${H.toLocaleString()}, ${mb(f.size)}`])}
   }
   if(!pages.length)throw new Fail('고른 그림을 열지 못했습니다.');
-  return{kind:'image',urls,info,meta:{},pages,failed:info.filter(x=>x[1]==='열지 못함').length};
+  return{kind:'image',lazy,urls,info,meta:{},pages,failed:info.filter(x=>x[1]==='열지 못함').length};
 }
 async function openVideo(f,kind,type,alive=()=>true,reuse=null,pre=null){
   const tries=[f,new Blob([f],{type:type==='MKV'||type==='WebM'?'video/webm':type==='MOV'||type==='3GP'?'video/mp4':''})];let conv='',why;
@@ -651,7 +656,7 @@ function showDocs(){
 }
 async function openDoc(d){
   say('보관한 문서를 여는 중…',true);
-  try{const v=await idb('d'+d.id);if(!v)throw Error('없음');await open(v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m})));d.t=Date.now();saveDocs().catch(()=>{});showDocs()}
+  try{const v=await idb('d'+d.id);if(!v)throw Error('없음');const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m}));if(F.length>1&&/\.(zip|cbz)$/i.test(d.name))F[0].from=d.name;await open(F);d.t=Date.now();saveDocs().catch(()=>{});showDocs()}
   catch(e){console.error(e);docs=docs.filter(k=>k!==d);showDocs();saveDocs().catch(()=>{});say('보관한 문서가 지워졌습니다. 파일을 다시 고르세요.')}
 }
 $('dkeep').addEventListener('click',async()=>{
@@ -659,7 +664,7 @@ $('dkeep').addEventListener('click',async()=>{
   try{
     const e=await navigator.storage?.estimate?.().catch(()=>null);if(e?.quota&&e.quota-e.usage<size*1.05)throw new DOMException('','QuotaExceededError');
     navigator.storage?.persist?.().catch(()=>{});const v=[];for(const f of L)v.push({n:f.name,t:f.type,m:f.lastModified,b:new Blob([await f.arrayBuffer()],{type:f.type})});
-    await idb('d'+id,v);docs=[...(await idb('docs')||[]).filter(d=>d.id!==id),{id,name:L[0].name+(L.length>1?` 외 ${L.length-1}개`:''),size,t:Date.now()}];await saveDocs();say('보관했습니다. 다음부터는 첫 화면에서 보던 자리로 바로 열 수 있습니다.','brief');
+    await idb('d'+id,v);docs=[...(await idb('docs')||[]).filter(d=>d.id!==id),{id,name:L[0].from||L[0].name+(L.length>1?` 외 ${L.length-1}개`:''),size,t:Date.now()}];await saveDocs();say('보관했습니다. 다음부터는 첫 화면에서 보던 자리로 바로 열 수 있습니다.','brief');
   }catch(e){console.error(e);say(e?.name==='QuotaExceededError'?`저장 공간이 모자라 보관하지 못했습니다. ${mb(size)}가 필요합니다.`:'보관하지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}
   docBusy=false;showDocs();
 });
@@ -964,14 +969,19 @@ async function openDir(l,was){
   if(im.length)return open(im);say('이 폴더에는 재생할 소리나 동영상, 그림이 없습니다.');
 }
 
+// 그림 여러 장은 이름순(1, 2, 10)으로 놓는다. 고른 차례대로 보며 표시나 자리를 남긴 묶음은 쪽 번호가 어긋나지 않게 그 차례를 지킨다
+async function inOrder(K){
+  const O=new Intl.Collator('ko',{numeric:true}),L=[...K].sort((a,b)=>O.compare(pathOf(a[0]),pathOf(b[0])));if(L.every((x,i)=>x===K[i]))return K;
+  const key=await idOf(K.map(([x])=>[x]));return docs.some(d=>d.id===key)||posAll()[key]||store.get('mark:'+key)?K:L;
+}
 async function open(files,q){
   files=[...(files||[])];const given=files;const subs=files.filter(x=>Sub.isName(x.name));files=files.filter(x=>!subs.includes(x));
   if(subs.length&&!files.length)return isV()&&!D.snd?addSubs(subs):isV()?addText(subs[0]):say('자막 파일입니다. 오디오나 동영상과 함께 고르거나, 먼저 연 뒤 여세요.');
-  if(q?.dir)q={dir:true,at:q.at};const step=q&&!q.dir;let f=files[0],friends=[];if(!f)return;let media=null,more='',nq=null;
+  if(q?.dir)q={dir:true,at:q.at};const step=q&&!q.dir;let f=files[0],friends=[],order=given;if(!f)return;let media=null,more='',nq=null;
   try{
     const kinds=await Promise.all(files.map(async x=>[x,sniff(new Uint8Array(await x.slice(0,64).arrayBuffer()),x.name)]));
     const w=files.filter(x=>Web.typeOf(x.name));if(w.length===1&&files.length>1&&kinds.every(([x,k])=>x===w[0]||k?.[0]==='image'||/\.css$/i.test(x.name))){f=w[0];friends=files.filter(x=>x!==f);files=[f];kinds.splice(0,kinds.length,[f,null])}
-    if(kinds[0][1]){const pics=kinds.filter(k=>k[1]?.[0]==='image');media=kinds[0][1][0]==='image'?{pics:pics.map(([x,k])=>[x,k[1]])}:{v:[f,...kinds[0][1]]};more=media.pics?.length>1?` 외 ${media.pics.length-1}장`:'';
+    if(kinds[0][1]){let pics=kinds.filter(k=>k[1]?.[0]==='image');if(kinds[0][1][0]==='image'&&pics.length>1){pics=await inOrder(pics);f=pics[0][0];order=[...pics.map(k=>k[0]),...given.filter(x=>!pics.some(k=>k[0]===x))]}media=kinds[0][1][0]==='image'?{pics:pics.map(([x,k])=>[x,k[1]])}:{v:[f,...kinds[0][1]]};more=media.pics?.length>1?` 외 ${media.pics.length-1}장`:'';
       const au=kinds.filter(k=>['audio','video'].includes(k[1]?.[0]));if(kinds[0][1][0]!=='image'&&(au.length>1||q?.dir)){const O=new Intl.Collator('ko',{numeric:true});nq={list:au.map(([x,k])=>[x,...k]).sort((a,b)=>O.compare(a[0].webkitRelativePath||a[0].name,b[0].webkitRelativePath||b[0].name)),i:0,want:0,dir:!!q?.dir,subs};if(q?.at>0){const t=files[q.at],k=nq.list.findIndex(x=>x[0]===t);if(k>0)nq.i=nq.want=k}media.v=nq.list[nq.i];f=media.v[0]}
       const took=media.pics?.length||nq?.list.length||1;if(files.length>took)media.left=files.length-took}
     else if(files.length>1)media={doc:true,left:files.length-1};
@@ -984,7 +994,7 @@ async function open(files,q){
     else{buf=await f.arrayBuffer();b=new Uint8Array(buf);key=await digest(b);await new Promise(r=>setTimeout(r,30))}
     if(d);else if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,alive);
     else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
-    else if(b[0]===0x50&&b[1]===0x4B){d=await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서가 없습니다.');say('')}return}}
+    else if(b[0]===0x50&&b[1]===0x4B){d=await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서나 그림이 없습니다.');if(!$('msg').textContent.includes('꺼내'))say('')}return}}
     else if(/^(Rar!|7z\xbc\xaf|ALZ\x01|EGGA)/.test(String.fromCharCode(...b.subarray(0,4))))throw new Fail('압축파일은 ZIP만 열 수 있습니다. 파일 앱에서 압축을 푼 뒤 여세요.');
     else if(new TextDecoder('latin1').decode(b.subarray(0,19)).startsWith('HWP Document File V'))throw new Fail('한글 97 이전(3.x) 문서는 열 수 없습니다. 한글에서 HWPX로 다시 저장한 뒤 여세요.');
     else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
@@ -996,9 +1006,9 @@ async function open(files,q){
     full=null;text.replaceChildren();hits=[];cur=0;target=null;$('q').value='';$('hits').textContent='';
     $('css').replaceChildren(...(d.css||[]));pages.className=text.className=d.kind+(d.kind==='docx'?' docx-wrapper':'');
     if(d.kind==='docx')counters();
-    $('empty').hidden=true;$('bar').hidden=false;$('home').hidden=inWide;$('read').parentNode.scrollLeft=0;$('name').textContent=f.name+more;$('of').textContent='/ '+P.length;$('pg').max=P.length;$('nav').hidden=tabs();$('tab').hidden=!tabs();$('half').hidden=isE()&&!d.book.fixed;if(isE())$('tab').replaceChildren(...d.book.toc.map((x,i)=>{const o=el('option');o.value=i;o.textContent='\u2003'.repeat(Math.min(3,x.lv))+x.t;return o}));if(isX())$('tab').replaceChildren(...P.map(p=>{const o=el('option');o.value=p.n;o.textContent=p.name;return o}));
+    $('empty').hidden=true;$('bar').hidden=false;$('home').hidden=inWide;$('read').parentNode.scrollLeft=0;$('name').textContent=f.from||f.name+more;$('of').textContent='/ '+P.length;$('pg').max=P.length;$('nav').hidden=tabs();$('tab').hidden=!tabs();$('half').hidden=isE()&&!d.book.fixed;if(isE())$('tab').replaceChildren(...d.book.toc.map((x,i)=>{const o=el('option');o.value=i;o.textContent='\u2003'.repeat(Math.min(3,x.lv))+x.t;return o}));if(isX())$('tab').replaceChildren(...P.map(p=>{const o=el('option');o.value=p.n;o.textContent=p.name;return o}));
     d.key=key;loadMarks(key);dispatchEvent(new Event('moadoc'));$('chg').hidden=d.kind!=='docx';$('chg').setAttribute('aria-pressed',changes);
-    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=given;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(sb.length&&d.snd)await addText(sb[0],true);if(d.kind==='video'){if(!d.snd)innerSubs(d);loadText()}if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`종류가 다른 파일은 함께 열 수 없어 ${media.left}개는 열지 않았습니다.`,'brief');else if(d.failed)say(`그림 ${d.failed}장은 열지 못했습니다.`,'brief');
+    if(mode==='read'||d.kind==='video'||$('half').hidden)mode='page';document.body.dataset.kind=d.kind;$('rot').hidden=!inWide&&d.kind==='video'&&d.snd;source=order;if(marking)setMarking(true);setPicking(false);if(['image','video'].includes(d.kind)&&!$('fbar').hidden)$('find').click();fit=true;layout();show();main.scrollTop=0;place();say('');$('sub').hidden=!(d.kind==='video'&&!d.snd);showSubBar(false);tools();docBtn();$('edit').hidden=!editKind();$('conv').hidden=inWide||!['hwp','pdf'].includes(d.kind);$('topdf').hidden=inWide||!['hwp','docx'].includes(d.kind)||top!==self;$('dcut').hidden=inWide||!bindable()||P.length<2;$('djoin').hidden=inWide||!bindable();await resume(key,alive,Q&&(step||!Q.dir)&&d.media.duration<600);if(Q?.dir)keepDir();if(Q?.kept)trackTune();if(!alive())return;const base=x=>x.replace(/\.\w+$/,'').toLowerCase(),sb=Q?(Q.subs||[]).filter(x=>x.name.toLowerCase().startsWith(base(f.name)+'.')):subs;if(sb.length&&d.kind==='video'&&!d.snd){await addSubs(sb);showSubBar(!Q);if(!alive())return}if(sb.length&&d.snd)await addText(sb[0],true);if(d.kind==='video'){if(!d.snd)innerSubs(d);loadText()}if(q?.play)d.media.play().catch(()=>{});if(media?.left)say(`종류가 다른 파일은 함께 열 수 없어 ${media.left}개는 열지 않았습니다.`,'brief');else if(d.failed)say(`그림 ${d.failed}장은 열지 못했습니다.`,'brief');
   }catch(e){
     if(!alive())return;if(e?.message==='cancel')return say('');console.error(e);
     if(step&&Q){(Q.bad??=new Set()).add(q.i);const i=near(1);tools();if(q.play&&Q.list[i]&&!Q.bad.has(i))return playAt(i)}
@@ -1109,7 +1119,7 @@ $('pwx').addEventListener('click',()=>$('pwd').close());
 $('pwd').addEventListener('close',()=>{if(pwCb){pwCb=null;pwTask.cancelled=true;pwTask.destroy()}});
 
 /* ---------- 보기와 쪽 이동 ---------- */
-function show(){const r=mode==='read';$('read').setAttribute('aria-pressed',r);$('page').setAttribute('aria-pressed',mode==='page');$('half').setAttribute('aria-pressed',mode==='half');pages.hidden=r;text.hidden=!r;corp=null;setZoom(zoom);paintMarks()}
+function show(){const r=mode==='read';$('read').setAttribute('aria-pressed',r);$('page').setAttribute('aria-pressed',mode==='page');$('half').setAttribute('aria-pressed',mode==='half');$('rtl').hidden=mode!=='half'||isX();$('rtl').setAttribute('aria-pressed',right());pages.hidden=r;text.hidden=!r;corp=null;setZoom(zoom);paintMarks()}
 const list=()=>mode==='read'?P:V,node=p=>mode==='read'?p.sec:p.box;
 function here(){const A=list(),y=main.getBoundingClientRect().top+main.clientHeight*.35;let a=0,b=A.length-1;while(a<b){const m=a+b+1>>1;if(node(A[m]).getBoundingClientRect().top<=y)a=m;else b=m-1}return A[a].n}
 function toPage(n){n=Math.min(P.length,Math.max(1,n|0||1));main.scrollTop+=node((list().find(v=>v.n===n)||list()[0])).getBoundingClientRect().top-main.getBoundingClientRect().top-8;if(isX())main.scrollLeft=0;place()}
@@ -1198,6 +1208,7 @@ $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 /* ---------- 메뉴 ---------- */
 $('file').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';open(l)});
 $('read').addEventListener('click',()=>setMode('read'));$('page').addEventListener('click',()=>setMode('page'));$('half').addEventListener('click',()=>setMode('half'));
+$('rtl').addEventListener('click',async()=>{const k=D?.key;if(!k||mode!=='half')return;const n=here(),on=!right();store.set('rtl',JSON.stringify([...rights().filter(x=>x!==k),...(on?[k]:[])].slice(-200)));layout();show();toPage(n);pump();if($('q').value)search(false)});
 const mid=()=>{const r=main.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
 const step=k=>{const [x,y]=mid();zoomAt(zoom*k,anchor(x,y),x,y)};
 $('in').addEventListener('click',()=>step(1.15));$('out').addEventListener('click',()=>step(1/1.15));

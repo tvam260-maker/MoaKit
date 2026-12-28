@@ -87,6 +87,9 @@
   {
    "action": "./",
    "accept": {
+    "application/vnd.comicbook+zip": [
+     ".cbz"
+    ],
     "application/pdf": [
      ".pdf"
     ],

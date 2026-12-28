@@ -10,7 +10,7 @@ if(!inWide&&window.openFiles&&$('read')){
   hd.append(h,sum,q,msg);ft.append(up,x);d.append(hd,L,ft);document.body.append(d);
   const btn=el('button','',T('압축 목록','ZIP list'));btn.id='zbtn';btn.hidden=true;$('read').before(btn);
   const home=el('button');home.id='zback';home.hidden=true;document.querySelector('#empty>label[for=file]').after(home);
-  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|txt|zip)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
+  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|txt|zip|cbz)$/i,PIC=/\.(jpe?g|jfif|png|gif|webp|bmp|avif|hei[cf]|tiff?)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
   const mb=n=>n>=1<<20?(n/(1<<20)).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
   // 이름의 글자 방식을 적지 않은 압축파일: UTF-8이 아니면 한글 윈도(CP949), 일본어, 중국어 차례로 맞춰 본다
   const name=b=>{if(typeof b==='string')return b;for(const c of['utf-8','euc-kr','shift_jis','gb18030'])try{return new TextDecoder(c,{fatal:true}).decode(b)}catch{}return new TextDecoder('euc-kr').decode(b)};
@@ -22,26 +22,38 @@ if(!inWide&&window.openFiles&&$('read')){
     // 모두 한 폴더 아래에 있으면 그 폴더 이름은 되풀이하지 않는다
     let top=list.length?list[0].dir.split('/'):[];for(const o of list){const s=o.dir.split('/');let i=0;while(i<top.length&&s[i]===top[i])i++;top=top.slice(0,i)}
     const cut=top.join('/').length;for(const o of list)o.head=o.dir.slice(cut).replace(/^\//,'');
-    return{all,list,title,outer,q:'',y:0,seen:new Set()};
+    const pics=all.filter(o=>PIC.test(o.n)).sort((a,b)=>O.compare(a.p,b.p));
+    return{all,list,pics,title,outer,q:'',y:0,seen:new Set()};
   }
   function draw(){
     const b=box,w=b.q.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean),R=b.list.filter(o=>w.every(k=>o.p.toLowerCase().includes(k)));let head=null,ul;L.replaceChildren();
+    // 그림이 여러 장이면 책처럼 이어 볼 수 있다. 문서를 찾는 동안에는 감춘다
+    if(b.pics.length>1&&!w.length){const u=el('ul'),li=el('li'),g=el('button');g.type='button';g.id='zpics';g.append(el('span','',T(`그림 ${b.pics.length}장 이어 보기`,`View ${b.pics.length} pictures in a row`)),el('small','',mb(b.pics.reduce((a,o)=>a+o.size,0))));g.addEventListener('click',()=>view(b));li.append(g);u.append(li);L.append(u)}
     for(const o of R){
       if(!ul||o.head!==head){head=o.head;if(head)L.append(el('h3','',head));ul=el('ul');L.append(ul)}
       const li=el('li'),g=el('button'),on=cur&&cur.o===o&&window.moaMark?.file===cur.f;g.type='button';if(on){g.className='on';g.setAttribute('aria-current','true')}
       g.append(el('span','',o.n),el('small','',mb(o.size)+(on?T(' · 지금 보는 문서',' · open now'):b.seen.has(o)?T(' · 열어 봄',' · opened'):'')));g.addEventListener('click',()=>pick(o));li.append(g);ul.append(li)}
-    const left=b.all.length-b.list.length;h.textContent=b.title;
+    const left=b.all.length-b.list.length-(b.pics.length>1?b.pics.length:0);h.textContent=b.title;
     sum.textContent=(w.length?T(`문서 ${b.list.length}개 가운데 ${R.length}개`,`${R.length} of ${b.list.length} documents`):T(`문서 ${b.list.length}개`,`${b.list.length} document${b.list.length===1?'':'s'}`))+(left?T(`. 문서로 열 수 없는 파일 ${left}개는 뺐습니다.`,`. ${left} file${left===1?' that is':'s that are'} not a readable document left out.`):'');
     q.hidden=b.list.length<8;up.hidden=!b.outer;
   }
   function open(t=''){q.value=box.q;msg.textContent=t;draw();if(!d.open)d.showModal();h.focus({preventScroll:true});L.scrollTop=box.y;tick()}
+  // 그림만 꺼내 한 묶음으로 연다. 하나씩 꺼내어 한꺼번에 드는 메모리를 줄인다
+  async function view(b){
+    if(busy)return;busy=true;const tell=t=>{if(d.open)msg.textContent=t;else if(t){const m=$('msg');m.hidden=false;m.className='info';m.textContent=t}};
+    try{
+      if(b.pics.reduce((a,o)=>a+o.size,0)>600<<20)throw Error('big');
+      const F=[];for(const[i,o]of b.pics.entries()){if(i%10===0)tell(T(`그림을 꺼내는 중… ${i}/${b.pics.length}`,`Extracting pictures… ${i}/${b.pics.length}`));const f=new File([await o.e.async('blob')],o.n,{lastModified:+o.e.date||0});Object.defineProperty(f,'webkitRelativePath',{value:o.p});F.push(f)}
+      F[0].from=b.title;d.close();await window.openFiles(F);busy=false;if(window.moaMark?.file===F[0]&&b.list.length){cur={f:F[0],o:null,b};mark()}
+    }catch(e){busy=false;console.error(e);const t=e.message==='big'?T('그림이 너무 많아 한꺼번에 열 수 없습니다(600MB까지). 나누어 압축한 뒤 여세요.','Too many pictures to open at once (600 MB at most). Split the archive first.'):/encrypt/i.test(e.message)?T('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.','This ZIP is password-protected. Extract it with a file app first.'):T('그림을 꺼내지 못했습니다. 압축파일이 손상되었을 수 있습니다.','The pictures could not be extracted. The ZIP may be damaged.');tell(t);$('msg').className=''}
+  }
   async function pick(o){
     if(busy)return;busy=true;const b=box;b.y=L.scrollTop;msg.textContent=T('여는 중…','Opening…');
     try{
       if(o.size>MAX)throw Error('big');
       const F=async o=>new File([await o.e.async('uint8array')],o.n,{lastModified:+o.e.date||0});
       const f=await F(o);
-      if(/\.zip$/i.test(o.n)){const z=await window.JSZip.loadAsync(await f.arrayBuffer(),{decodeFileName:name}),n=make(z,o.n,b);if(!Object.keys(z.files).some(k=>/^Contents\/section\d+\.xml$/i.test(k))){if(!n.list.length)throw Error('none');box=n;b.seen.add(o);busy=false;return open()}}
+      if(/\.(zip|cbz)$/i.test(o.n)){const z=await window.JSZip.loadAsync(await f.arrayBuffer(),{decodeFileName:name}),n=make(z,o.n,b);if(!Object.keys(z.files).some(k=>/^Contents\/section\d+\.xml$/i.test(k))){if(!n.list.length&&n.pics.length){b.seen.add(o);busy=false;return view(n)}if(!n.list.length)throw Error('none');box=n;b.seen.add(o);busy=false;return open()}}
       // 웹 문서와 마크다운은 거기서 부르는 그림과 꾸밈 파일도 함께 넘긴다
       const more=[];if(/\.(md|markdown|mkd|mdown|x?html?)$/i.test(o.n)){let t=await f.text(),n=0;try{t+=decodeURI(t)}catch{t+=t.replace(/%20/g,' ')}
         const got=new Set();for(const k of b.all){if(!/\.(png|jpe?g|gif|webp|bmp|svg|css)$/i.test(k.n)||got.has(k.n)||o.dir&&!k.p.startsWith(o.dir+'/')&&!t.includes('../')||!t.includes(k.n)||(n+=k.size)>60<<20||more.length>=200)continue;got.add(k.n);more.push(await F(k))}}
@@ -56,5 +68,5 @@ if(!inWide&&window.openFiles&&$('read')){
   d.addEventListener('close',()=>{if(box)box.y=L.scrollTop||box.y;mark();tick()});
   q.addEventListener('input',()=>{if(/[\r\n]/.test(q.value)){q.value=q.value.replace(/[\r\n]+/g,'');q.blur()}box.q=q.value;msg.textContent='';draw();L.scrollTop=0});
   // app.js가 문서가 아닌 ZIP을 만나면 부른다. 열 문서가 없으면 false
-  window.moaZip={name,show(zip,f){const n=make(zip,f.name,null);if(!n.list.length)return false;box=n;open();mark();return true}};
+  window.moaZip={name,show(zip,f){const n=make(zip,f.name,null);if(!n.list.length){if(!n.pics.length)return false;box=null;view(n);mark();return true}box=n;open();mark();return true}};
 }

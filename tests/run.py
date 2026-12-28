@@ -513,7 +513,7 @@ async def 압축파일에서_문서를_골라_연다(a):
             await p.locator('#zlst button',has_text=n).click();await p.wait_for_function('n=>moa.state().key&&moa.state().name===n',arg=n,timeout=20000);await p.wait_for_timeout(300);assert k in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))"),n;await p.evaluate("document.getElementById('zbtn').click()");await p.wait_for_selector('#zdlg[open]')
         await p.locator('#zdlg footer button').last.click();eq(p.context.err,[])
     p=await a.new()
-    for n,b,w in(('빈.zip',oldzip([('a.png',b'x')]),'열 수 있는 문서가 없습니다'),('a.rar',b'Rar!\x1a\x07\x00'+bytes(60),'ZIP만 열 수 있습니다')):
+    for n,b,w in(('빈.zip',oldzip([('a.exe',b'x')]),'열 수 있는 문서나 그림이 없습니다'),('a.rar',b'Rar!\x1a\x07\x00'+bytes(60),'ZIP만 열 수 있습니다')):
         await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900);assert w in await p.inner_text('body'),n;eq(await p.evaluate('moa.state().key'),'',n)
     await a.open(p,F/'a.hwpx');await a.open(p,('t.xlsx',xlsx('<row r="1"><c r="A1" t="inlineStr"><is><t>표도 그대로</t></is></c></row>')));eq(p.context.err,[])
 @test
@@ -543,6 +543,42 @@ async def 고른_구절에_질문하고_답을_복사한다(a):
     assert'질문: 왜 비가 왔나?'in await f.inner_text('.syn');await f.get_by_role('button',name='복사',exact=True).click();await p.wait_for_timeout(200);c=await p.evaluate('CB');assert'고양이는 앉아 있다.'in c and'AI 답변'in c,c
     await f.get_by_role('button',name='다른 곳에 물을 글로 복사').click();await p.wait_for_timeout(200);c=await p.evaluate('CB');assert all(x in c for x in('근거를 들어 검토','It rained all day.','왜 비가 왔나?','고양이는 앉아 있다.')),c
     await p.wait_for_timeout(900);w=await p.evaluate("moaPair.dump().then(d=>d.list[0].p.syn.map(x=>x.q))");eq(w,['왜 비가 왔나?'],'작업과 함께 저장된다');eq(p.context.err,[])
+# ---- 그림 묶음(2026-12-28): 만화와 영인본처럼 그림이 든 ZIP, CBZ
+def png(w,h,c=(200,60,60),c2=None):  # 왼쪽 반은 c, 오른쪽 반은 c2
+    import zlib,struct
+    row=b'\0'+bytes(c)*(w//2)+bytes(c2 or c)*(w-w//2);k=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));return b'\x89PNG\r\n\x1a\n'+k(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+k(b'IDAT',zlib.compress(row*h))+k(b'IEND',b'')
+WID="[...document.querySelectorAll('#pages .im')].map(e=>Math.round(parseFloat(e.style.width)))"
+@test
+async def 그림만_든_압축은_이름순으로_이어_본다(a):
+    N=[10,2,1,11,3];items=[(f'만화 1권/{i}.png',png(300+i,400))for i in N]+[('만화 1권/ComicInfo.xml',b'<x/>'),('__MACOSX/만화 1권/._1.png',b'x')]
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await p.set_input_files('#file',str(mk('만화.cbz',oldzip(items))));await p.wait_for_function('moa.state().pages===5',timeout=20000);await p.wait_for_timeout(300);eq(await p.evaluate(WID),[301,302,303,310,311],'이름순');eq(await p.evaluate('moa.state().name'),'만화.cbz');assert not await p.is_visible('#msg'),await p.inner_text('#msg')
+        await p.click('#dkeep');await p.wait_for_function("moaShelf.docs.length===1");eq(await p.evaluate('moaShelf.docs[0].name'),'만화.cbz');await p.reload();await p.wait_for_function('window.moaShelf');await p.get_by_role('button',name='만화.cbz').first.click();await p.wait_for_function('moa.state().pages===5');eq(await p.evaluate(WID),[301,302,303,310,311],'보관한 뒤');eq(await p.evaluate('moa.state().name'),'만화.cbz');assert'보관됨'in await p.inner_text('#dkeep')or l!='ko-KR';eq(p.context.err,[])
+@test
+async def 문서와_그림이_섞인_압축은_목록에서_고른다(a):
+    p=await a.new();inner=oldzip([('b.png',png(320,400)),('a.png',png(310,400))]);await p.set_input_files('#file',str(mk('섞임.zip',oldzip([('글.md',MD.encode()),('사진/2.png',png(302,400)),('사진/1.png',png(301,400)),('속.cbz',inner)]))));await p.wait_for_selector('#zdlg[open]');t=await p.inner_text('#zdlg');assert'그림 2장 이어 보기'in t and'문서 2개'in t and'뺐습니다'not in t,t[:200]
+    await p.click('#zpics');await p.wait_for_function('moa.state().pages===2&&moa.state().name==="섞임.zip"');eq(await p.evaluate(WID),[301,302]);await p.evaluate("document.getElementById('zbtn').click()");await p.wait_for_selector('#zdlg[open]');await p.locator('#zlst button',has_text='속.cbz').click();await p.wait_for_function('moa.state().name==="속.cbz"');eq(await p.evaluate(WID),[310,320],'압축 속의 압축')
+    await a.open(p,('ok.md',MD));eq(p.context.err,[])
+    b=bytearray(oldzip([('1.png',png(301,400)),('2.png',png(302,400))]));b[60]^=255;await p.set_input_files('#file',str(mk('깨짐.zip',bytes(b))));await p.wait_for_timeout(1500);t=await p.inner_text('#msg');assert'못했습니다'in t or await p.evaluate('moa.state().pages')==2,t
+@test
+async def 표시를_남긴_그림_묶음은_차례를_지킨다(a):
+    p=await a.new();F=[str(mk(f'{i}.png',png(300+i,400)))for i in(3,1,2)];go=lambda:p.set_input_files('#file',F)
+    await go();await p.wait_for_function('moa.state().pages===3');eq(await p.evaluate(WID),[301,302,303],'처음에는 이름순')
+    import hashlib;h=hashlib.sha256()
+    for f in F:x=pathlib.Path(f);d=x.read_bytes();h.update(f'{x.name}|{len(d)}|'.encode()+d[:1<<20]+d[-(1<<16):])
+    await p.evaluate("k=>localStorage.setItem('mark:'+k,JSON.stringify([{id:'a',n:1,rect:[.1,.1,.2,.2]}]))",h.hexdigest()[:32]);await p.reload();await p.wait_for_function('window.moaGuard');await go();await p.wait_for_function('moa.state().pages===3');await p.wait_for_timeout(300);eq(await p.evaluate(WID),[303,301,302],'앞의 판에서 남긴 차례');eq(await p.evaluate('moaMark.list.length'),1)
+@test
+async def 그림이_많으면_근처의_것만_올린다(a):
+    p=await a.new();await p.set_input_files('#file',str(mk('많음.cbz',oldzip([(f'{i:03d}.png',png(300,900))for i in range(1,61)]))));await p.wait_for_function('moa.state().pages===60',timeout=30000);await p.wait_for_timeout(600);on="[...document.querySelectorAll('#pages .im img')].map((e,i)=>e.getAttribute('src')&&i+1).filter(Boolean)"
+    L=await p.evaluate(on);assert 1 in L and len(L)<8,L;await p.evaluate('moa.go(40)');await p.wait_for_timeout(700);L=await p.evaluate(on);assert 40 in L and 1 not in L and len(L)<10,L;eq(await p.evaluate('moa.state().here'),40);assert await p.evaluate("document.querySelectorAll('#pages .im img')[39].naturalWidth")==300
+    await p.click('#half');await p.wait_for_timeout(600);eq(await p.evaluate('moa.state().here'),40,'반쪽보기로 바꾸어도');L=await p.evaluate("[...document.querySelectorAll('#pages .im img')].filter(e=>e.naturalWidth).length");assert 0<L<16,L;eq(p.context.err,[])
+@test
+async def 반쪽보기를_오른쪽_면부터(a):
+    p=await a.new();f=str(mk('고서.zip',oldzip([(f'{i}.png',png(1000,700,(200,0,0),(0,0,200)))for i in(1,2)])));S="[...document.querySelectorAll('#pages .pg')].map(b=>{const r=b.getBoundingClientRect(),i=b.querySelector('.im').getBoundingClientRect();return i.left<r.left-5?'오':'왼'}).join('')"
+    async def go():await p.set_input_files('#file',f);await p.wait_for_function('moa.state().pages===2');await p.wait_for_timeout(300)
+    await go();assert not await p.is_visible('#rtl');await p.click('#half');await p.wait_for_timeout(300);eq(await p.evaluate(S),'왼오왼오');await p.click('#rtl');await p.wait_for_timeout(300);eq([await p.evaluate(S),await p.get_attribute('#rtl','aria-pressed')],['오왼오왼','true'])
+    await p.reload();await p.wait_for_function('window.moaGuard');await go();await p.click('#half');await p.wait_for_timeout(300);eq(await p.evaluate(S),'오왼오왼','문서마다 기억한다');await p.click('#rtl');await p.wait_for_timeout(300);eq(await p.evaluate(S),'왼오왼오');await p.click('#page');assert not await p.is_visible('#rtl');eq(p.context.err,[])
+    await a.open(p,F/'long.pdf');await p.click('#half');await p.click('#rtl');await p.wait_for_timeout(900);assert await p.evaluate("document.querySelectorAll('#pages canvas').length")>0,'PDF에서도 그려진다'
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
