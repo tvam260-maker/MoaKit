@@ -655,7 +655,7 @@ async function openTune(k){
 // 문서 보관: 원하는 문서의 사본을 이 브라우저 안에 두고 첫 화면에서 보던 자리로 바로 연다
 let docs=[],docBusy=false;
 const docId=()=>D&&!isV()&&mkey&&source&&source[0]?.name!=='사용법.md'?mkey.slice(5):'';
-function docBtn(){const i=docId(),b=$('dkeep');b.hidden=!i;const y=docs.some(d=>d.id===i);b.disabled=docBusy||y;b.textContent=docBusy?'보관하는 중…':y?'보관됨':'보관'}
+function docBtn(){const i=docId(),b=$('dkeep');b.hidden=!i;const y=docs.some(d=>d.id===i);b.disabled=docBusy||y;b.textContent=docBusy?'보관하는 중…':y?'보관됨':'앱에 보관'}
 const setDocs=async f=>{docs=await up('docs',f)};
 function showDocs(){
   docBtn();$('dbox').hidden=!docs.length;
@@ -1844,5 +1844,7 @@ const shots=async()=>{if(isV()){D.media.pause();const c=fromMedia(D.media);retur
 const keepFile=async f=>{const[l]=own([f]);await open([l]);const id=docId();if(!id)return false;if(!docs.some(d=>d.id===id)){$('dkeep').click();for(let i=0;i<100&&(docBusy||!docs.some(d=>d.id===id));i++)await new Promise(r=>setTimeout(r,60))}return docs.some(d=>d.id===id)};
 // 그림 파일을 연다. HEIC와 TIFF는 해독 모듈로 바꾼다
 const images=async f=>{const[l]=own([f]),t=sniff(new Uint8Array(await l.slice(0,64).arrayBuffer()),l.name);if(t?.[0]!=='image')throw Error('not image');try{return(await decode(l,t[1])).map(x=>x.i)}finally{say('')}};
+// 폴더에 저장(savedir.js)이 쓴다. files: 지금 보고 있는 것의 원본 파일
+window.moaSave={say,act,done(n){doneEd();dispatchEvent(new CustomEvent('moasaved',{detail:n}))},get files(){if(!D||source?.[0]?.name==='사용법.md'&&!isV())return[];return isV()?[Q?Q.list[Q.i][0]:D.file].filter(Boolean):source||[]}};
 window.moaShelf={images,joiner,shots,keep:keepFile,text:f=>fileText(own([f])[0]),get kind(){return isV()&&D.snd?'sound':D?.kind||''},read:shelfRead,open:shelfOpen,squeeze,idb,get docs(){return docs}};
 for(const i of['dlist','tlist'])new MutationObserver(()=>dispatchEvent(new Event('moaside'))).observe($(i),{childList:true});

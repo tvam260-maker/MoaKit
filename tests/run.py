@@ -643,6 +643,34 @@ async def 번역_대조를_저장하지_못하면_알린다(a):
         p=await a.new(l);fr=await pair(a,p);await p.wait_for_timeout(600)
         await fr.evaluate("()=>{document.getElementById('toast').hidden=true;const P=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){const r=P.apply(this,a);r.addEventListener('success',()=>this.transaction.abort());return r}}")
         await fr.locator('#mview').select_option('1');await p.wait_for_timeout(1200);assert not await fr.evaluate("document.getElementById('toast').hidden"),'알리지 않았다';assert w in await fr.inner_text('#toast')
+# ---- 폴더에 저장. 폴더 고르는 창은 자동으로 누를 수 없으므로 브라우저 안의 가짜 폴더를 내준다
+PICKDIR="window.PICK=0;window.showDirectoryPicker=async()=>{PICK++;if(window.NOPICK)throw new DOMException('','AbortError');return(await navigator.storage.getDirectory()).getDirectoryHandle('문서',{create:true})}"
+LS="async()=>{const o={},go=async(d,p)=>{for await(const[n,h]of d.entries())if(h.kind==='file')o[p+n]=(await(await h.getFile()).text()).slice(0,40);else await go(h,p+n+'/')};await go(await navigator.storage.getDirectory(),'');return o}"
+@test
+async def moa_폴더에_저장한다(a):
+    for l,ok,dup in(('ko-KR','저장했습니다','이미'),('en-US','Saved in','already')):
+        p=await a.new(l,init=[PICKDIR]);assert not await p.is_visible('#dsave');await a.open(p,('글.md','첫째'));await p.evaluate('window.NOPICK=1');await p.click('#dsave');await p.click('#dirgo');await p.wait_for_timeout(300);assert await p.inner_text('#dirmsg'),'고르지 않은 것을 알린다';await p.click('#dirno');eq(await p.evaluate(LS),{},'그만두면 만들지 않는다')
+        await p.evaluate('window.NOPICK=0');await p.click('#dsave');await p.click('#dirgo');await p.wait_for_function("w=>document.getElementById('msg').textContent.includes(w)",arg=ok);eq(await p.evaluate(LS),{'문서/moa/글.md':'첫째'})
+        await p.click('#dsave');await p.wait_for_function("w=>document.getElementById('msg').textContent.includes(w)",arg=dup);eq(await p.evaluate(LS),{'문서/moa/글.md':'첫째'},'같은 것은 다시 만들지 않는다')
+        await a.open(p,('글.md','둘째'));await p.click('#dsave');await p.wait_for_function("document.getElementById('msg').textContent.includes('(2)')");eq(await p.evaluate(LS),{'문서/moa/글.md':'첫째','문서/moa/글 (2).md':'둘째'},'덮어쓰지 않는다');eq(await p.evaluate('PICK'),2,'위치는 한 번만 고른다')
+        await p.reload();await p.wait_for_function('window.moaGuard');await a.open(p,('셋.md','셋째'));await p.evaluate("navigator.storage.getDirectory().then(r=>r.getDirectoryHandle('문서')).then(d=>d.removeEntry('moa',{recursive:true}))");await p.click('#dsave');await p.wait_for_function("w=>document.getElementById('msg').textContent.includes(w)",arg=ok);eq([await p.evaluate(LS),await p.evaluate('PICK')],[{'문서/moa/셋.md':'셋째'},0],'다시 열어도 기억하고 moa를 다시 만든다')
+        await p.evaluate("navigator.storage.getDirectory().then(r=>r.removeEntry('문서',{recursive:true}))");await p.click('#dsave');await p.wait_for_selector('#dirdlg[open]');assert await p.inner_text('#dirmsg'),'위치가 없어진 까닭을 알린다';await p.click('#dirgo');await p.wait_for_timeout(500);eq(await p.evaluate(LS),{'문서/moa/셋.md':'셋째'})
+        await p.click('#home');await p.click('#move');await p.wait_for_function("document.getElementById('dirnow').textContent.includes('moa')");eq(p.context.err,[])
+@test
+async def 폴더_저장에_실패하면_찌꺼기를_남기지_않고_알린다(a):
+    p=await a.new(init=[PICKDIR]);await a.open(p,('글.md','첫째'));await p.evaluate("()=>{const W=FileSystemWritableFileStream.prototype.write;window.W=W;FileSystemWritableFileStream.prototype.write=async()=>{throw new DOMException('','QuotaExceededError')}}")
+    await p.click('#dsave');await p.click('#dirgo');await p.wait_for_function("document.getElementById('msg').textContent.includes('공간이 모자라')");eq(await p.evaluate(LS),{});assert await p.is_enabled('#dsave')
+    await p.evaluate("()=>{FileSystemWritableFileStream.prototype.write=function(b){return W.call(this,b.slice(0,3))}}");await p.click('#dsave');await p.wait_for_function("document.getElementById('msg').textContent.includes('끝까지 저장되지')");eq(p.context.err,[])
+    # 고치던 내용은 저장한 것을 확인한 뒤에만 치운다
+    await p.evaluate("()=>{FileSystemWritableFileStream.prototype.write=async()=>{throw new DOMException('','QuotaExceededError')}}");A=twin('가.hwpx','가 문서');await a.open(p,A);await fix(p,'가를 고침');await p.locator('#elist>p').first.click();await p.wait_for_timeout(1500);assert(await p.evaluate(DB,'draft')or{}).get('n'),'초안';await p.click('#esave');await p.wait_for_selector('#fdlg[open]');await p.click('#fdir');await p.wait_for_function("document.getElementById('fmsg').textContent.includes('공간이 모자라')");await p.wait_for_timeout(300);assert(await p.evaluate(DB,'draft')or{}).get('n'),'실패했는데 고친 내용을 지웠다'
+    await p.evaluate("()=>{FileSystemWritableFileStream.prototype.write=W}");await p.click('#fdir');await p.wait_for_function("document.getElementById('fmsg').textContent.includes('moa 폴더에 저장했습니다')");await p.wait_for_timeout(300);assert not(await p.evaluate(DB,'draft')or{}).get('n'),'저장한 뒤에는 치운다';assert'문서/moa/가_수정.hwpx'in await p.evaluate(LS)
+@test
+async def 그림_묶음과_폴더에_쓸_수_없는_곳(a):
+    p=await a.new(init=[PICKDIR]);await p.set_input_files('#file',[str(mk(f'{i}.png',png(60,80,(200,0,0),(0,0,200))))for i in(1,2,3)]);await p.wait_for_function('moa.state().pages===3');await p.click('#dsave');await p.click('#dirgo');await p.wait_for_function("document.getElementById('msg').textContent.includes('3개를 저장')");eq(sorted(x.split('/')[-1]for x in await p.evaluate(LS)),['1.png','2.png','3.png'])
+    await p.click('#home');await sounds(p,'가','나');await p.click('#dsave');await p.wait_for_function("document.getElementById('msg').textContent.includes('가.wav')")
+    p=await a.new(init=["delete window.showDirectoryPicker"]);await a.open(p,('글.md','첫째'));eq(await p.inner_text('#dsave'),'파일로 저장');await p.click('#dsave');await p.wait_for_selector('#fdlg[open]');assert not await p.locator('#fdir').count()
+    async with p.expect_download()as d:await p.click('#fdown')
+    eq((await d.value).suggested_filename,'글.md');eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
