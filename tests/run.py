@@ -498,6 +498,51 @@ async def 넓은_표의_열을_버리지_않는다(a):
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
         p=await a.new(l);await p.click('#help');await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+# ---- 시험판에서 옮긴 것(2026-12-28): 압축파일과 TXT, 보이는 곳부터 낭독, 원문만 보기, 구절에 질문하기, 받은 답 복사
+def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 적고 UTF-8 표시를 하지 않은 ZIP
+    import struct,zlib
+    o=b'';c=b''
+    for n,b in items:
+        n=n.encode('cp949');h=struct.pack('<HHHHHIIIHH',20,0,0,0,33,zlib.crc32(b),len(b),len(b),len(n),0);c+=b'PK\x01\x02'+struct.pack('<H',20)+h+struct.pack('<HHHII',0,0,0,0,len(o))+n;o+=b'PK\x03\x04'+h+n+b
+    return o+c+b'PK\x05\x06'+struct.pack('<HHHHIIH',0,0,len(items),len(items),len(c),len(o),0)
+@test
+async def 압축파일에서_문서를_골라_연다(a):
+    for l,w in(('ko-KR','문서 3개'),('en-US','3 documents')):
+        p=await a.new(l);await p.set_input_files('#file',str(mk('묶음.zip',oldzip([('자료/첫째 글.txt','하나다.\n\n둘이다.\n'.encode()),('자료/둘째.md',MD.encode()),('자료/셋째.hwpx',(F/'a.hwpx').read_bytes()),('자료/그림.png',b'x')]))));await p.wait_for_selector('#zdlg[open]');t=await p.inner_text('#zdlg');assert w in t and'첫째 글.txt'in t,t[:200]
+        for n,k in(('첫째 글.txt','둘이다'),('셋째.hwpx','한글 시험')):
+            await p.locator('#zlst button',has_text=n).click();await p.wait_for_function('n=>moa.state().key&&moa.state().name===n',arg=n,timeout=20000);await p.wait_for_timeout(300);assert k in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))"),n;await p.evaluate("document.getElementById('zbtn').click()");await p.wait_for_selector('#zdlg[open]')
+        await p.locator('#zdlg footer button').last.click();eq(p.context.err,[])
+    p=await a.new()
+    for n,b,w in(('빈.zip',oldzip([('a.png',b'x')]),'열 수 있는 문서가 없습니다'),('a.rar',b'Rar!\x1a\x07\x00'+bytes(60),'ZIP만 열 수 있습니다')):
+        await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900);assert w in await p.inner_text('body'),n;eq(await p.evaluate('moa.state().key'),'',n)
+    await a.open(p,F/'a.hwpx');await a.open(p,('t.xlsx',xlsx('<row r="1"><c r="A1" t="inlineStr"><is><t>표도 그대로</t></is></c></row>')));eq(p.context.err,[])
+@test
+async def 텍스트_파일을_연다(a):
+    p=await a.new();await a.open(p,('글.txt','첫 줄이다.\r\n둘째 줄 <b>태그가 아니다</b>.\r\n\r\n# 제목이 아니다'.encode('cp949')));t=await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join('|'))");assert all(x in t for x in('첫 줄이다.','<b>태그가 아니다</b>','# 제목이 아니다')),t
+    await p.click('#dkeep');await p.wait_for_function("moaShelf.docs.length===1");await p.reload();await p.wait_for_function('window.moaShelf');await p.get_by_role('button',name='글.txt').first.click();await p.wait_for_function("moa.state().name==='글.txt'")
+@test
+async def 보이는_곳부터_읽고_읽던_곳에_돌아온다(a):
+    T='\n\n'.join(f'{i}번째 문단이다. '+'긴 글을 채운다. '*12 for i in range(1,41))
+    p=await a.new(init=[voice()]);await a.open(p,('긴.md',T));await a.read(p);eq((await p.evaluate('SAID[0][1]')),'1번째 문단이다.','맨 위에서는 처음부터');await p.evaluate('moaAloud.close()');await p.wait_for_timeout(300)
+    await p.evaluate("(()=>{const e=[...document.querySelectorAll('main p')].find(x=>x.textContent.startsWith('20번째')),m=document.getElementById('main');m.scrollTop+=e.getBoundingClientRect().top-m.getBoundingClientRect().top-8;SAID.length=0})()");await p.wait_for_timeout(400);await a.read(p);n=int(re.match(r'\d+',await p.evaluate('SAID[0][1]'))[0]);assert 19<=n<=21,('보이는 문단이 아니다',n)
+    await p.evaluate('SAID.length=0;MS=8');await p.locator('#alct button').nth(5).click();await p.wait_for_function("SAID.some(x=>x[1].startsWith('30번째'))||!moaAloud.on",timeout=20000);await p.evaluate('MS=60000');await p.wait_for_timeout(100);await p.evaluate('moaAloud.close()');await p.wait_for_timeout(500)
+    last=await p.evaluate("SAID.map(x=>x[1]).filter(x=>/^\\d+번째/.test(x)).at(-1)");assert await p.evaluate("""w=>{const m=document.getElementById('main').getBoundingClientRect(),r=[...document.querySelectorAll('main p')].find(x=>x.textContent.startsWith(w)).getBoundingClientRect();return r.bottom>m.top&&r.top<m.bottom}""",last),('읽던 곳이 보이지 않는다',last);eq(p.context.err,[])
+@test
+async def 원문만_보기(a):
+    for l,v in(('ko-KR','원문만 보기'),('en-US','Original only')):
+        p=await a.new(l,init=[voice()]);f=await pair(a,p);n=await f.locator('.row .tr').count();await f.select_option('#mview',label=v);eq([await f.locator('.row').count(),await f.locator('.row .tr').count()],[3,0],'번역을 접는다');await p.wait_for_timeout(500);await f.click('#loud');await p.wait_for_function('SAID.length>0');eq(await p.evaluate('SAID[0][1]'),'The cat sat.','원문을 읽는다');await p.evaluate('moaAloud.close()')
+        await f.select_option('#mview','');eq(await f.locator('.row .tr').count(),n,'되돌아온다');eq(p.context.err,[])
+@test
+async def 고른_구절에_질문하고_답을_복사한다(a):
+    AI="window.SENT=[];window.CB='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{(parent===window?window:parent).CB=t}}});if(parent===window)window.claude={use:async k=>k!=='sample'?null:Object.assign(async(t,o)=>{SENT.push(t);if(window.FAIL)throw{code:'rate_limited'};o?.onText?.({text:'답의 앞'});return{text:'고양이는 **앉아** 있다.'}},{json:async()=>[]})};"
+    p=await inframe(a,init=[AI]);f=await pair(a,p)
+    if ED not in('ask','test'):eq(await f.evaluate("[PIN('!!sample'),document.getElementById('pick').hidden]"),[False,True],'클로드가 없는 판에는 나오지 않는다');return
+    await f.evaluate("PIN(`(async()=>{sample=await link()})()`)");SEL="(()=>{const n=[...document.querySelectorAll('.row')][1].querySelector('.src p').firstChild,r=new Range();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r)})()"
+    await f.evaluate(SEL);await f.wait_for_selector('#pick:not([hidden])');await f.click('#pkask');await f.wait_for_selector('#dask[open]');assert'앞뒤 문단이 클로드로 전송됩니다'in await f.inner_text('#dask');await p.evaluate('window.FAIL=1');await f.fill('#taq','왜 비가 왔나?');await f.click('#asend');await p.wait_for_timeout(900);eq(await f.input_value('#taq'),'왜 비가 왔나?','답을 받지 못하면 질문이 남는다')
+    await p.evaluate('window.FAIL=0;SENT.length=0');await f.evaluate(SEL);await f.wait_for_selector('#pick:not([hidden])');await f.click('#pkask');await f.click('#asend');await f.wait_for_function("document.querySelector('.syn .com')?.textContent.includes('앉아 있다')");t=await p.evaluate('SENT[0]');assert all(x in t for x in('왜 비가 왔나?','The cat sat.','It rained all day.','We went home late.','온종일 비가 왔다.')),t[-600:]
+    assert'질문: 왜 비가 왔나?'in await f.inner_text('.syn');await f.get_by_role('button',name='복사',exact=True).click();await p.wait_for_timeout(200);c=await p.evaluate('CB');assert'고양이는 앉아 있다.'in c and'AI 답변'in c,c
+    await f.get_by_role('button',name='다른 곳에 물을 글로 복사').click();await p.wait_for_timeout(200);c=await p.evaluate('CB');assert all(x in c for x in('근거를 들어 검토','It rained all day.','왜 비가 왔나?','고양이는 앉아 있다.')),c
+    await p.wait_for_timeout(900);w=await p.evaluate("moaPair.dump().then(d=>d.list[0].p.syn.map(x=>x.q))");eq(w,['왜 비가 왔나?'],'작업과 함께 저장된다');eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:

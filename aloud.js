@@ -62,7 +62,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   }
 
   /* ---------- 음성 ---------- */
-  const TAG={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP',de:'de-DE',fr:'fr-FR',es:'es-ES',ru:'ru-RU',el:'el-GR'},LN={ko:T('한국어','Korean'),en:T('영어','English'),zh:T('중국어','Chinese'),ja:T('일본어','Japanese'),de:T('독일어','German'),fr:T('프랑스어','French'),es:T('스페인어','Spanish')};
+  const TAG={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP',de:'de-DE',fr:'fr-FR',es:'es-ES',ru:'ru-RU',el:'el-GR',da:'da-DK'},LN={ko:T('한국어','Korean'),en:T('영어','English'),zh:T('중국어','Chinese'),ja:T('일본어','Japanese'),de:T('독일어','German'),fr:T('프랑스어','French'),es:T('스페인어','Spanish'),la:T('라틴어','Latin'),da:T('덴마크어','Danish')};
   const voices=l=>(touched?SP.getVoices():[]).filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(l)),far=v=>v&&v.localService===false;
   // 기기 음성만 저절로 고른다. 인터넷 음성은 이용자가 목록에서 골랐을 때만 쓴다
   // 크롬이 윈도우의 Heami 음성을 부르다 화면이 꺼지는 일이 있어 저절로 고르지 않는다
@@ -104,7 +104,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
     const rt=el('b');rt.id='alrt';rt.setAttribute('role','status');const sp1=btn(T('느리게','Slower'),()=>rate(-.1),'sp'),sp2=btn(T('빠르게','Faster'),()=>rate(.1),'sp');se.append(sp1,rt,sp2,btn(T('글자 작게','Smaller text'),()=>size(-4)),btn(T('글자 크게','Larger text'),()=>size(4)),md,hs,vs,tl);for(const x of[rt])x.style.cssText='align-self:center;min-width:3.5em;text-align:center';
     const eg=el('select');eg.id='aleg';eg.setAttribute('aria-label',T('음성 종류','Voice type'));eg.addEventListener('change',()=>{const p=on;stop();O.eng=eg.value;if(eg.value==='d')O.bad=0;keep();fill();note();if(p)play()});
     se.append(btn(T('화면 끄기','Screen off'),()=>{sets(false);d.classList.add('dim');note()}),eg);d.append(h,ms,box,se,c,dk);document.body.append(d);gestures();
-    d.addEventListener('close',()=>{live=null;store('aloudlive',null);box1('readwrite',s=>s.delete('last')).catch(()=>{});const n=X?.units[u]?.n;save();stop();free();X?.end?.();const f=X?.onClose;X=null;L=[];d.classList.remove('dim');f?.(n)});
+    d.addEventListener('close',()=>{live=null;store('aloudlive',null);box1('readwrite',s=>s.delete('last')).catch(()=>{});const n=X?.units[u]?.n,q=X?.vis&&L[i]?spotNow():null;save();stop();free();X?.end?.();const f=X?.onClose;X=null;L=[];d.classList.remove('dim');f?.(n,q)});
     d.addEventListener('keydown',e=>{if(/^(SELECT|INPUT)$/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;const k={' ':()=>on?stop():play(),ArrowRight:()=>step(1),ArrowLeft:()=>step(-1),PageDown:()=>jump(1),PageUp:()=>jump(-1),'+':()=>size(4),'=':()=>size(4),'-':()=>size(-4)}[e.key];if(!k||e.key===' '&&e.target.tagName==='BUTTON')return;e.preventDefault();k()});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){awake();if(!byClaude()&&!SP.speaking&&!SP.pending)play()}});addEventListener('pagehide',()=>{save();if(live){live.end='load';store('aloudlive',live)}store('wakeprobe',0);hush()});
   }
@@ -131,7 +131,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   /* ---------- 읽기 ---------- */
   if(load('wakeprobe',0)){store('wakeprobe',0);store('wakebad',1)}
   const awake=async()=>{try{if(!lock&&!load('wakebad',0)){if(WV&&!load('wakeok',0)){store('wakeprobe',1);setTimeout(()=>{store('wakeprobe',0);store('wakeok',1)},4000)}const l=await navigator.wakeLock?.request('screen');if(!l)return;if(!on)return l.release();lock=l;l.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}},free=()=>{lock?.release().catch(()=>{});lock=null};
-  const save=()=>{if(!X?.key||!X.units[u])return;const p=load('aloudpos',{});p[X.key]={n:X.units[u].n,i,t:Date.now()};store('aloudpos',Object.fromEntries(Object.entries(p).sort((a,b)=>b[1].t-a[1].t).slice(0,60)))};
+  const save=()=>{if(!X?.key||!X.units[u])return;const p=load('aloudpos',{});p[X.key]={n:X.units[u].n,i,t:Date.now(),...(X.vis?{at:X.vis.pos||0}:{})};store('aloudpos',Object.fromEntries(Object.entries(p).sort((a,b)=>b[1].t-a[1].t).slice(0,60)))};
   function mark(){
     box.querySelector('.on')?.classList.remove('on');const s=box.querySelector(`[data-i="${i}"]`);if(!s)return;s.classList.add('on');const a=s.getBoundingClientRect(),b=box.getBoundingClientRect(),g=Math.min(b.height*.3,160);
     if(a.top<b.top+20||a.bottom>b.bottom-g)box.scrollBy({top:a.top-b.top-Math.min(b.height*.22,120),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
@@ -141,7 +141,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   async function turn(k,at=0){
     const me=X,g=++wait;if(!X||k<0||k>=X.units.length)return false;const x=X.units[k];
     if(!x.parts&&x.t==null){note(T(`${x.name}의 글자를 읽는 중…`,`Recognizing ${x.name}…`));try{await textOf(x)}catch(e){if(X===me&&g===wait){console.error(e);note(e?.message&&HG.test(e.message)?e.message:T('이 쪽의 글자를 읽지 못했습니다.','Could not read this page.'))}return false}if(X!==me||g!==wait)return false;note()}
-    const s=O.side||'k';L=x.parts?x.parts.filter(p=>s.includes(p.k)).sort((a,b)=>a.k<b.k?-1:1).flatMap(p=>sentences(p.t,p.k,p.lang)):sentences(x.t);u=k;i=at<0?Math.max(0,L.length-1):Math.min(at,Math.max(0,L.length-1));
+    const s=O.side||'k',has=x.parts?.some(p=>s.includes(p.k)&&p.t.trim());L=x.parts?x.parts.filter(p=>s.includes(p.k)||!has&&X.fall).sort((a,b)=>a.k<b.k?-1:1).flatMap(p=>sentences(p.t,p.k,p.lang)):sentences(x.t);u=k;i=at<0?Math.max(0,L.length-1):Math.min(at,Math.max(0,L.length-1));
     const w=el('div');let p;for(const[n,q]of L.entries()){if(q.br||!p){p=el('p');const l=tongue(q);p.lang=l;w.append(p)}const z=el('span','',q.t);z.dataset.i=n;p.append(z,' ')}if(!L.length)w.append(el('p','',T('(이 쪽에는 읽을 글이 없습니다)','(no text on this page)')));
     box.replaceChildren(w);box.scrollTop=0;pg.textContent=(x.name||T(x.n+'쪽','p. '+x.n))+(X.units.length>1?` / ${X.units.length}`:'');paint();mark();const y=X.units[k+1];if(y?.load&&y.t==null&&on)textOf(y).catch(()=>{});return true;
   }
@@ -209,7 +209,20 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   async function step(k){
     if(!X)return;const was=on;tok++;hush();if(i+k<0){if(!await turn(u-1,-1))i=0}else if(i+k>=L.length){if(!await turn(u+1,0))i=Math.max(0,L.length-1)}else i+=k;if(!X)return;mark();if(!mode&&(was||k))play();
   }
-  async function jump(k){if(!X)return;const was=on;tok++;hush();const ok=await turn(u+k,0);if(!X)return;if(mode){if(ok)mode==='a'&&ask1();return}if(ok||was)play()}
+  async function jump(k){if(!X)return;const was=on;tok++;hush();const ok=await turn(k<0&&!u?0:u+k,0);if(!X)return;if(mode){if(ok)mode==='a'&&ask1();return}if(ok||was)play()}
+
+  /* ---------- 화면에 보이는 곳 ---------- */
+  const bare=t=>t.replace(/[\s|\u200b\u00ad]/g,''),same=(a,b)=>!a&&!b||!!a&&!!b&&a.m===b.m&&a.n===b.n&&a.h===b.h&&a.k===b.k&&(a.k>=0?Math.abs(a.f-b.f)<.25:Math.abs(a.p-b.p)<.02);
+  // 화면의 첫 글이 든 문장을 찾는다. 찾지 못하면 그 쪽의 처음
+  function spotAt(v){
+    if(v.top)return[0,0];const K=X.units.map((x,k)=>[x,k]).filter(([x])=>x.s===v.s);if(!K.length){const k=X.units.findIndex(x=>x.s>=v.s);return k<0?null:[k,0]}
+    let z='';const at=K.map(([x])=>{const n=z.length;z+=bare(x.t||'');return n});let c=-1;for(const t of v.t){c=A.near(z,t,v.off);if(c>=0)break}if(c<0)return[K[0][1],0];
+    const j=at.findLastIndex(n=>n<=c),S=sentences(K[j][0].t);let n=at[j],k=0;for(;k<S.length-1;k++){n+=bare(S[k].t).length;if(n>c)break}return[K[j][1],k];
+  }
+  // 문단 안에서 화면에 보이는 첫 문장으로 간다. T: 원문과 번역문에서 화면에 보이는 첫 글
+  function seek(T){for(const t of T){let z='';const at=L.map(y=>{const n=z.length;z+=bare(y.t);return n}),c=t?A.near(z,bare(t).slice(0,30),0):-1;if(c>=0){i=at.findLastIndex(n=>n<=c);mark();return}}}
+  // 읽던 문장이 문서의 어디인지
+  function spotNow(){const x=X.units[u];let off=0;for(const y of X.units.slice(0,u))if(y.s===x.s)off+=bare(y.t||'').length;for(const y of L.slice(0,i))off+=bare(y.t).length;return{n:x.n,s:x.s,off,t:bare(L.slice(i,i+4).map(y=>y.t).join('')).slice(0,30)}}
 
   /* ---------- 열기 ---------- */
   // 클로드 앱 속 화면에서 음성이 하나도 없으면 글을 꺼내지 않고 여는 법만 알린다
@@ -228,7 +241,12 @@ X={units:[],...o,units:[]};const me=X;ti.textContent=o.name||'';pg.textContent='
     catch(e){if(X!==me)return;if(e?.message!=='empty')console.error(e);if(o.empty)return o.empty(me);return note(T('이 문서에는 읽을 글자가 없습니다.','There is no text to read here.'))}
     const all=X.units.slice(0,60).map(x=>x.t??(x.parts||[]).map(p=>p.t).join(' ')).join(' ').slice(0,20000),nl=all.replace(/[^\p{L}]/gu,'').length||1,smp=all.slice(0,6000).replace(/[\p{Script=Han}가-힣]/gu,'');if(smp.trim().length>40){const g=langOf(smp);latin=/^(en|de|fr|es)$/.test(g)?g:'en'}else latin='en';
     docl=(all.match(/[가-힣]/g)||[]).length/nl>.15?'ko':(all.match(/\p{Script=Han}/gu)||[]).length/nl>.4?'zh':nl<20?(en?'en':'ko'):latin;
-    step1(T('화면에 글 놓기','showing the text'));note();const p=o.key&&load('aloudpos',{})[o.key],w=typeof o.at==='function'?o.at():o.at??0;let k=X.units.findIndex(x=>x.n>=w);if(k<0)k=0;const same=p&&p.n===X.units[k].n;if(await turn(k,same?p.i:0)&&X===me){if(o.mute){look();return note(T('소리 없이 보는 중입니다.','Showing without sound.'))}if(!load('aloudtip',0)){store('aloudtip',1);note(T('글을 한 번 두드리면 멈추거나 계속하고, 두 번 두드리면 다음 문장, 길게 누르면 앞 문장입니다.','Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one.'),el('br'),btn(T('알겠습니다','OK'),()=>note()));ms.className='tip'}play()}
+    step1(T('화면에 글 놓기','showing the text'));note();const p=o.key&&load('aloudpos',{})[o.key],w=typeof o.at==='function'?o.at():o.at??0;let k=X.units.findIndex(x=>x.n>=w);if(k<0)k=0;let j=p&&p.n===X.units[k].n?p.i:0;
+    // 문서는 화면에 보이는 곳부터 읽는다. 지난번에 닫은 뒤 화면을 옮기지 않았으면 읽던 문장부터 잇는다
+    if(o.vis){const q=p&&'at'in p&&same(p.at,o.vis.pos)?X.units.findIndex(x=>x.n===p.n):-1,r=q>=0?[q,p.i]:spotAt(o.vis);if(r)[k,j]=r;else j=0}
+    // 번역 대조: 보고 있는 문단에 번역이 없으면 번역이 없는 문단은 원문으로 읽는다
+    const w1=X.units[k];X.fall=!!w1.parts&&!w1.parts.some(p=>(O.side||'k').includes(p.k)&&p.t.trim());
+    if(await turn(k,j)&&X===me&&(o.top&&seek(o.top),1)){if(o.mute){look();return note(T('소리 없이 보는 중입니다.','Showing without sound.'))}if(!load('aloudtip',0)){store('aloudtip',1);note(T('글을 한 번 두드리면 멈추거나 계속하고, 두 번 두드리면 다음 문장, 길게 누르면 앞 문장입니다.','Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one.'),el('br'),btn(T('알겠습니다','OK'),()=>note()));ms.className='tip'}play()}
   }
   window.moaAloud={open,close:()=>d?.close(),eum,get on(){return on}};
 
@@ -243,8 +261,8 @@ X={units:[],...o,units:[]};const me=X;ti.textContent=o.name||'';pg.textContent='
     r.append(btn(T('지우기','Dismiss'),()=>{w.remove();box1('readwrite',s=>s.delete('last')).catch(()=>{})}));w.append(r);$('empty').prepend(w);
   }
   function doc(from){
-    const s=A.state(),f=S?.now;open({name:s.name,key:s.key,file:f,at:from||s.here,onClose:n=>{if(n&&A.state().key===s.key&&n!==A.state().here)A.go(n)},
-      units:async()=>{const L=await A.all(),n=L.reduce((a,x)=>a+x.t.replace(/\s/g,'').length,0);return s.kind==='pdf'&&n<Math.max(20,L.length*15)?[]:L.map(x=>({n:x.n,name:A.pn(x.n)||T(x.n+'쪽','p. '+x.n),t:x.t}))},
+    const s=A.state(),f=S?.now;open({name:s.name,key:s.key,file:f,at:from||s.here,vis:from?null:A.visible?.(),onClose:(n,q)=>{if(!n||A.state().key!==s.key)return;if(!q){if(n!==A.state().here)A.go(n);return}A.reveal(q);const p=load('aloudpos',{});if(p[s.key]){p[s.key].at=A.visible()?.pos||0;store('aloudpos',p)}},
+      units:async()=>{const L=await A.all(),n=L.reduce((a,x)=>a+x.t.replace(/\s/g,'').length,0);return s.kind==='pdf'&&n<Math.max(20,L.length*15)?[]:L.map(x=>({n:x.n,s:x.s??x.n,name:A.pn(x.n)||T(x.n+'쪽','p. '+x.n),t:x.t}))},
       empty:s.kind==='pdf'&&f?()=>scan(s,f):null});
   }
   // 글자 정보가 없는 PDF: 쪽마다 글자를 읽어 내며 낭독한다. 듣는 동안 다음 쪽을 미리 읽는다

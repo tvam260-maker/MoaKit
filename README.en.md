@@ -21,12 +21,14 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 
 | Kind | Formats |
 |---|---|
-| Documents | PDF, HWP, HWPX, DOCX, XLSX, PPTX, CSV, MD, HTML |
+| Documents | PDF, HWP, HWPX, DOCX, XLSX, PPTX, CSV, MD, HTML, TXT |
 | E-books | EPUB |
 | Pictures | JPG, PNG, GIF, WebP, BMP, SVG, HEIC, TIFF and more |
 | Video | MP4, MOV, WebM, MKV (depends on your device) |
 | Audio | MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, AIFF, AMR |
 | Subtitles | SMI, SRT, VTT, ASS |
+
+**ZIP files.** Open a ZIP to see a list of the documents inside, then press one to read it. **ZIP list** in the menu brings you back to the list. The list is gone when you close or reload the app, so **Keep** the documents you need often. Password-protected ZIP files and RAR, 7Z, ALZ and EGG cannot be opened.
 
 **Library on a computer.** When the window is wide (about 1000 pixels or more), a file list appears on the left and the file you choose opens on the right. It does not appear on phones.
 
@@ -54,7 +56,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Scan text**: on the home screen, photograph a printed page or choose photos (HEIC too) and turn them into text. It reads Korean, English, simplified Chinese and Korean with traditional Chinese characters. Check the marked spots, then copy the text, keep it, or send it to **Compare translation**. For Chinese characters, type pinyin or the Korean reading to pick the right one. Chinese has many mistakes, and vertical text and handwriting are not read. Photos and text stay on your device.
 
 - **Home** at the top left returns to the first screen from a document, from **Read aloud** and from a comparison.
-- **Read aloud** speaks the text and shows it in large letters, starting from the page you are on. Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one. On a computer, use Space, ← and →. **Range** lets you tap the first and last sentence to read. **Settings** has speed, text size and voice, and **Screen off** makes the screen black while reading goes on. Scanned PDFs are recognized page by page and may be misread. The voices on your device are used first, and then nothing leaves the device. Voices marked "(online)" send the text to their provider. If a voice is missing, add it in the text-to-speech settings of your device and reopen the browser. Turning the screen off or switching apps can stop the reading: press **Resume** on the home screen. The button does not appear inside other apps such as KakaoTalk. In Chrome on Windows the Korean voice Heami can close the page, so it is not used by itself.
+- **Read aloud** speaks the text and shows it in large letters, starting from the first text visible on the screen. When you close it, the screen moves to where it stopped. To start from the beginning, scroll to the top first. Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one. On a computer, use Space, ← and →. **Range** lets you tap the first and last sentence to read. **Settings** has speed, text size and voice, and **Screen off** makes the screen black while reading goes on. Scanned PDFs are recognized page by page and may be misread. The voices on your device are used first, and then nothing leaves the device. Voices marked "(online)" send the text to their provider. If a voice is missing, add it in the text-to-speech settings of your device and reopen the browser. Turning the screen off or switching apps can stop the reading: press **Resume** on the home screen. The button does not appear inside other apps such as KakaoTalk. In Chrome on Windows the Korean voice Heami can close the page, so it is not used by itself.
 
 MoaKit remembers where you were in each file.
 
@@ -96,6 +98,7 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 - Choose the two files (PDF, DOCX, HWP, HWPX, EPUB, TXT, MD or HTML) and press **Pair them**. Footnotes in PDF and DOCX are paired too.
 - **to check** goes through the pairs that may be wrong. Use **⋯** beside a paragraph to add, move, split or set aside paragraphs, and **✎** to edit the translation (not for a DOCX translation; add a note instead).
+- **View** can show the **Original only**. **Read aloud** then reads only the original.
 - Search for a term to see how it was translated everywhere.
 - Saving gives a copy with your notes as Word comments if the translation is DOCX, or a two-column DOCX otherwise.
 - **Save work file** makes a `.json` file that only this app opens. Use it to continue on another device. Work is also kept in this browser. Text read from the last 8 PDFs is kept too, so choosing the same PDF again is quick. Deleting a comparison deletes its PDF text.

@@ -274,6 +274,7 @@ async function richer(){
 /* ---------- 열기 ---------- */
 // ---- 그림·동영상·소리
 const sniff=(b,name)=>{
+  if(/\.txt$/i.test(name))return null;
   const t=(a,z)=>String.fromCharCode(...b.subarray(a,z)),ext=(/\.(\w+)$/.exec(name)||[])[1]?.toLowerCase()||'';
   if(b[0]===0x89&&t(1,4)==='PNG')return['image','PNG'];if(b[0]===0xFF&&b[1]===0xD8)return['image','JPEG'];if(t(0,3)==='GIF')return['image','GIF'];if(t(0,2)==='BM'&&!/^(txt|md|markdown|html?)$/.test(ext))return['image','BMP'];
   if(t(0,4)==='RIFF')return t(8,12)==='WEBP'?['image','WebP']:t(8,12)==='WAVE'?['audio','WAV']:['video','AVI'];
@@ -983,11 +984,12 @@ async function open(files,q){
     else{buf=await f.arrayBuffer();b=new Uint8Array(buf);key=await digest(b);await new Promise(r=>setTimeout(r,30))}
     if(d);else if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,alive);
     else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
-    else if(b[0]===0x50&&b[1]===0x4B)d=await openZip(buf);
+    else if(b[0]===0x50&&b[1]===0x4B){d=await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서가 없습니다.');say('')}return}}
+    else if(/^(Rar!|7z\xbc\xaf|ALZ\x01|EGGA)/.test(String.fromCharCode(...b.subarray(0,4))))throw new Fail('압축파일은 ZIP만 열 수 있습니다. 파일 앱에서 압축을 푼 뒤 여세요.');
     else if(new TextDecoder('latin1').decode(b.subarray(0,19)).startsWith('HWP Document File V'))throw new Fail('한글 97 이전(3.x) 문서는 열 수 없습니다. 한글에서 HWPX로 다시 저장한 뒤 여세요.');
     else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
     else if(Web.typeOf(f.name,b))d=await openWeb(b,f.name,Web.typeOf(f.name,b),friends);
-    else throw new Fail('열 수 없는 형식입니다. PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB, CSV, MD, HTML, 그림, 동영상, 소리 파일을 고르세요.');
+    else throw new Fail('열 수 없는 형식입니다. PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB, CSV, MD, HTML, TXT, ZIP, 그림, 동영상, 소리 파일을 고르세요.');
     if(!alive()){if(d.media&&d.media===D?.media)d.urls.forEach(u=>URL.revokeObjectURL(u));else close(d);return}
     savePos();posKey='';clearTimeout(pt);
     io.disconnect();V.forEach(drop);V=[];if(D?.media&&D.media===d.media)D.media=null;close(D);D=d;noPrt();ab={};if(step){Q.i=q.i;Q.pre=null;more=''}else{Q=nq;rate=1}if(Q)more=` (${Q.i+1}/${Q.list.length})`;P=d.pages.map((p,i)=>({...p,n:i+1}));
@@ -1038,13 +1040,14 @@ async function openWeb(b,name,type,friends){
 }
 async function openZip(buf,plain){
   await script(at('lib/jszip.min.js'));
-  const zip=await JSZip.loadAsync(buf),has=r=>Object.keys(zip.files).some(n=>r.test(n));
+  const zip=await JSZip.loadAsync(buf,{decodeFileName:window.moaZip?.name}).catch(e=>{throw/encrypt/i.test(e?.message)?new Fail('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.'):e}),has=r=>Object.keys(zip.files).some(n=>r.test(n));
   if(has(/^moakit\.json$/))throw new Fail('모아킷에서 내보낸 자료 파일입니다. 첫 화면의 "자료 옮기기"에서 "가져오기"로 여세요.');
   if(has(/^Contents\/section\d+\.xml$/i))return openHwp(buf);
   if(has(/^META-INF\/container\.xml$/i)||has(/\.opf$/i))return openBook(await Epub.parse(zip));
   if(has(/^ppt\/presentation\.xml$/)){const deck=await Ppt.parse(zip),m=await props(zip);m.pages=0;return{kind:'pptx',deck,meta:m,pages:await Ppt.pages(deck)}}
   if(has(/^xl\/workbook\.bin$/))throw new Fail('.xlsb 파일은 열 수 없습니다. Excel에서 .xlsx로 저장한 뒤 여세요.');
   if(has(/^xl\/workbook\.xml$/)){const d=bookOf(await Xls.parse(zip));d.meta=await props(zip);return d}
+  if(!plain&&window.moaZip&&!has(/^word\/document\d*\.xml$/))return{box:zip};
   if(!has(/^word\/document\d*\.xml$/))throw new Fail('PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB, CSV 파일만 열 수 있습니다.');
   await script('https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js');
   const d={kind:'docx',plain,buf:await spaced(zip,buf),meta:await props(zip)};
@@ -1185,7 +1188,7 @@ $('info').addEventListener('click',async()=>{
   const S=D.kind==='pptx'&&D.deck,B=isX()&&D.book,sum=k=>B.sheets.reduce((a,s)=>a+(s[k].size??s[k]),0);
   $('dname').textContent=$('name').textContent;$('sheets').textContent=ok?f0(Math.ceil(o.all/200)):'–';
   $('dnote').textContent=!ok?'글자 정보가 없는 문서입니다(스캔 문서 등). 글자수와 원고지 매수를 계산할 수 없습니다.':B?'숨긴 행·열을 포함한 모든 표시 시트의 칸 내용을 센 값입니다. 화면에는 파일에 저장된 계산 결과가 나오며, 다시 계산하지 않습니다. '+(B.raw?`계산 결과가 저장되지 않은 수식 ${f0(B.raw)}개는 식을 그대로 표시합니다. `:'')+(B.blank?`계산 결과가 없어 빈칸으로 둔 수식이 ${f0(B.blank)}개 있습니다. 실제로는 값이 있을 수 있으니 Excel에서 확인하세요. `:''):S?'제목, 본문, 표, 차트의 값과 발표자 노트를 포함하고, 글머리 기호, 날짜, 바닥글, 슬라이드 번호와 배경 서식의 글은 뺀 값입니다. '+MS:isE()?'본문의 글을 모두 센 값입니다. 전자책은 화면 크기에 따라 쪽이 달라지므로 쪽수가 없습니다. '+MS:pdf?'쪽 번호, 머리말·꼬리말, 표, 각주를 모두 포함한 값입니다. PDF에는 문단 정보가 없어 띄어쓰기, 어절·문단 수도 추정치입니다. '+MS:'표·글상자·각주를 포함하고 자동 번호, 머리말·꼬리말은 뺀 값입니다. 쪽수는 파일에 기록된 쪽 나눔을 따릅니다. '+MS;
-  const rows=[...(B?[['시트',f0(P.length)+'개'+(B.hidden?` (숨긴 시트 ${B.hidden}개 제외)`:'')],['내용 있는 칸',f0(sum('filled'))+'개'],['수식',f0(B.formulas)+'개'],...(sum('hr')+sum('hc')?[['숨긴 행 / 열',f0(sum('hr'))+' / '+f0(sum('hc'))]]:[])]:S?[['슬라이드',f0(P.length)+'장'+(S.hidden?` (발표 때 숨김 ${S.hidden}장 포함)`:'')]]:isE()?[...(D.web?[['형식',D.web==='MD'?'Markdown':'HTML']]:[]),['목차',f0(D.book.toc.length)+'개']]:[['쪽수',f0(P.length)+'쪽']]),...(m.pages&&m.pages!==P.length?[['쪽수 (Word 기록)',f0(m.pages)+'쪽']]:[]),...(ok?[['글자수 (공백 포함)',f0(o.all)+'자'],['글자수 (공백 제외)',f0(o.solid)+'자'],...(o.notes?[[S?'그중 발표자 노트':'그중 각주·미주',f0(o.notes)+'자']]:[]),...(B?[]:[['원고지 (줄 바꿈 반영)',f0(Math.ceil(o.lines/10))+'매']]),['어절',f0(o.words)+'개'],...(B?[]:[['문단',f0(o.paras)+'개']])]:[]),...(pdf||B?[]:[['표 / 그림',f0(text.querySelectorAll('table').length)+' / '+f0(text.querySelectorAll('img').length)+'개']]),...(B||isE()?[]:[[S?'슬라이드 크기':'용지 (1쪽)',`${mm(P[0].w)} × ${mm(P[0].h)} mm`]]),...(m.title?[['제목',String(m.title)]]:[]),...(m.author?[['작성자',String(m.author)]]:[]),...(m.publisher?[['출판사',m.publisher]]:[]),...(m.date?[[isE()?'발행일':'작성일',m.date]]:[])];
+  const rows=[...(B?[['시트',f0(P.length)+'개'+(B.hidden?` (숨긴 시트 ${B.hidden}개 제외)`:'')],['내용 있는 칸',f0(sum('filled'))+'개'],['수식',f0(B.formulas)+'개'],...(sum('hr')+sum('hc')?[['숨긴 행 / 열',f0(sum('hr'))+' / '+f0(sum('hc'))]]:[])]:S?[['슬라이드',f0(P.length)+'장'+(S.hidden?` (발표 때 숨김 ${S.hidden}장 포함)`:'')]]:isE()?[...(D.web?[['형식',{MD:'Markdown',TXT:'TXT'}[D.web]||'HTML']]:[]),['목차',f0(D.book.toc.length)+'개']]:[['쪽수',f0(P.length)+'쪽']]),...(m.pages&&m.pages!==P.length?[['쪽수 (Word 기록)',f0(m.pages)+'쪽']]:[]),...(ok?[['글자수 (공백 포함)',f0(o.all)+'자'],['글자수 (공백 제외)',f0(o.solid)+'자'],...(o.notes?[[S?'그중 발표자 노트':'그중 각주·미주',f0(o.notes)+'자']]:[]),...(B?[]:[['원고지 (줄 바꿈 반영)',f0(Math.ceil(o.lines/10))+'매']]),['어절',f0(o.words)+'개'],...(B?[]:[['문단',f0(o.paras)+'개']])]:[]),...(pdf||B?[]:[['표 / 그림',f0(text.querySelectorAll('table').length)+' / '+f0(text.querySelectorAll('img').length)+'개']]),...(B||isE()?[]:[[S?'슬라이드 크기':'용지 (1쪽)',`${mm(P[0].w)} × ${mm(P[0].h)} mm`]]),...(m.title?[['제목',String(m.title)]]:[]),...(m.author?[['작성자',String(m.author)]]:[]),...(m.publisher?[['출판사',m.publisher]]:[]),...(m.date?[[isE()?'발행일':'작성일',m.date]]:[])];
   $('stats').replaceChildren(...rows.flatMap(([a,b])=>{const t=el('dt'),e=el('dd');t.textContent=a;e.textContent=b;return[t,e]}));
   $('dlg').showModal();
 });
@@ -1698,11 +1701,38 @@ window.moa={refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=
     if(isE())return[...text.children].flatMap(s=>{const n=+s.dataset.n||1,T=D.book.toc.map((x,k)=>({x,k})).filter(o=>o.x.n===n),out=[];let i=-1,cur={n,L:[]};out.push(cur);
       const next=()=>{i++;cur={n:P.length+1+T[i].k,L:[]};out.push(cur)};while(T[i+1]&&!T[i+1].x.id)next();const ids=new Map([...s.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]));
       for(const p of LEAF(s)){for(;;){const o=T[i+1];if(!o)break;const e=ids.get(o.x.id);if(e&&!(e===p||e.contains(p)||p.contains(e)||e.compareDocumentPosition(p)&4))break;next()}cur.L.push(p)}
-      return out.map(o=>({n:o.n,t:askText(o.L)}))});
+      return out.map(o=>({n:o.n,s:n,t:askText(o.L)}))});
     return[...text.children].map(s=>({n:+s.dataset.n||1,name:pn(+s.dataset.n||1),t:askText(LEAF(s))}));
   }};
 // 받아쓴 글: 읽기만 한다. w초를 주면 지금 듣는 곳의 앞뒤만 준다
 window.moa.cues=w=>{if(!isV()||!T?.cues.length)return'';const t=D.media.currentTime;return T.cues.filter(c=>!w||c.e>=t-w&&c.s<=t+w).map(c=>`[${clock(c.s)}] ${c.t}`).join('\n')};
+// 소리로 읽기(aloud.js)가 쓰는 화면의 자리: 맨 위에 보이는 글부터 몇 토막을 차례로 준다. s는 쪽(장) 번호, off는 그 안에서 앞에 있는 글자 수
+const bareT=s=>s.replace(/[\s|\u200b\u00ad]/g,''),leafs=b=>LEAF(b).filter(p=>!p.closest('header,footer')),leafT=p=>textNodes(p).map(x=>x.data).join('');
+function charRect(p,i){for(const x of textNodes(p)){if(i<x.length){const r=new Range();r.setStart(x,i);r.setEnd(x,i+1);return r.getBoundingClientRect()}i-=x.length}return null}
+window.moa.visible=()=>{
+  if(!loaded()||isI()||isV())return null;const pos=posNow();if(main.scrollTop<40)return{pos,top:true};
+  const m=main.getBoundingClientRect(),y=m.top+TOPY,A=list();let i=0;while(i<A.length-1&&node(A[i]).getBoundingClientRect().bottom<=y)i++;const seen=r=>r.height&&(r.top+r.bottom)/2>y,out=[];let s=A[i].n,off=0;
+  if(node(A[i]).getBoundingClientRect().top>=y-12)return{pos,s,off:0,t:[]}; // 쪽의 첫머리가 보이면 그 쪽 처음부터
+  if(flat()){
+    for(;i<A.length&&!out.length;i++){const v=A[i],b=node(v).getBoundingClientRect();if(b.top>m.bottom)break;const S=P[v.n-1].its?.map(x=>x.str),X=v.tl?.textDivs;if(!S||!X)continue;let a=0;s=v.n;off=0;
+      while(a<X.length){const r=X[a].getBoundingClientRect();if(S[a]?.trim()&&seen(r)&&(r.left+r.right)/2>b.left&&(r.left+r.right)/2<b.right)break;off+=bareT(S[a]||'').length;a++}
+      for(let j=a;j<X.length&&out.length<40;j++){if(!S[j]?.trim())continue;const t=bareT(S.slice(j,j+30).join('')).slice(0,30);if(t.length>3)out.push(t)}}
+    return{pos,s:out.length?s:A.find(v=>node(v).getBoundingClientRect().bottom>y)?.n||s,off,t:out}}
+  const L=leafs(node(A[i]));let k=L.findIndex(p=>{const r=p.getBoundingClientRect();return r.height&&r.bottom>y+4&&p.textContent.trim()});if(k<0)return{pos,s:A[i+1]?.n||s,off:0,t:[]};
+  for(let j=0;j<k;j++)off+=bareT(leafT(L[j])).length;
+  // 긴 문단은 화면에 보이는 첫 글자를 찾는다
+  const w=leafT(L[k]);let a=0,b=w.length-1;while(a<b){const c=a+b>>1,r=charRect(L[k],c);if(r&&(r.top+r.bottom)/2>y)b=c;else a=c+1}off+=bareT(w.slice(0,a)).length;
+  let t=w.slice(a);for(let j=k;j<L.length&&out.length<40;j++){if(j>k)t=leafT(L[j]);let z=bareT(t);for(let q=j+1;q<L.length&&q<j+12&&z.length<30;q++)z+=bareT(leafT(L[q]));if(z.length)out.push(z.slice(0,30))}
+  return{pos,s,off,t:out}};
+// 낭독을 닫을 때 읽던 문장으로 화면을 옮긴다. 이미 보이면 그대로 둔다
+window.moa.reveal=({s,off,t,n})=>{
+  if(!loaded()||isI()||isV())return;const v=list().find(x=>x.n===s);if(!v)return;const m=main.getBoundingClientRect(),y=m.top+TOPY;
+  if(flat()){const X=v.tl?.textDivs,S=P[s-1].its;if(X&&S){let z='';const at=[];S.forEach((x,j)=>{at.push(z.length);z+=bareT(x.str)});const i=nearT(z,t,off);if(i>=0){let j=at.findLastIndex(q=>q<=i);const r=X[j]?.getBoundingClientRect();if(r?.height){if(r.top<y||r.bottom>m.bottom-40){main.scrollTop+=r.top-y-8;place()}return}}}if(here()!==s)toPage(s);return}
+  const L=leafs(node(v)),at=[];let z='';for(const p of L){at.push(z.length);z+=bareT(leafT(p))}const i=nearT(z,t,off);if(i<0){if(here()!==s)toPage(s);return}
+  const j=at.findLastIndex(q=>q<=i),w=leafT(L[j]);let c=0,k=i-at[j];while(c<w.length&&(k>0||!bareT(w[c]))){if(bareT(w[c]))k--;c++}const r=charRect(L[j],c)||L[j].getBoundingClientRect();
+  if(r.top<y-2||r.bottom>m.bottom-40){main.scrollTop+=r.top-y-8;place()}};
+// 같은 글이 여러 곳에 있으면 off에 가장 가까운 곳. 줄여 가며 찾는다
+const nearT=window.moa.near=(z,t,off)=>{for(const n of[30,14,8]){if(n<30&&t.length<=n)continue;const q=t.slice(0,n);let best=-1;for(let i=z.indexOf(q),k=0;q&&i>=0&&k++<5000;i=z.indexOf(q,i+1))if(best<0||Math.abs(i-off)<Math.abs(best-off))best=i;if(best>=0)return best}return-1};
 $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 
 // 뒤로 가기: 앱을 닫지 않고 겹쳐 연 것부터 하나씩 닫는다. 겹친 수만큼 방문 기록을 쌓아 두고, 단추로 닫으면 기록도 줄인다

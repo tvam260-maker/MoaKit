@@ -59,8 +59,10 @@ const Web=(()=>{
     return Sub.decode(b).replace(/^\ufeff/,'');
   }
   // 전자책 해석기에 넘길 가상의 꾸러미
+  // 텍스트 파일: 한 줄이 한 문단이고, 빈 줄은 사이를 띄운다
+  const plain=t=>`<!DOCTYPE html><html><head><title></title><style>body{font-family:system-ui,"Noto Sans KR",sans-serif;line-height:1.8;padding:20px;word-break:${/[가-힣]/.test(t.slice(0,5000))?'keep-all':'normal'};overflow-wrap:anywhere}p{margin:0 0 .35em;white-space:pre-wrap}p.gap{margin-bottom:1.2em}</style></head><body>${t.replace(/[\0-\x08\x0b\x0e-\x1f\ufffe\uffff]/g,'').split(/\r\n?|[\n\f]/).map((l,i,a)=>l.trim()?`<p${a[i+1]!=null&&!a[i+1].trim()?' class="gap"':''}>${esc(l.trimEnd())}</p>`:'').join('\n')}</body></html>`;
   async function pack(bytes,name,type,friends=[]){
-    const t=text(bytes,type==='HTML'),x=new DOMParser().parseFromString(type==='MD'?`<!DOCTYPE html><html><head><title></title><style>${CSS}</style></head><body>${md(t)}</body></html>`:t,'text/html'),F=new Map(),E=new TextEncoder();
+    const t=text(bytes,type==='HTML'),x=new DOMParser().parseFromString(type==='TXT'?plain(t):type==='MD'?`<!DOCTYPE html><html><head><title></title><style>${CSS}</style></head><body>${md(t)}</body></html>`:t,'text/html'),F=new Map(),E=new TextEncoder();
     x.querySelectorAll('script,template,base').forEach(e=>e.remove());let k=0,toc='';
     for(const i of x.querySelectorAll('img')){const s=i.getAttribute('src')||'',m=/^data:image\/[\w.+-]+((?:;[^,;]+)*),([\s\S]*)$/i.exec(s)||/^data:image\/[\w.+-]+((?:;[^,;]+)*),([\s\S]*)$/i.exec(i.dataset.src||'');if(m)try{const d=/base64/i.test(m[1])?Uint8Array.from(atob(m[2].replace(/\s/g,'')),c=>c.charCodeAt(0)):E.encode(decodeURIComponent(m[2]));F.set('data'+ ++k,d);i.setAttribute('src','data'+k)}catch{}}
     let h=[...x.body.querySelectorAll('h1,h2,h3,h4')].filter(e=>e.textContent.trim());const lv=Math.min(...h.map(e=>+e.localName[1]),4);h=h.filter(e=>+e.localName[1]<=lv+2);
@@ -75,6 +77,6 @@ const Web=(()=>{
     const low=new Map([...F.keys()].map(n=>[n.toLowerCase(),n])),get=n=>{const b=F.get(n)??F.get(low.get(n.toLowerCase()))??F.get(low.get(n.toLowerCase().split('/').pop()));return b?{async:async k=>k==='uint8array'?b:btoa(Array.from(b,c=>String.fromCharCode(c)).join(''))}:null};
     return{files:Object.fromEntries([...F.keys()].map(n=>[n,1])),file:get,levels:h.map(e=>+e.localName[1]-lv)};
   }
-  const typeOf=(name,b)=>/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':'';
+  const typeOf=(name,b)=>/\.txt$/i.test(name)?'TXT':/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':'';
   return{md,pack,typeOf};
 })();
