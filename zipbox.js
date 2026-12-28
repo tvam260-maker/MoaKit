@@ -1,4 +1,4 @@
-// 압축파일(ZIP)에 든 문서의 목록을 보여 주고, 고른 문서를 연다. app.js의 open()이 부른다. 두 언어를 함께 담는다
+// 압축파일(ZIP, LZH)에 든 문서의 목록을 보여 주고, 고른 문서를 연다. app.js의 open()이 부른다. 두 언어를 함께 담는다
 // 압축은 기기 안에서 풀고, 고른 문서만 푼다. 압축파일은 바꾸지 않는다
 const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e};
 const inWide=(()=>{try{return window.frameElement?.id==='wide'}catch{return false}})();
@@ -8,9 +8,9 @@ if(!inWide&&window.openFiles&&$('read')){
   const d=el('dialog');d.id='zdlg';d.setAttribute('aria-labelledby','zh');const hd=el('header'),h=el('h2'),sum=el('p'),q=el('textarea','one'),msg=el('p'),L=el('div'),ft=el('footer'),up=el('button','',T('바깥 목록','Outer list')),x=el('button','',T('닫기','Close'));
   h.id='zh';h.tabIndex=-1;h.style.outline='none';msg.id='zmsg';msg.setAttribute('role','status');L.id='zlst';q.id='zq';q.rows=1;q.wrap='off';q.autocomplete='off';q.setAttribute('autocapitalize','off');q.spellcheck=false;q.placeholder=T('파일 이름 찾기','Find a file name');q.setAttribute('aria-label',q.placeholder);
   hd.append(h,sum,q,msg);ft.append(up,x);d.append(hd,L,ft);document.body.append(d);
-  const btn=el('button','',T('압축 목록','ZIP list'));btn.id='zbtn';btn.hidden=true;$('read').before(btn);
+  const btn=el('button','',T('압축 목록','Archive list'));btn.id='zbtn';btn.hidden=true;$('read').before(btn);
   const home=el('button');home.id='zback';home.hidden=true;document.querySelector('#empty>label[for=file]').after(home);
-  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|txt|zip|cbz)$/i,PIC=/\.(jpe?g|jfif|png|gif|webp|bmp|avif|hei[cf]|tiff?)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
+  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|txt|zip|cbz|lzh|lha)$/i,PIC=/\.(jpe?g|jfif|png|gif|webp|bmp|avif|hei[cf]|tiff?)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
   const mb=n=>n>=1<<20?(n/(1<<20)).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
   // 이름의 글자 방식을 적지 않은 압축파일: UTF-8이 아니면 한글 윈도(CP949), 일본어, 중국어 차례로 맞춰 본다
   const name=b=>{if(typeof b==='string')return b;for(const c of['utf-8','euc-kr','shift_jis','gb18030'])try{return new TextDecoder(c,{fatal:true}).decode(b)}catch{}return new TextDecoder('euc-kr').decode(b)};
@@ -45,7 +45,7 @@ if(!inWide&&window.openFiles&&$('read')){
       if(b.pics.reduce((a,o)=>a+o.size,0)>600<<20)throw Error('big');
       const F=[];for(const[i,o]of b.pics.entries()){if(i%10===0)tell(T(`그림을 꺼내는 중… ${i}/${b.pics.length}`,`Extracting pictures… ${i}/${b.pics.length}`));const f=new File([await o.e.async('blob')],o.n,{lastModified:+o.e.date||0});Object.defineProperty(f,'webkitRelativePath',{value:o.p});F.push(f)}
       F[0].from=b.title;d.close();await window.openFiles(F);busy=false;if(window.moaMark?.file===F[0]&&b.list.length){cur={f:F[0],o:null,b};mark()}
-    }catch(e){busy=false;console.error(e);const t=e.message==='big'?T('그림이 너무 많아 한꺼번에 열 수 없습니다(600MB까지). 나누어 압축한 뒤 여세요.','Too many pictures to open at once (600 MB at most). Split the archive first.'):/encrypt/i.test(e.message)?T('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.','This ZIP is password-protected. Extract it with a file app first.'):T('그림을 꺼내지 못했습니다. 압축파일이 손상되었을 수 있습니다.','The pictures could not be extracted. The ZIP may be damaged.');tell(t);$('msg').className=''}
+    }catch(e){busy=false;console.error(e);const t=e.message==='big'?T('그림이 너무 많아 한꺼번에 열 수 없습니다(600MB까지). 나누어 압축한 뒤 여세요.','Too many pictures to open at once (600 MB at most). Split the archive first.'):/encrypt/i.test(e.message)?T('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.','This ZIP is password-protected. Extract it with a file app first.'):e.message==='old'?old:T('그림을 꺼내지 못했습니다. 압축파일이 손상되었을 수 있습니다.','The pictures could not be extracted. The archive may be damaged.');tell(t);$('msg').className=''}
   }
   async function pick(o){
     if(busy)return;busy=true;const b=box;b.y=L.scrollTop;msg.textContent=T('여는 중…','Opening…');
@@ -53,16 +53,19 @@ if(!inWide&&window.openFiles&&$('read')){
       if(o.size>MAX)throw Error('big');
       const F=async o=>new File([await o.e.async('uint8array')],o.n,{lastModified:+o.e.date||0});
       const f=await F(o);
-      if(/\.(zip|cbz)$/i.test(o.n)){const z=await window.JSZip.loadAsync(await f.arrayBuffer(),{decodeFileName:name}),n=make(z,o.n,b);if(!Object.keys(z.files).some(k=>/^Contents\/section\d+\.xml$/i.test(k))){if(!n.list.length&&n.pics.length){b.seen.add(o);busy=false;return view(n)}if(!n.list.length)throw Error('none');box=n;b.seen.add(o);busy=false;return open()}}
+      if(/\.(zip|cbz|lzh|lha)$/i.test(o.n)){const z=await inner(f,o.n),n=make(z,o.n,b);if(!Object.keys(z.files).some(k=>/^Contents\/section\d+\.xml$/i.test(k))){if(!n.list.length&&n.pics.length){b.seen.add(o);busy=false;return view(n)}if(!n.list.length)throw Error('none');box=n;b.seen.add(o);busy=false;return open()}}
       // 웹 문서와 마크다운은 거기서 부르는 그림과 꾸밈 파일도 함께 넘긴다
       const more=[];if(/\.(md|markdown|mkd|mdown|x?html?)$/i.test(o.n)){let t=await f.text(),n=0;try{t+=decodeURI(t)}catch{t+=t.replace(/%20/g,' ')}
         const got=new Set();for(const k of b.all){if(!/\.(png|jpe?g|gif|webp|bmp|svg|css)$/i.test(k.n)||got.has(k.n)||o.dir&&!k.p.startsWith(o.dir+'/')&&!t.includes('../')||!t.includes(k.n)||(n+=k.size)>60<<20||more.length>=200)continue;got.add(k.n);more.push(await F(k))}}
       d.close();await window.openFiles([f,...more]);
       if(window.moaMark?.file===f){cur={f,o,b};b.seen.add(o);busy=false;return mark()}
       const t=$('msg');busy=false;if(!t.hidden&&t.textContent){const s=t.textContent;t.hidden=true;open(s)} // 열지 못했으면 까닭과 함께 목록으로 돌아온다
-    }catch(e){busy=false;console.error(e);if(!d.open)open();msg.textContent=e.message==='big'?T('파일이 너무 커서 열 수 없습니다(300MB까지).','The file is too large to open (300 MB at most).'):e.message==='none'?T('안에 든 압축파일에 열 수 있는 문서가 없습니다.','The inner ZIP has no document that can be opened.'):/encrypt/i.test(e.message)?T('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.','This ZIP is password-protected. Extract it with a file app first.'):T('이 파일을 꺼내지 못했습니다. 압축파일이 손상되었을 수 있습니다.','This file could not be extracted. The ZIP may be damaged.')}
+    }catch(e){busy=false;console.error(e);if(!d.open)open();msg.textContent=e.message==='big'?T('파일이 너무 커서 열 수 없습니다(300MB까지).','The file is too large to open (300 MB at most).'):e.message==='none'?T('안에 든 압축파일에 열 수 있는 문서가 없습니다.','The inner archive has no document that can be opened.'):/encrypt/i.test(e.message)?T('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.','This ZIP is password-protected. Extract it with a file app first.'):e.message==='old'?old:T('이 파일을 꺼내지 못했습니다. 압축파일이 손상되었을 수 있습니다.','This file could not be extracted. The archive may be damaged.')}
   }
-  function mark(){btn.hidden=!(cur&&window.moaMark?.file===cur.f);home.hidden=!box;if(box)home.textContent=T('압축 목록: ','ZIP list: ')+box.title}
+  // 압축파일 안의 압축파일
+  async function inner(f,n){const b=await f.arrayBuffer();if(/\.(lzh|lha)$/i.test(n)){await window.moaMark.load('lzh.js');return Lzh.parse(b)}await window.moaMark.load('lib/jszip.min.js');return JSZip.loadAsync(b,{decodeFileName:name})}
+  const old=T('옛 방식으로 압축되어 꺼낼 수 없습니다. LZH는 lh4부터 lh7까지만 풉니다. PC에서 풀어 여세요.','This file uses an older compression method that is not supported. LZH files with methods lh4 to lh7 can be opened.');
+  function mark(){btn.hidden=!(cur&&window.moaMark?.file===cur.f);home.hidden=!box;if(box)home.textContent=T('압축 목록: ','Archive list: ')+box.title}
   addEventListener('moadoc',()=>queueMicrotask(mark));
   btn.addEventListener('click',()=>{if(cur)box=cur.b;open()});home.addEventListener('click',()=>open());up.addEventListener('click',()=>{if(busy)return;box=box.outer;open()});x.addEventListener('click',()=>d.close());
   d.addEventListener('close',()=>{if(box)box.y=L.scrollTop||box.y;mark();tick()});

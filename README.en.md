@@ -28,7 +28,7 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 | Audio | MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, AIFF, AMR |
 | Subtitles | SMI, SRT, VTT, ASS |
 
-**ZIP files.** Open a ZIP to see a list of the documents inside, then press one to read it. **ZIP list** in the menu brings you back to the list. The list is gone when you close or reload the app, so **Keep** the documents you need often. Password-protected ZIP files and RAR, CBR, 7Z, ALZ and EGG cannot be opened. A ZIP or CBZ that holds only pictures, such as a comic or a scanned book, opens at once as one long book in file-name order (600 MB at most). If it also holds documents, press **View … pictures in a row** at the top of the list.
+**ZIP and LZH files.** Open a ZIP or LZH (LHA) to see a list of the documents inside, then press one to read it. **Archive list** in the menu brings you back to the list. The list is gone when you close or reload the app, so **Keep** the documents you need often. Password-protected ZIP files and RAR, CBR, 7Z, ALZ and EGG cannot be opened. LZH files are supported for methods lh4 to lh7; older ones such as lh1 are not. A ZIP or CBZ that holds only pictures, such as a comic or a scanned book, opens at once as one long book in file-name order (600 MB at most). If it also holds documents, press **View … pictures in a row** at the top of the list.
 
 **Library on a computer.** When the window is wide (about 1000 pixels or more), a file list appears on the left and the file you choose opens on the right. It does not appear on phones.
 

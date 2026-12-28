@@ -1007,8 +1007,8 @@ async function open(files,q){
     else{buf=await f.arrayBuffer();b=new Uint8Array(buf);key=await digest(b);await new Promise(r=>setTimeout(r,30))}
     if(d);else if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,alive);
     else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
-    else if(b[0]===0x50&&b[1]===0x4B){d=await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서나 그림이 없습니다.');if(!$('msg').textContent.includes('꺼내'))say('')}return}}
-    else if(/^(Rar!|7z\xbc\xaf|ALZ\x01|EGGA)/.test(String.fromCharCode(...b.subarray(0,4))))throw new Fail('압축파일은 ZIP만 열 수 있습니다. 파일 앱에서 압축을 푼 뒤 여세요.');
+    else if(b[0]===0x50&&b[1]===0x4B||isLzh(b)&&window.moaZip){d=isLzh(b)?await openLzh(buf):await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서나 그림이 없습니다.');if(!$('msg').textContent.includes('꺼내'))say('')}return}}
+    else if(/^(Rar!|7z\xbc\xaf|ALZ\x01|EGGA)/.test(String.fromCharCode(...b.subarray(0,4))))throw new Fail('압축파일은 ZIP과 LZH만 열 수 있습니다. 파일 앱에서 압축을 푼 뒤 여세요.');
     else if(new TextDecoder('latin1').decode(b.subarray(0,19)).startsWith('HWP Document File V'))throw new Fail('한글 97 이전(3.x) 문서는 열 수 없습니다. 한글에서 HWPX로 다시 저장한 뒤 여세요.');
     else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
     else if(Web.typeOf(f.name,b))d=await openWeb(b,f.name,Web.typeOf(f.name,b),friends);
@@ -1061,6 +1061,8 @@ async function openWeb(b,name,type,friends){
   const z=await Web.pack(b,name,type,friends),k=await Epub.parse(z);if(z.levels.length===k.toc.length)k.toc.forEach((x,i)=>x.lv=z.levels[i]);
   const d=openBook(k);d.web=type;d.pages[0].node.classList.add('web');return d;
 }
+const isLzh=b=>/^-l[hz].-$/.test(String.fromCharCode(...b.subarray(2,7)))&&b[20]<4;
+async function openLzh(buf){await script(at('lzh.js'));try{return{box:Lzh.parse(buf)}}catch(e){console.error(e);throw new Fail('이 LZH 파일을 읽지 못했습니다. 압축파일이 손상되었을 수 있습니다.')}}
 async function openZip(buf,plain){
   await script(at('lib/jszip.min.js'));
   const zip=await JSZip.loadAsync(buf,{decodeFileName:window.moaZip?.name}).catch(e=>{throw/encrypt/i.test(e?.message)?new Fail('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.'):e}),has=r=>Object.keys(zip.files).some(n=>r.test(n));

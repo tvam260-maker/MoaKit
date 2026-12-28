@@ -513,7 +513,7 @@ async def 압축파일에서_문서를_골라_연다(a):
             await p.locator('#zlst button',has_text=n).click();await p.wait_for_function('n=>moa.state().key&&moa.state().name===n',arg=n,timeout=20000);await p.wait_for_timeout(300);assert k in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))"),n;await p.evaluate("document.getElementById('zbtn').click()");await p.wait_for_selector('#zdlg[open]')
         await p.locator('#zdlg footer button').last.click();eq(p.context.err,[])
     p=await a.new()
-    for n,b,w in(('빈.zip',oldzip([('a.exe',b'x')]),'열 수 있는 문서나 그림이 없습니다'),('a.rar',b'Rar!\x1a\x07\x00'+bytes(60),'ZIP만 열 수 있습니다')):
+    for n,b,w in(('빈.zip',oldzip([('a.exe',b'x')]),'열 수 있는 문서나 그림이 없습니다'),('a.rar',b'Rar!\x1a\x07\x00'+bytes(60),'ZIP과 LZH만 열 수 있습니다')):
         await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900);assert w in await p.inner_text('body'),n;eq(await p.evaluate('moa.state().key'),'',n)
     await a.open(p,F/'a.hwpx');await a.open(p,('t.xlsx',xlsx('<row r="1"><c r="A1" t="inlineStr"><is><t>표도 그대로</t></is></c></row>')));eq(p.context.err,[])
 @test
@@ -686,6 +686,90 @@ async def 그림_묶음과_폴더에_쓸_수_없는_곳(a):
     p=await a.new(init=["delete window.showDirectoryPicker"]);await a.open(p,('글.md','첫째'));eq(await p.inner_text('#dsave'),'파일로 저장');await p.click('#dsave');await p.wait_for_selector('#fdlg[open]');assert not await p.locator('#fdir').count()
     async with p.expect_download()as d:await p.click('#fdown')
     eq((await d.value).suggested_filename,'글.md');eq(p.context.err,[])
+# LZH: 옛 프로그램이 만든 견본은 저작권 때문에 넣지 않고 여기서 만든다. 견본으로 맞추어 본 결과는 개발기록에 있다
+def crc16(b):
+    c=0
+    for x in b:
+        c^=x
+        for _ in range(8):c=c>>1^0xA001 if c&1 else c>>1
+    return c
+def lh5(b):  # 한 묶음짜리 -lh5-
+    import heapq,collections
+    T=[];i=0;last={}
+    while i<len(b):
+        k=b[i:i+3];j=last.get(k,-1);n=0
+        if len(k)==3 and j>=0 and i-j<8192:
+            while n<256 and i+n<len(b)and b[j+n]==b[i+n]:n+=1
+        for q in range(i,i+max(n,1)):last[b[q:q+3]]=q
+        if n>2:d=i-j-1;p=d.bit_length();T.append((n+253,p,d-(1<<p-1)if p>1 else 0,max(p-1,0)));i+=n
+        else:T.append((b[i],None,0,0));i+=1
+    def lengths(S):
+        c=collections.Counter(S)
+        if len(c)<2:return{next(iter(c),0):0}
+        h=[(n,k,[k])for k,n in c.items()];heapq.heapify(h);L=dict.fromkeys(c,0)
+        while len(h)>1:
+            a,x,A=heapq.heappop(h);d,y,B=heapq.heappop(h)
+            for k in A+B:L[k]+=1
+            heapq.heappush(h,(a+d,min(x,y),A+B))
+        assert max(L.values())<17;return L
+    def code(L):
+        o={};v=0;l0=0
+        for l,k in sorted((l,k)for k,l in L.items()if l):v<<=l-l0;l0=l;o[k]=(v,l);v+=1
+        return o or{next(iter(L)):(0,0)}
+    out=[];w=lambda v,n:out.append(format(v,f'0{n}b')if n else'')
+    C=lengths([t[0]for t in T]);P=lengths([t[1]for t in T if t[1]is not None]or[0]);w(len(T),16)
+    def pt(L,nb,skip):
+        if len(L)==1:w(0,nb);w(next(iter(L)),nb);return
+        n=max(L)+1;w(n,nb);i=0
+        while i<n:
+            l=L.get(i,0);i+=1;w(l,3)if l<7 else(w(7,3),out.append('1'*(l-7)+'0'))
+            if i==skip:
+                z=0
+                while z<3 and i<n and not L.get(i,0):z+=1;i+=1
+                w(z,2)
+    if len(C)==1:w(0,5);w(0,5);w(0,9);w(next(iter(C)),9)
+    else:
+        n=max(C)+1;R=[];i=0
+        while i<n:
+            if C.get(i,0):R.append((C[i]+2,0,0));i+=1;continue
+            z=0
+            while i<n and not C.get(i,0):z+=1;i+=1
+            while z:
+                if z>=20:q=min(z,531);R.append((2,q-20,9))
+                elif z>=3:q=min(z,18);R.append((1,q-3,4))
+                else:q=1;R.append((0,0,0))
+                z-=q
+        S=lengths([r[0]for r in R]);K=code(S);pt(S,5,3);w(n,9)
+        for r in R:w(*K[r[0]]);w(r[1],r[2])
+    pt(P,4,-1);A,B=code(C),code(P)
+    for c,p,x,n in T:
+        w(*A[c])
+        if p is not None:w(*B[p]);w(x,n)
+    s=''.join(out);s+='0'*(-len(s)%8);return bytes(int(s[i:i+8],2)for i in range(0,len(s),8))
+def lzh(items,m='-lh5-',bad=False):  # 머리말 0단계(옛 도스)와 2단계를 번갈아 쓴다
+    import struct
+    o=b''
+    for i,(n,b)in enumerate(items):
+        d=b if m!='-lh5-'else lh5(b);c=crc16(b)^bad;n=n.encode('cp949')
+        if i%2==0:h=m.encode()+struct.pack('<IIIBBB',len(d),len(b),0x21<<16,32,0,len(n))+n+struct.pack('<H',c);o+=bytes([len(h),sum(h)&255])+h+d
+        else:
+            f,_,g=n.rpartition(b'/');e=struct.pack('<HB',len(g)+3,1)+g+struct.pack('<HB',len(f)+4,2)+f+b'\xff'+b'\0\0';h=m.encode()+struct.pack('<IIIBBHB',len(d),len(b),946684800,32,2,c,77)+e;o+=struct.pack('<H',len(h)+2)+h+d
+    return o+b'\0'
+@test
+async def LZH에서_문서를_골라_연다(a):
+    I=[('자료/첫째 글.txt',('하나다. '*900+'\n\n둘이다.\n').encode()),('자료/둘째.md',MD.encode()),('자료/셋째.hwpx',(F/'a.hwpx').read_bytes()),('자료/외글자.txt',b'a'*5000)]
+    for l,w in(('ko-KR','문서 4개'),('en-US','4 documents')):
+        p=await a.new(l);await p.set_input_files('#file',str(mk('묶음.lzh',lzh(I))));await p.wait_for_selector('#zdlg[open]',timeout=10000);t=await p.inner_text('#zdlg');assert w in t and all(n.split('/')[1]in t for n,_ in I),t[:300]
+        for n,k in(('첫째 글.txt','둘이다'),('둘째.md','돈오(頓悟)'),('셋째.hwpx','한글 시험'),('외글자.txt','aaaa')):
+            await p.locator('#zlst button',has_text=n).click();await p.wait_for_function('n=>moa.state().key&&moa.state().name===n',arg=n,timeout=20000);await p.wait_for_timeout(300);assert k in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))"),n;await p.evaluate("document.getElementById('zbtn').click()");await p.wait_for_selector('#zdlg[open]')
+        eq(p.context.err,[])
+    p=await a.new()
+    for n,b,w in(('옛.lzh',lzh(I[:1],'-lh1-'),'옛 방식'),('상함.lzh',lzh(I[:1],bad=True),'손상'),('잘림.lzh',lzh(I[:1])[:80],'손상')):
+        await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900)
+        if await p.locator('#zlst button').count():await p.locator('#zlst button').first.click();await p.wait_for_timeout(700)
+        assert w in await p.inner_text('body'),n;eq(await p.evaluate('moa.state().key'),'',n)
+    await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');await p.set_input_files('#file',str(mk('그림.lha',lzh([(f'책/{i}.png',png(60+i,80))for i in(10,2,1)],'-lh0-'))));await p.wait_for_function('moa.state().pages===3',timeout=15000)
+    await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');await p.set_input_files('#file',str(mk('겹.zip',oldzip([('안/묶음.lzh',lzh(I)),('글.txt',b'x')]))));await p.wait_for_selector('#zdlg[open]');await p.locator('#zlst button',has_text='묶음.lzh').click();await p.wait_for_function("document.getElementById('zlst').textContent.includes('첫째 글.txt')",timeout=10000);eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
