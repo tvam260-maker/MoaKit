@@ -582,6 +582,12 @@ function keepDir(){const f=Q.list[Q.i][0],d=rootOf(f);store.set('dirs',JSON.stri
 // 폴더를 가리키는 표(handle)를 보관할 수 있는 곳(설치형)에서는 단추 하나로 다시 연다. claude.ai 링크 같은 틀 안에서는 브라우저가 막는다
 const canKeep=(()=>{try{return'showDirectoryPicker'in window&&top===self}catch{return false}})();
 const idb=(k,v)=>new Promise((ok,no)=>{const o=indexedDB.open('viewer',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{try{const t=o.result.transaction('kv',v===undefined?'readonly':'readwrite'),c=t.objectStore('kv'),x=v===undefined?c.get(k):c.put(v,k);t.oncomplete=()=>{o.result.close();ok(x.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error||Error('abort'))}}catch(e){o.result.close();no(e)}}});
+// 목록을 고칠 때는 이 창이 기억하는 것이 아니라 저장된 것을 한 거래 안에서 읽어 고친다. 다른 창에서 더한 것을 덮어쓰지 않는다
+let chan=null;try{chan=new BroadcastChannel('moakit')}catch{}
+const up=(k,f)=>new Promise((ok,no)=>{const o=indexedDB.open('viewer',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{let v,bad;try{const t=o.result.transaction('kv','readwrite'),c=t.objectStore('kv'),x=c.get(k);x.onsuccess=()=>{try{v=f(Array.isArray(x.result)?x.result:[]);c.put(v,k)}catch(e){bad=e;t.abort()}};t.oncomplete=()=>{o.result.close();try{chan?.postMessage(k)}catch{}ok(v)};t.onerror=t.onabort=()=>{o.result.close();no(bad||t.error||Error('abort'))}}catch(e){o.result.close();no(e)}}});
+// 오디오·동영상 보관은 한 창에서만 한다. 다른 창이 하고 있으면 null. 잠금을 쓸 수 없는 브라우저에서는 그냥 한다
+const alone=async f=>{const L=navigator.locks;try{await L.query()}catch{return{v:await f()}}return L.request('moakit-keep',{ifAvailable:true},async l=>l?{v:await f()}:null)};
+const copied=async(pre,n)=>{for(let i=0;i<n;i++)if(!await idb(pre+i))throw Error('copy lost')};
 let lastDir=null,tunes=[],keeping=false;
 function showDir(){
   const o=dirs()[0],n=lastDir?.name??o?.d,x=dirs().find(y=>y.d===n);
@@ -611,64 +617,71 @@ $('redir').addEventListener('click',async()=>{const h=lastDir;if(!h)return;
 // 링크에서는 폴더를 다시 열 권한이 없으므로, 원하는 사람만 파일 사본을 이 브라우저 안에 보관해 두고 바로 연다
 // 오디오·동영상 보관: 목록마다 {id, pre(파일 열쇠의 앞부분), name, size, list, t(마지막으로 연 때), f(듣던 곡)}
 const media=()=>!isV()||canKeep&&Q?.dir?[]:Q?[...Q.list.map(x=>x[0]),...(Q.subs||[])]:source||[],sign=l=>l.map(f=>pathOf(f)+'|'+f.size+'|'+f.lastModified).join('\n'),tuneNow=()=>{const l=media();if(!l.length)return null;const c=Q||D;return tunes.find(k=>k.id===c.kept)||tunes.find(k=>k.sign===sign(l))};
-const saveTunes=()=>idb('tunes',tunes),wipe=async(pre,n)=>{for(let i=0;i<n;i++)await idb(pre+i,null).catch(()=>{})};
+const setTunes=async f=>{tunes=await up('tunes',f)},wipe=async(pre,n)=>{for(let i=0;i<n;i++)await idb(pre+i,null).catch(()=>{})};
 function keepBtn(){const n=media().reduce((a,f)=>a+f.size,0),y=!!tuneNow();$('keep').hidden=!n;$('keep').disabled=keeping||y;if(!keeping)$('keep').textContent=y?'보관됨':`보관 (${mb(n)})`}
 function showTunes(){
   keepBtn();$('mbox').hidden=!tunes.length;
   $('tlist').replaceChildren(...[...tunes].sort((a,b)=>b.t-a.t).map(k=>{
     const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small'),i=k.list.filter(f=>!Sub.isName(f.n)),c=i.findIndex(f=>f.p===k.f);li.dataset.id=k.id;n.textContent=k.name;z.textContent=`${i.length>1?(c>=0?`${i[c].n.replace(/\.\w{2,4}$/,'')} (${c+1}/${i.length})`:i.length+'개')+' · ':''}${mb(k.size)}`;o.append(n,z);x.textContent='지우기';x.setAttribute('aria-label',k.name+' 보관 지우기');
-    o.onclick=()=>openTune(k);x.onclick=async()=>{tunes=tunes.filter(y=>y!==k);showDir();try{await saveTunes();await wipe(k.pre,k.list.length)}catch(e){console.error(e)}say('보관한 사본을 지웠습니다. 원본 파일은 그대로 있습니다.','brief')};li.append(o,x);return li}));
+    o.onclick=()=>openTune(k);x.onclick=async()=>{try{await setTunes(l=>l.filter(y=>y.id!==k.id));showDir();await wipe(k.pre,k.list.length)}catch(e){console.error(e);return say('보관한 사본을 지우지 못했습니다. 다시 시도하세요.')}say('보관한 사본을 지웠습니다. 원본 파일은 그대로 있습니다.','brief')};li.append(o,x);return li}));
 }
-function trackTune(){const k=Q?.kept&&tunes.find(y=>y.id===Q.kept);if(!k)return;k.f=pathOf(Q.list[Q.i][0]);k.t=Date.now();saveTunes().catch(()=>{});showTunes()}
+function trackTune(){const k=Q?.kept&&tunes.find(y=>y.id===Q.kept);if(!k)return;const f=k.f=pathOf(Q.list[Q.i][0]),t=k.t=Date.now();setTunes(l=>l.map(y=>y.id===k.id?{...y,f,t}:y)).catch(e=>console.error(e));showTunes()}
 $('keep').addEventListener('click',async()=>{
   const c=Q||D,L=media(),n=L.reduce((a,f)=>a+f.size,0);if(!n||keeping)return;const id=Date.now(),pre='m'+id+':';keeping=true;$('keep').disabled=true;
-  try{
+  if(!await alone(async()=>{try{
     const e=await navigator.storage?.estimate?.().catch(()=>null);if(e?.quota&&e.quota-e.usage<n*1.05)throw new DOMException('','QuotaExceededError');
     navigator.storage?.persist?.().catch(()=>{});await idb('mpart',{pre,n:L.length});
     for(let i=0;i<L.length;i++){$('keep').textContent=`보관하는 중… ${i+1}/${L.length}`;await idb(pre+i,new Blob([await L[i].arrayBuffer()],{type:L[i].type}))}
     const k={id,pre,sign:sign(L),name:rootOf(L[0])||`${L[0].name.replace(/\.\w{2,4}$/,'')}${Q===c&&c.list.length>1?` 외 ${c.list.length-1}개`:''}`,size:n,t:id,f:Q===c?pathOf(c.list[c.i][0]):'',list:L.map(f=>({p:pathOf(f),n:f.name,t:f.type,m:f.lastModified}))};
-    tunes=[...(await idb('tunes')||[]),k];await saveTunes();await idb('mpart',null);c.kept=id;say('보관했습니다. 다음부터는 첫 화면에서 바로 열 수 있습니다.','brief');
-  }catch(e){console.error(e);await wipe(pre,L.length);say(e?.name==='QuotaExceededError'?`저장 공간이 모자라 보관하지 못했습니다. ${mb(n)}가 필요합니다.`:'보관하지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}
+    await copied(pre,L.length);await setTunes(l=>[...l,k]);await idb('mpart',null);c.kept=id;say('보관했습니다. 다음부터는 첫 화면에서 바로 열 수 있습니다.','brief');
+  }catch(e){console.error(e);await wipe(pre,L.length);say(e?.name==='QuotaExceededError'?`저장 공간이 모자라 보관하지 못했습니다. ${mb(n)}가 필요합니다.`:'보관하지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}}))say('다른 창에서 보관하는 중입니다. 끝난 뒤에 다시 누르세요.');
   keeping=false;showDir();
 });
 async function openTune(k){
   say('보관한 파일을 여는 중…',true);
-  try{const l=await Promise.all(k.list.map(async(x,i)=>{const b=await idb(k.pre+i);if(!b)throw Error('없음');const f=new File([b],x.n,{type:x.t,lastModified:x.m});if(x.p!==x.n)Object.defineProperty(f,'webkitRelativePath',{value:x.p});return f}));
-    if(l.filter(f=>!Sub.isName(f.name)).length>1){await openDir(l,k.f);if(Q)Q.kept=k.id;trackTune()}else{await open(l);if(D)D.kept=k.id;k.t=Date.now();saveTunes().catch(()=>{})}showTunes()}
-  catch(e){console.error(e);tunes=tunes.filter(y=>y!==k);saveTunes().catch(()=>{});wipe(k.pre,k.list.length);showDir();say('보관한 파일이 지워졌습니다. 파일을 다시 고르세요.')}
+  let B;try{B=await Promise.all(k.list.map((x,i)=>idb(k.pre+i)))}catch(e){console.error(e);return say('보관한 파일을 열지 못했습니다. 사본은 지우지 않았습니다. 다시 눌러 보고, 계속 안 되면 앱을 다시 여세요.')} // 읽지 못한 것과 없는 것은 다르다. 없을 때만 목록에서 뺀다
+  if(!B.some((b,i)=>b&&!Sub.isName(k.list[i].n))){try{await setTunes(l=>l.filter(y=>y.id!==k.id))}catch(e){console.error(e)}showDir();return say('보관한 파일이 지워졌습니다. 파일을 다시 고르세요.')}
+  try{const no=B.filter(b=>!b).length,l=k.list.flatMap((x,i)=>{if(!B[i])return[];const f=new File([B[i]],x.n,{type:x.t,lastModified:x.m});if(x.p!==x.n)Object.defineProperty(f,'webkitRelativePath',{value:x.p});return[f]});
+    if(l.filter(f=>!Sub.isName(f.name)).length>1){await openDir(l,k.f);if(Q)Q.kept=k.id;trackTune()}else{await open(l);if(D)D.kept=k.id;const t=k.t=Date.now();setTunes(a=>a.map(y=>y.id===k.id?{...y,t}:y)).catch(e=>console.error(e))}showTunes();if(no)say(`보관한 파일 ${k.list.length}개 가운데 ${no}개는 사본이 없어 뺐습니다. 원본을 다시 골라 보관하세요.`)}
+  catch(e){console.error(e);say('보관한 파일을 열지 못했습니다. 사본은 지우지 않았습니다. 다시 눌러 보고, 계속 안 되면 앱을 다시 여세요.')}
 }
 // 앞 판에서 하나만 보관하던 것을 옮기고, 보관하다 끊긴 찌꺼기를 치운다
 (async()=>{
-  tunes=await idb('tunes')||[];const p=await idb('mpart');if(p){await wipe(p.pre,p.n);await idb('mpart',null)}
-  const k=await idb('kept');if(k){if(k.part)await wipe('f',k.list.length);else{tunes.push({id:k.id,pre:'f',sign:'',name:k.name,size:k.size,t:k.id,f:dirs().find(x=>k.list.some(f=>f.p===x.f))?.f||'',list:k.list});await saveTunes()}await idb('kept',null)}
+  tunes=await idb('tunes')||[];showDir();await alone(async()=>{ // 다른 창이 보관하는 중이면 치우지 않는다. 목록에 오른 것도 찌꺼기가 아니다
+  const p=await idb('mpart');if(p){if(!(await idb('tunes')||[]).some(y=>y.pre===p.pre))await wipe(p.pre,p.n);await idb('mpart',null)}
+  const k=await idb('kept');if(k){if(k.part)await wipe('f',k.list.length);else{const o={id:k.id,pre:'f',sign:'',name:k.name,size:k.size,t:k.id,f:dirs().find(x=>k.list.some(f=>f.p===x.f))?.f||'',list:k.list};await setTunes(l=>l.some(y=>y.id===o.id)?l:[...l,o])}await idb('kept',null)}});
   showDir();
 })().catch(()=>{});
 // 문서 보관: 원하는 문서의 사본을 이 브라우저 안에 두고 첫 화면에서 보던 자리로 바로 연다
 let docs=[],docBusy=false;
 const docId=()=>D&&!isV()&&mkey&&source&&source[0]?.name!=='사용법.md'?mkey.slice(5):'';
 function docBtn(){const i=docId(),b=$('dkeep');b.hidden=!i;const y=docs.some(d=>d.id===i);b.disabled=docBusy||y;b.textContent=docBusy?'보관하는 중…':y?'보관됨':'보관'}
-const saveDocs=()=>idb('docs',docs);
+const setDocs=async f=>{docs=await up('docs',f)};
 function showDocs(){
   docBtn();$('dbox').hidden=!docs.length;
   $('dlist').replaceChildren(...[...docs].sort((a,b)=>b.t-a.t).map(d=>{
     const li=el('li'),o=el('button','dgo'),x=el('button','dx'),n=el('span'),z=el('small');li.dataset.id=d.id;n.textContent=d.name;z.textContent=mb(d.size);o.append(n,z);x.textContent='지우기';x.setAttribute('aria-label',d.name+' 보관 지우기');
-    o.onclick=()=>openDoc(d);x.onclick=async()=>{docs=docs.filter(k=>k!==d);showDocs();try{await saveDocs();await idb('d'+d.id,null);await idb('txt:'+d.id,null)}catch(e){console.error(e)}say('보관한 사본을 지웠습니다. 원본 파일은 그대로 있습니다.','brief')};li.append(o,x);return li}));
+    o.onclick=()=>openDoc(d);x.onclick=async()=>{try{await setDocs(l=>l.filter(k=>k.id!==d.id));showDocs();await idb('d'+d.id,null);await idb('txt:'+d.id,null)}catch(e){console.error(e);return say('보관한 사본을 지우지 못했습니다. 다시 시도하세요.')}say('보관한 사본을 지웠습니다. 원본 파일은 그대로 있습니다.','brief')};li.append(o,x);return li}));
 }
 async function openDoc(d){
   say('보관한 문서를 여는 중…',true);
-  try{const v=await idb('d'+d.id);if(!v)throw Error('없음');const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m}));if(F.length>1&&/\.(zip|cbz)$/i.test(d.name))F[0].from=d.name;await open(F);d.t=Date.now();saveDocs().catch(()=>{});showDocs()}
-  catch(e){console.error(e);docs=docs.filter(k=>k!==d);showDocs();saveDocs().catch(()=>{});say('보관한 문서가 지워졌습니다. 파일을 다시 고르세요.')}
+  let v;try{v=await idb('d'+d.id)}catch(e){console.error(e);return say('보관한 문서를 열지 못했습니다. 사본은 지우지 않았습니다. 다시 눌러 보고, 계속 안 되면 앱을 다시 여세요.')}
+  if(!v){try{await setDocs(l=>l.filter(k=>k.id!==d.id))}catch(e){console.error(e)}showDocs();return say('보관한 문서가 지워졌습니다. 파일을 다시 고르세요.')}
+  try{const F=v.map(x=>new File([x.b],x.n,{type:x.t,lastModified:x.m}));if(F.length>1&&/\.(zip|cbz)$/i.test(d.name))F[0].from=d.name;await open(F);const t=d.t=Date.now();setDocs(l=>l.map(x=>x.id===d.id?{...x,t}:x)).catch(e=>console.error(e));showDocs()}
+  catch(e){console.error(e);say('보관한 문서를 열지 못했습니다. 사본은 지우지 않았습니다. 다시 눌러 보고, 계속 안 되면 앱을 다시 여세요.')}
 }
 $('dkeep').addEventListener('click',async()=>{
   const id=docId(),L=source;if(!id||docBusy)return;const size=L.reduce((a,f)=>a+f.size,0);docBusy=true;docBtn();
   try{
     const e=await navigator.storage?.estimate?.().catch(()=>null);if(e?.quota&&e.quota-e.usage<size*1.05)throw new DOMException('','QuotaExceededError');
     navigator.storage?.persist?.().catch(()=>{});const v=[];for(const f of L)v.push({n:f.name,t:f.type,m:f.lastModified,b:new Blob([await f.arrayBuffer()],{type:f.type})});
-    await idb('d'+id,v);docs=[...(await idb('docs')||[]).filter(d=>d.id!==id),{id,name:L[0].from||L[0].name+(L.length>1?` 외 ${L.length-1}개`:''),size,t:Date.now()}];await saveDocs();say('보관했습니다. 다음부터는 첫 화면에서 보던 자리로 바로 열 수 있습니다.','brief');
+    await idb('d'+id,v);const o={id,name:L[0].from||L[0].name+(L.length>1?` 외 ${L.length-1}개`:''),size,t:Date.now()};await setDocs(l=>[...l.filter(d=>d.id!==id),o]);say('보관했습니다. 다음부터는 첫 화면에서 보던 자리로 바로 열 수 있습니다.','brief');
   }catch(e){console.error(e);say(e?.name==='QuotaExceededError'?`저장 공간이 모자라 보관하지 못했습니다. ${mb(size)}가 필요합니다.`:'보관하지 못했습니다. 브라우저가 저장을 막고 있을 수 있습니다.')}
   docBusy=false;showDocs();
 });
 const loadDocs=()=>idb('docs').then(l=>{docs=l||[];showDocs()}).catch(()=>{});loadDocs();
+// 다른 창에서 목록이 바뀌면 다시 읽는다
+if(chan)chan.onmessage=e=>{const k=e.data;if(k==='docs')loadDocs();else if(k==='tunes')idb('tunes').then(l=>{tunes=l||[];showDir()}).catch(()=>{});else if(k==='notes')loadNotes()};
 // ---- 글자 고치기(DOCX·HWPX)와 새 글 쓰기(Markdown → DOCX). 원본은 건드리지 않고 사본으로 저장한다
 let E=null,notes=[],etm,lastNote=null; // E: {kind:'doc', d, id, list} | {kind:'note', n}
 const editKind=()=>{const f=source?.[0];if(!D||inWide||!f||f.name==='사용법.md')return'';if(D.kind==='docx')return'doc';if(D.kind==='hwp'&&/\.hwpx$/i.test(f.name))return'doc';return D.web==='MD'?'note':''};
@@ -728,11 +741,11 @@ $('eclose').addEventListener('click',async()=>{
   if(!E)return;if(E.kind==='note'){const e=E;await keepNote();if(e.bad&&!e.warn){e.warn=true;return edSay('앱 안에 남기지 못했습니다. "저장"으로 파일을 만드세요. 그냥 닫으려면 닫기를 한 번 더 누르세요.')}hideEd();return showNotes()}
   if(!endEdit(true))return;const n=E.d.count;if(n){clearTimeout(etm);const e=E;try{await putDraft(e.id,draftOf(e))}catch(x){console.error(x);if(E===e&&!e.warn){e.warn=true;return edSay('앱 안에 남기지 못했습니다. "저장"으로 파일을 만드세요. 그냥 닫으려면 닫기를 한 번 더 누르세요.')}}}hideEd();if(n)say('고친 내용은 앱 안에 남겨 두었습니다. "고치기"를 다시 누르면 이어서 할 수 있습니다.','brief')});
 // 새 글
-function openNote(n){E={kind:'note',n:{...n},saved:!!n.t};showEd(n.t||n.text?n.title||'제목 없음':'새 글');$('enote').value=n.text;edState();engine().catch(()=>{});$('enote').scrollTop=0;if(!n.text)$('enote').focus()}
+function openNote(n){E={kind:'note',n:{...n},saved:!!n.t,mine:new Set([n.t])};showEd(n.t||n.text?n.title||'제목 없음':'새 글');$('enote').value=n.text;edState();engine().catch(()=>{});$('enote').scrollTop=0;if(!n.text)$('enote').focus()}
 const titleOf=t=>(t.split('\n').map(l=>l.replace(/^[#>\-*\d.\s]+/,'').replace(/\*\*/g,'').trim()).find(Boolean)||'제목 없음').slice(0,40);
 async function keepNote(){
   clearTimeout(etm);if(E?.kind!=='note')return;const t=$('enote').value,n=E.n;if(!t.trim()&&!notes.some(x=>x.id===n.id))return;const e=E;if(t===n.text&&n.t&&!e.bad)return;
-  n.text=t;n.title=titleOf(t);n.t=Date.now();notes=[{...n},...notes.filter(x=>x.id!==n.id)];try{await idb('notes',notes);e.bad=false;if(E?.n===n){E.saved=true;$('edn').textContent=n.title;edState()}}catch(x){console.error(x);e.bad=true;if(E===e)etm=setTimeout(keepNote,5000);edSay('이 브라우저가 저장을 막고 있어 글이 자동으로 저장되지 않습니다. "저장"으로 파일을 만드세요.')}
+  n.text=t;n.title=titleOf(t);n.t=Date.now();e.mine.add(n.t);try{notes=await up('notes',l=>{const y=l.find(x=>x.id===n.id);if(y&&!e.mine.has(y.t)&&y.text!==t)n.id='n'+Date.now();return[{...n},...l.filter(x=>x.id!==n.id)]});e.bad=false;if(E?.n===n){E.saved=true;$('edn').textContent=n.title;edState()}}catch(x){console.error(x);e.bad=true;if(E===e)etm=setTimeout(keepNote,5000);edSay('이 브라우저가 저장을 막고 있어 글이 자동으로 저장되지 않습니다. "저장"으로 파일을 만드세요.')}
 }
 $('enote').addEventListener('input',()=>{if(E){E.saved=false;edState()}clearTimeout(etm);etm=setTimeout(keepNote,800)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&E?.kind==='note')keepNote()});
@@ -742,9 +755,9 @@ $('etools').addEventListener('click',e=>{
   const from=v.lastIndexOf('\n',s-1)+1,to=(i=>i<0?v.length:i)(v.indexOf('\n',z)),M={h:'## ',l:'- ',n:'1. ',q:'> '}[k],R=/^(#{1,6} |- |\d+\. |> )/,L=v.slice(from,to).split('\n'),off=L.every(l=>!l.trim()||(k==='n'?/^\d+\. /.test(l):k==='h'?/^#/.test(l):l.startsWith(M)));let i=0;const t=L.map(l=>l.trim()||L.length===1?(off&&R.test(l)?l.replace(R,''):(k==='n'?++i+'. ':M)+l.replace(R,'')):l).join('\n');put(from,to,t,from+t.length,from+t.length)});
 $('epre').addEventListener('click',async()=>{const t=$('enote').value;if(!t.trim())return;await keepNote();const n=E.n;hideEd();lastNote={id:n.id,text:t};await open([new File([t],n.title.replace(/[\\/:*?"<>|]/g,' ').trim()+'.md',{type:'text/markdown'})]);showNotes()});
 function showNotes(){$('nbox').hidden=!notes.length;$('nlist').replaceChildren(...notes.map(n=>{const li=el('li'),o=el('button','dgo'),x=el('button','dx'),a=el('span'),z=el('small');a.textContent=n.title;z.textContent=`${n.text.length.toLocaleString()}자 · ${new Date(n.t).toLocaleDateString('ko-KR',{month:'long',day:'numeric'})}`;o.append(a,z);x.textContent='지우기';x.setAttribute('aria-label',n.title+' 지우기');o.onclick=()=>openNote(n);
-  x.onclick=()=>{if(x.dataset.sure){notes=notes.filter(y=>y!==n);idb('notes',notes).catch(()=>{});showNotes()}else{x.dataset.sure=1;x.textContent='정말 지우기';setTimeout(()=>{delete x.dataset.sure;x.textContent='지우기'},4000)}};li.append(o,x);return li}))}
+  x.onclick=()=>{if(x.dataset.sure){up('notes',l=>l.filter(y=>y.id!==n.id)).then(l=>{notes=l;showNotes()}).catch(e=>console.error(e))}else{x.dataset.sure=1;x.textContent='정말 지우기';setTimeout(()=>{delete x.dataset.sure;x.textContent='지우기'},4000)}};li.append(o,x);return li}))}
 $('newnote').addEventListener('click',()=>openNote({id:'n'+Date.now(),title:'',text:'',t:0}));
-idb('notes').then(l=>{notes=l||[];showNotes()}).catch(()=>{});
+const loadNotes=()=>idb('notes').then(l=>{notes=l||[];showNotes()}).catch(()=>{});loadNotes();
 // 저장 창
 let made=null,sv=null; // sv: 미리 만들어 둔 결과 {blob,ext,play}
 $('esave').addEventListener('click',async()=>{
@@ -937,18 +950,18 @@ $('vfile').addEventListener('change',async ev=>{
     {const a=dirs(),b=arr(o.dirs).filter(x=>x&&typeof x.f==='string'&&typeof x.d==='string'&&num(x.i)&&num(x.n)&&!a.some(y=>x.d?y.d===x.d:y.f===x.f));if(b.length)put('dirs',JSON.stringify([...a,...b].slice(0,30)))}
     for(const k of SETS)if(store.get(k)===null&&typeof obj(o.set)[k]==='string')put(k,o.set[k].slice(0,20));
     // 쓰던 글: 지금 글은 건드리지 않고, 같은 글을 나중에 고친 것이 있으면 따로 더한다
-    {const a=await idb('notes')||[],b=[];for(const x of arr(o.notes)){if(!x||typeof x.text!=='string'||!x.text.trim())continue;const y=a.find(n=>n.id===x.id);if([...a,...b].some(n=>n.text===x.text)||y&&y.t>=num(x.t)){same++;continue}b.push({id:y||!/^n\d{1,20}$/.test(x.id)?'n'+(Date.now()+b.length):x.id,title:str(x.title),text:x.text,t:num(x.t)||Date.now()})}if(b.length){notes=[...a,...b].sort((x,y)=>y.t-x.t);await idb('notes',notes);got.note=b.length}}
+    {const a=await idb('notes')||[],b=[];for(const x of arr(o.notes)){if(!x||typeof x.text!=='string'||!x.text.trim())continue;const y=a.find(n=>n.id===x.id);if([...a,...b].some(n=>n.text===x.text)||y&&y.t>=num(x.t)){same++;continue}b.push({id:y||!/^n\d{1,20}$/.test(x.id)?'n'+(Date.now()+b.length):x.id,title:str(x.title),text:x.text,t:num(x.t)||Date.now()})}if(b.length){notes=await up('notes',l=>[...l,...b].sort((x,y)=>y.t-x.t));got.note=b.length}}
     {let dl=0;const W=new Map([o.draft,...arr(o.drafts)].filter(w=>w&&typeof w.id==='string'&&w.id.length<=300&&w.n>0&&w.m&&typeof w.m==='object').map(w=>[w.id,w]));for(const w of W.values()){const a=await getDraft(w.id);if(!a?.n){await putDraft(w.id,w);got.draft+=w.n}else if(JSON.stringify(a.m)===JSON.stringify(w.m))same++;else dl++}if(dl)left.push(`저장하지 않은 수정 ${dl}개는 이 앱에 같은 문서의 다른 수정이 있어 가져오지 않았습니다.`)}
     for(const[k,r]of Object.entries(obj(o.texts))){const C=arr(r?.cues).filter(c=>c&&Number.isFinite(c.s)&&Number.isFinite(c.e)&&typeof c.t==='string').map(c=>({s:c.s,e:c.e,t:c.t.slice(0,5000)}));if(!C.length||k.length>300)continue;const a=await idb('asr:'+k);const n={name:str(r.name),dur:num(r.dur),t:num(r.t),cues:C,lang:str(r.lang,8),model:str(r.model,8),done:!!r.done,at:num(r.at)||Date.now()};if(a&&(a.done||a.t>=n.t)){if(JSON.stringify(a.cues)===JSON.stringify(C))same++;else swap.push([k,n]);continue}await idb('asr:'+k,n);got.text=(got.text||0)+1}
     // 보관한 문서와 음악: 사본을 먼저 넣고 목록에 올린다. 하나가 실패해도 나머지는 계속한다
     const DL=arr(o.docs),TL=arr(o.tunes),all=[...DL.flatMap(d=>arr(d?.files)),...TL.flatMap(k=>arr(k?.list))].reduce((a,x)=>a+z.size(x?.z),0),on=(()=>{let d=0;return n=>mvSay(`가져오는 중… ${Math.min(99,Math.round((d+=n)/(all||1)*100))}% (앱을 닫지 마세요)`)})();if(all)navigator.storage?.persist?.().catch(()=>{});
     const fetchAll=async L=>{const v=[];for(const x of L)v.push(new Blob([await(await z.get(x.z,'',on)).arrayBuffer()],{type:str(x.t,100)}));return v},fail=(e,n)=>{console.error(e);if(e?.name==='QuotaExceededError')full=true;left.push(`"${n}" 보관은 가져오지 못했습니다.`)};
     for(const d of DL){const L=arr(d?.files);if(!L.length||!/^[0-9a-f][0-9a-f-]{7,63}$/.test(d.id))continue;if((await idb('docs')||[]).some(x=>x.id===d.id)){same++;continue}
-      try{const B=await fetchAll(L);await idb('d'+d.id,L.map((x,i)=>({n:str(x.n)||'문서',t:B[i].type,m:num(x.m),b:B[i]})));docs=[...(await idb('docs')||[]).filter(x=>x.id!==d.id),{id:d.id,name:str(d.name)||'문서',size:B.reduce((a,b)=>a+b.size,0),t:num(d.t)}];await saveDocs();got.doc++}catch(e){await idb('d'+d.id,null).catch(()=>{});fail(e,str(d.name))}}
+      try{const B=await fetchAll(L);await idb('d'+d.id,L.map((x,i)=>({n:str(x.n)||'문서',t:B[i].type,m:num(x.m),b:B[i]})));const o1={id:d.id,name:str(d.name)||'문서',size:B.reduce((a,b)=>a+b.size,0),t:num(d.t)};await setDocs(l=>[...l.filter(x=>x.id!==d.id),o1]);got.doc++}catch(e){await idb('d'+d.id,null).catch(()=>{});fail(e,str(d.name))}}
     let id=Date.now();for(const k of TL){const L=arr(k?.list);if(!L.length)continue;const a=await idb('tunes')||[];if(a.some(x=>k.sign?x.sign===k.sign:x.name===k.name&&x.size===k.size)){same++;continue}
       const nid=id++,pre='m'+nid+':';let i=0;
-      try{await idb('mpart',{pre,n:L.length});let size=0;for(;i<L.length;i++){const[b]=await fetchAll([L[i]]);size+=b.size;await idb(pre+i,b)}tunes=[...a,{id:nid,pre,sign:typeof k.sign==='string'?k.sign:'',name:str(k.name)||'파일',size,t:num(k.t),f:str(k.f,2000),list:L.map(x=>({p:str(x.p,2000)||str(x.n),n:str(x.n)||'파일',t:str(x.t,100),m:num(x.m)}))}];await saveTunes();await idb('mpart',null);got.tune++}
-      catch(e){await wipe(pre,i+1);await idb('mpart',null).catch(()=>{});fail(e,str(k.name))}}
+      if(!await alone(async()=>{try{await idb('mpart',{pre,n:L.length});let size=0;for(;i<L.length;i++){const[b]=await fetchAll([L[i]]);size+=b.size;await idb(pre+i,b)}const o1={id:nid,pre,sign:typeof k.sign==='string'?k.sign:'',name:str(k.name)||'파일',size,t:num(k.t),f:str(k.f,2000),list:L.map(x=>({p:str(x.p,2000)||str(x.n),n:str(x.n)||'파일',t:str(x.t,100),m:num(x.m)}))};await copied(pre,L.length);await setTunes(l=>[...l,o1]);await idb('mpart',null);got.tune++}
+      catch(e){await wipe(pre,i+1);await idb('mpart',null).catch(()=>{});fail(e,str(k.name))}}))fail(Error('busy'),str(k.name))}
     if(o.pairs&&window.moaPair){const w=await window.moaPair.load(o.pairs,z).catch(e=>{console.error(e);return null});if(w){got.pair=w.n;same+=w.same}}
     docs=await idb('docs')||[];tunes=await idb('tunes')||[];subK=Math.min(2.5,Math.max(.6,+store.get('subk')||1));loop=+store.get('loop')||0;if(LANG[store.get('olang')])$('olang').value=store.get('olang');
     showDocs();showNotes();showDir();
@@ -1279,18 +1292,21 @@ main.addEventListener('click',e=>{const a=e.target.closest('.docx a[href^="#"]')
 /* ---------- 주목: 형광펜 ----------
    표시는 {쪽, 공백을 뺀 글자, 앞뒤 문맥}으로 저장한다. 보기를 바꾸거나 문서를 다시 열면 그 글자를 찾아 칠하므로
    읽기·원본·반쪽보기에서 같은 곳이 칠해진다. 글자가 없는 스캔 쪽은 쪽 안의 네모 영역으로 저장한다. */
-let marks=[],mkey='',hist=[],corp=null,marking=false,drag=null,picked=null,going=null,saveOk=true;
+let marks=[],mkey='',hist=[],corp=null,marking=false,drag=null,picked=null,going=null,saveOk=true,mraw='[]';
 async function digest(b){
   try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
   catch{let x=2166136261;for(let i=0;i<b.length;i++)x=Math.imul(x^b[i],16777619);return(x>>>0).toString(16)+'-'+b.length}
 }
-function loadMarks(k){mkey='mark:'+k;hist=[];corp=null;picked=null;going=null;$('mpop').hidden=true;try{const v=JSON.parse(store.get(mkey)||'[]');marks=Array.isArray(v)?v:[]}catch{marks=[]}count();if(marks.length)setTimeout(()=>say(`주목 표시 ${marks.length}곳을 불러왔습니다.`,'brief'),50)}
+function loadMarks(k){mkey='mark:'+k;hist=[];corp=null;picked=null;going=null;$('mpop').hidden=true;mraw=store.get(mkey)||'[]';try{const v=JSON.parse(mraw);marks=Array.isArray(v)?v:[]}catch{marks=[]}count();if(marks.length)setTimeout(()=>say(`주목 표시 ${marks.length}곳을 불러왔습니다.`,'brief'),50)}
 function save(){
-  try{if(marks.length)localStorage.setItem(mkey,JSON.stringify(marks));else localStorage.removeItem(mkey);saveOk=true}
+  try{if(marks.length)localStorage.setItem(mkey,JSON.stringify(marks));else localStorage.removeItem(mkey);saveOk=true;mraw=marks.length?JSON.stringify(marks):'[]'}
   catch{if(saveOk)say('이 브라우저에는 표시를 저장할 수 없습니다. 문서를 닫으면 사라지니 목록을 복사해 두세요.');saveOk=false}
   count();paintMarks();dispatchEvent(new Event('moasave'));
 }
-function change(f){hist.push(JSON.stringify(marks));if(hist.length>50)hist.shift();f();save()}
+// 다른 창에서 이 문서의 표시를 바꾸었으면 그것을 먼저 받는다. 되돌리기로 그 창의 표시를 지우지 않도록 이 창의 되돌리기 기록은 비운다
+function pullMarks(){if(!D||!mkey||!saveOk)return false;const r=store.get(mkey)||'[]';if(r===mraw)return false;let v;try{v=JSON.parse(r)}catch{return false}if(!Array.isArray(v))return false;mraw=r;marks=v;hist=[];if(picked&&!marks.some(m=>m.id===picked))$('mpop').hidden=true;return true}
+addEventListener('storage',e=>{if((e.key===mkey||e.key===null)&&pullMarks()){count();paintMarks();if($('mdlg').open)listMarks();dispatchEvent(new Event('moasave'))}});
+function change(f){pullMarks();hist.push(JSON.stringify(marks));if(hist.length>50)hist.shift();f();save()}
 function count(){$('mnow').hidden=!isV();$('mn').textContent=marks.length?`주목 ${marks.length}곳`:isV()?'다시 볼 장면':'옆으로 밀어 칠하기';for(const i of['mprev','mnext','mlist'])$(i).disabled=!marks.length;$('mundo').disabled=!hist.length}
 
 // 글자 묶음: 지금 화면의 글자를 공백 없이 이은 문자열과, 그 글자가 있는 자리
@@ -1409,7 +1425,7 @@ main.addEventListener('contextmenu',e=>{if(marking)e.preventDefault()});
 main.addEventListener('touchstart',e=>{if(e.touches.length>1)quit()},{passive:true});
 $('mdel').addEventListener('click',()=>{$('mpop').hidden=true;change(()=>marks=marks.filter(m=>m.id!==picked))});
 $('mclose').addEventListener('click',()=>$('mpop').hidden=true);
-$('mundo').addEventListener('click',()=>{if(!hist.length)return;marks=JSON.parse(hist.pop());$('mpop').hidden=true;save();if($('mdlg').open)listMarks()});
+$('mundo').addEventListener('click',()=>{if(pullMarks()){count();paintMarks()}if(!hist.length)return;marks=JSON.parse(hist.pop());$('mpop').hidden=true;save();if($('mdlg').open)listMarks()});
 
 // 표시한 곳으로 이동
 const shownIn=r=>{const b=r.startContainer.parentElement.closest('.pg');if(!b||mode!=='half')return true;const q=r.getBoundingClientRect(),p=b.getBoundingClientRect(),x=q.left+Math.min(q.width,20)/2;return x>=p.left&&x<p.right};

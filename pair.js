@@ -12,7 +12,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),low=
 
 /* ---------- 저장: 이 브라우저 안 ---------- */
 let dbP;const db=()=>dbP??=new Promise((ok,no)=>{const r=indexedDB.open('moa-pair',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const kv=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})};
+const kv=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error||Error('abort'))})}; // 저장 공간이 모자라면 onerror 없이 onabort만 온다
 const get=k=>kv('readonly',s=>s.get(k)),put=(k,v)=>kv('readwrite',s=>s.put(v,k)),del=k=>kv('readwrite',s=>s.delete(k)),keys=()=>kv('readonly',s=>s.getAllKeys());
 let tt;$('toast').addEventListener('click',()=>$('toast').hidden=true);// 창이 열려 있으면 그 안에 두어야 가려지지 않는다
 const toast=(t,ms=5000)=>{([...document.querySelectorAll('dialog[open]')].at(-1)||document.body).append($('toast'));$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms)};

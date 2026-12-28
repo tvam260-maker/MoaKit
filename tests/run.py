@@ -579,6 +579,70 @@ async def 반쪽보기를_오른쪽_면부터(a):
     await go();assert not await p.is_visible('#rtl');await p.click('#half');await p.wait_for_timeout(300);eq(await p.evaluate(S),'왼오왼오');await p.click('#rtl');await p.wait_for_timeout(300);eq([await p.evaluate(S),await p.get_attribute('#rtl','aria-pressed')],['오왼오왼','true'])
     await p.reload();await p.wait_for_function('window.moaGuard');await go();await p.click('#half');await p.wait_for_timeout(300);eq(await p.evaluate(S),'오왼오왼','문서마다 기억한다');await p.click('#rtl');await p.wait_for_timeout(300);eq(await p.evaluate(S),'왼오왼오');await p.click('#page');assert not await p.is_visible('#rtl');eq(p.context.err,[])
     await a.open(p,F/'long.pdf');await p.click('#half');await p.click('#rtl');await p.wait_for_timeout(900);assert await p.evaluate("document.querySelectorAll('#pages canvas').length")>0,'PDF에서도 그려진다'
+# ---- 창이 여럿일 때와 읽기가 실패할 때(v2026-12-28.2에서 재현한 하자)
+def tone(k=9,sec=2):
+    import struct,math
+    b=b''.join(struct.pack('<h',int(3000*math.sin(i/k)))for i in range(8000*sec));return b'RIFF'+struct.pack('<I',36+len(b))+b'WAVEfmt '+struct.pack('<IHHIIHH',16,1,1,8000,16000,2,16)+b'data'+struct.pack('<I',len(b))+b
+async def twice(p):q=await p.context.new_page();q.on('pageerror',lambda e:p.context.err.append(str(e)));await q.goto(p.url);await q.wait_for_function('window.moaGuard&&window.moaPair');await q.wait_for_timeout(500);return q
+SIZE="k=>new Promise(o=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const q=r.result.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{r.result.close();o(q.result?.size??null)}}})"
+ONCE="s=>{const G=IDBObjectStore.prototype.get,R=RegExp(s);let n=0;IDBObjectStore.prototype.get=function(k){if(R.test(k)&&!n++)throw new DOMException('잠깐의 오류','UnknownError');return G.call(this,k)}}"
+async def sounds(p,*n):
+    await p.set_input_files('#file',[str(mk(x+'.wav',tone(5+i)))for i,x in enumerate(n)]);await p.wait_for_function("!document.getElementById('keep').hidden&&!document.getElementById('keep').disabled",timeout=15000);await p.wait_for_timeout(300)
+@test
+async def 한_번_못_읽어도_보관본을_지우지_않는다(a):
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await a.open(p,('one.md',MD));await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.evaluate(ONCE,'^d[0-9a-f]{8}');await p.locator('#dlist .dgo').click();await p.wait_for_timeout(700)
+        eq(len(await p.evaluate(DB,'docs')),1,'문서 목록');await p.locator('#dlist .dgo').click();await p.wait_for_function("moa.state().name==='one.md'",timeout=10000)
+        p=await a.new(l);await sounds(p,'가');await p.evaluate("document.getElementById('keep').click()");await p.wait_for_timeout(1000);k=(await p.evaluate(DB,'tunes'))[0]['pre']+'0';n=await p.evaluate(SIZE,k);assert n
+        await p.reload();await p.wait_for_function('window.moaGuard');await p.wait_for_timeout(500);await p.evaluate(ONCE,r'^m\d+:');await p.locator('#tlist .dgo').click();await p.wait_for_timeout(900)
+        eq([len(await p.evaluate(DB,'tunes')),await p.evaluate(SIZE,k)],[1,n],'소리 사본');await p.locator('#tlist .dgo').click();await p.wait_for_function("moa.state().name.includes('가')",timeout=10000);eq(p.context.err,[])
+@test
+async def 사본이_정말_없으면_목록에서_뺀다(a):
+    DEL="k=>new Promise(o=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite');t.objectStore('kv').put(null,k);t.oncomplete=()=>{r.result.close();o()}}})"
+    p=await a.new();await a.open(p,('one.md',MD));await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.evaluate(DEL,'d'+(await p.evaluate(DB,'docs'))[0]['id']);await p.locator('#dlist .dgo').click();await p.wait_for_timeout(700);eq(await p.evaluate(DB,'docs'),[])
+    p=await a.new();await sounds(p,'가','나','다');await p.evaluate("document.getElementById('keep').click()");await p.wait_for_timeout(1200);k=(await p.evaluate(DB,'tunes'))[0]['pre'];await p.reload();await p.wait_for_function('window.moaGuard');await p.wait_for_timeout(500)
+    await p.evaluate(DEL,k+'1');await p.locator('#tlist .dgo').click();await p.wait_for_function("moaSide.Q&&moaSide.Q.list.length===2",timeout=10000);eq(len(await p.evaluate(DB,'tunes')),1,'일부만 없으면 남은 것을 연다')
+    await p.reload();await p.wait_for_function('window.moaGuard');await p.wait_for_timeout(500);await p.evaluate(DEL,k+'0');await p.evaluate(DEL,k+'2');await p.locator('#tlist .dgo').click();await p.wait_for_timeout(700);eq(await p.evaluate(DB,'tunes'),[]);eq(p.context.err,[])
+@test
+async def 두_창에서_보관하고_글을_써도_남는다(a):
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await a.open(p,('one.md',MD));await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');q=await twice(p)
+        await a.open(p,('two.md',MD+'둘'));await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===2');await q.wait_for_function('moaShelf.docs.length===2',timeout=5000)
+        await q.locator('#dlist .dgo').last.click();await q.wait_for_timeout(700);eq(len(await p.evaluate(DB,'docs')),2,'열기만 했다')
+        async def note(x,t):await x.click('#newnote');await x.locator('#enote').fill(t);await x.wait_for_timeout(1300)
+        await p.click('#home');await q.click('#home');await note(p,'첫 창의 글');await note(q,'둘째 창의 글');eq(sorted(x['text']for x in await p.evaluate(DB,'notes')),['둘째 창의 글','첫 창의 글'])
+        await p.locator('#enote').fill('첫 창의 글을 고침');await p.wait_for_timeout(1200);eq(sorted(x['text']for x in await p.evaluate(DB,'notes')),['둘째 창의 글','첫 창의 글을 고침'],'제 창에서 거듭 고친 것은 하나로 남는다')
+        await q.click('#eclose');await q.locator('#nlist .dgo').first.click();await q.locator('#enote').fill('둘째 창에서 고침');await p.locator('#enote').fill('첫 창에서 또 고침');await p.wait_for_timeout(1500);T=[x['text']for x in await p.evaluate(DB,'notes')];assert'둘째 창에서 고침'in T and'첫 창에서 또 고침'in T,T;eq(p.context.err,[])
+@test
+async def 두_창에서_칠한_표시가_모두_남는다(a):
+    L="()=>JSON.parse(localStorage.getItem('mark:'+moa.state().key)||'[]').map(m=>m.time)"
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);q=await twice(p);f=str(mk('a.wav',tone()))
+        for x in(p,q):await x.set_input_files('#file',f);await x.wait_for_function("moa.state().key&&!document.getElementById('mnow').hidden",timeout=15000);await x.wait_for_timeout(300)
+        async def mark(x,t):await x.evaluate("t=>{document.querySelector('audio,video').currentTime=t}",t);await x.wait_for_timeout(300);await x.evaluate("document.getElementById('mnow').click()");await x.wait_for_timeout(300)
+        await mark(p,.3);await mark(q,1.5);eq(await p.evaluate(L),[.3,1.5]);eq(await p.evaluate('moaMark.list.length'),2,'첫 창에도 보인다')
+        await q.evaluate("document.getElementById('mundo').click()");await q.wait_for_timeout(200);eq(await p.evaluate(L),[.3],'되돌리기는 제 표시만')
+        await p.evaluate("document.getElementById('mundo').click()");await p.wait_for_timeout(200);eq(await p.evaluate(L),[.3],'다른 창이 바꾼 뒤에는 옛 상태로 되돌리지 않는다');eq(p.context.err,[])
+@test
+async def 보관하는_중에_새_창을_열어도_사본이_온전하다(a):
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await sounds(p,'가','나','다');await p.evaluate("()=>{const A=Blob.prototype.arrayBuffer;let n=0;File.prototype.arrayBuffer=async function(){if(++n===3)await new Promise(r=>setTimeout(r,4000));return A.call(this)}}")
+        await p.evaluate("document.getElementById('keep').click()");await p.wait_for_timeout(800);q=await twice(p);await sounds(q,'라');await q.evaluate("document.getElementById('keep').click()");await q.wait_for_timeout(400);eq(await p.evaluate(DB,'tunes'),None,'한 창이 끝나기 전에는 다른 창이 보관하지 않는다')
+        for _ in range(40):
+            if await p.evaluate(DB,'tunes'):break
+            await p.wait_for_timeout(200)
+        k=(await p.evaluate(DB,'tunes'))[0];assert all([await p.evaluate(SIZE,k['pre']+str(i))for i in range(3)]),'빈 사본';await p.wait_for_timeout(300);await q.evaluate("document.getElementById('keep').click()");await q.wait_for_timeout(1200);eq(len(await p.evaluate(DB,'tunes')),2,'끝난 뒤에는 보관된다');eq(p.context.err,[])
+@test
+async def 보관하다_끊긴_찌꺼기만_치운다(a):
+    PUT="([k,v])=>new Promise(o=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>{r.result.close();o()}}})"
+    p=await a.new();await sounds(p,'가');await p.evaluate("document.getElementById('keep').click()");await p.wait_for_timeout(1000);k=(await p.evaluate(DB,'tunes'))[0]['pre'];await p.evaluate(PUT,['mpart',{'pre':k,'n':1}]);await p.reload();await p.wait_for_timeout(1200);assert await p.evaluate(SIZE,k+'0'),'목록에 오른 것을 지웠다'
+    await p.evaluate(PUT,['m9:0','찌꺼기']);await p.evaluate(PUT,['mpart',{'pre':'m9:','n':1}]);await p.reload();await p.wait_for_timeout(1200);eq([await p.evaluate(DB,'m9:0'),await p.evaluate(DB,'mpart')],[None,None])
+@test
+async def 번역_대조를_저장하지_못하면_알린다(a):
+    for l,w in(('ko-KR','저장하지 못했습니다'),('en-US','Could not save')):
+        p=await a.new(l);fr=await pair(a,p);await p.wait_for_timeout(600)
+        await fr.evaluate("()=>{document.getElementById('toast').hidden=true;const P=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){const r=P.apply(this,a);r.addEventListener('success',()=>this.transaction.abort());return r}}")
+        await fr.locator('#mview').select_option('1');await p.wait_for_timeout(1200);assert not await fr.evaluate("document.getElementById('toast').hidden"),'알리지 않았다';assert w in await fr.inner_text('#toast')
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
