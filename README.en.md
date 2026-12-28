@@ -32,7 +32,7 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 
 **Library on a computer.** When the window is wide (about 1000 pixels or more), a file list appears on the left and the file you choose opens on the right. It does not appear on phones.
 
-- Press **Open folder** at the top left. The documents, books, audio, video and pictures in the folder and its subfolders are listed. If Chrome asks whether to upload the files, that is its standard wording: they stay on your device.
+- Press **Open folder** at the top left. The documents, books, archives, audio, video and pictures in the folder and its subfolders are listed. If Chrome asks whether to upload the files, that is its standard wording: they stay on your device.
 - Find a file by name, or show only one kind, such as **Docs** or **Audio**.
 - Audio and video play on through the files of the same kind in that folder. A subtitle file with the same name as the audio file is attached.
 - Notes and kept files are listed there too. Once a file is open, **Library** in the menu hides or shows the list.

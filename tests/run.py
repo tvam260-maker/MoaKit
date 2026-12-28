@@ -506,6 +506,17 @@ def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 �
         n=n.encode('cp949');h=struct.pack('<HHHHHIIIHH',20,0,0,0,33,zlib.crc32(b),len(b),len(b),len(n),0);c+=b'PK\x01\x02'+struct.pack('<H',20)+h+struct.pack('<HHHII',0,0,0,0,len(o))+n;o+=b'PK\x03\x04'+h+n+b
     return o+c+b'PK\x05\x06'+struct.pack('<HHHHIIH',0,0,len(items),len(items),len(c),len(o),0)
 @test
+async def 폴더_목록에_열_수_있는_형식이_모두_나온다(a):
+    p=await a.new(w=1300,h=850);X=sorted(set(re.findall(r'(?:^|,)(\.[a-z0-9]+)(?=,|$)',await p.get_attribute('#file','accept'))));assert len(X)>30,X
+    d=TMP/'자료함';d.mkdir(exist_ok=True);(d/'글.txt').write_text('하나다.\n\n둘이다.\n');(d/'묶음.zip').write_bytes(oldzip([('속글.md',MD.encode())]))
+    for x in X:
+        if x not in('.smi','.srt','.vtt','.ass','.ssa'):(d/f'견본{x}').write_bytes(b'x') # 자막은 소리와 동영상에 붙으므로 목록에 나오지 않는다
+    await p.set_input_files('#sdir',str(d));await p.wait_for_selector('#sfold li button');N=await p.evaluate("[...document.querySelectorAll('#sfold .dgo span')].map(x=>x.textContent)")
+    eq(sorted({f.name for f in d.iterdir()}-set(N)),[],'목록에서 빠진 것')
+    await p.click('#sfold .dgo:has-text("글.txt")');await p.wait_for_function("moa.state().name==='글.txt'")
+    await p.click('#sfold [data-k=zip]');eq(await p.locator('#sfold .dgo').count(),5,'압축파일만')
+    await p.click('#sfold .dgo:has-text("묶음.zip")');await p.click('#zdlg button:has-text("속글.md")');await p.wait_for_function("moa.state().name==='속글.md'")
+@test
 async def 압축파일에서_문서를_골라_연다(a):
     for l,w in(('ko-KR','문서 3개'),('en-US','3 documents')):
         p=await a.new(l);await p.set_input_files('#file',str(mk('묶음.zip',oldzip([('자료/첫째 글.txt','하나다.\n\n둘이다.\n'.encode()),('자료/둘째.md',MD.encode()),('자료/셋째.hwpx',(F/'a.hwpx').read_bytes()),('자료/그림.png',b'x')]))));await p.wait_for_selector('#zdlg[open]');t=await p.inner_text('#zdlg');assert w in t and'첫째 글.txt'in t,t[:200]

@@ -4,9 +4,10 @@ const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,M=
 const el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e};
 const inWide=(()=>{try{return window.frameElement?.id==='wide'}catch{return false}})();
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
-const KIND={doc:/\.(pdf|hwpx?|doc[xm]|dotx|xls[xm]|csv|tsv|pp[ts][xm]|potx|md|markdown|html?|xhtml)$/i,book:/\.epub$/i,snd:/\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|wma|amr|awb|aiff?|aifc|3ga)$/i,vid:/\.(mp4|m4v|mov|mkv|webm|3gp|avi)$/i,pic:/\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|svg|avif)$/i};
+// 열 수 있는 형식(index.html의 accept)을 늘리면 여기에도 더한다. tests/run.py가 빠진 것을 알린다
+const KIND={doc:/\.(pdf|hwpx?|doc[xm]|dotx|xls[xm]|csv|tsv|pp[ts][xm]|potx|txt|md|markdown|mkd|mdown|x?html?|mht|mhtml)$/i,zip:/\.(zip|cbz|lzh|lha)$/i,book:/\.epub$/i,snd:/\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|wma|amr|awb|aiff?|aifc|3ga)$/i,vid:/\.(mp4|m4v|mov|mkv|webm|3gp|avi)$/i,pic:/\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|svg|avif)$/i};
 const kindOf=n=>Object.keys(KIND).find(k=>KIND[k].test(n))||'';
-const CHIP=[['','전체','All'],['doc','문서','Docs'],['book','전자책','Books'],['snd','소리','Audio'],['vid','동영상','Video'],['pic','그림','Images']];
+const CHIP=[['','전체','All'],['doc','문서','Docs'],['book','전자책','Books'],['zip','압축파일','Archives'],['snd','소리','Audio'],['vid','동영상','Video'],['pic','그림','Images']];
 const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+'KB':n<1e9?(n/1e6).toFixed(n<1e7?1:0)+'MB':(n/1e9).toFixed(1)+'GB';
 const pathOf=f=>f.webkitRelativePath||f.name,dirOf=f=>pathOf(f).split('/').slice(0,-1).join('/');
 let shelf=[],subs=[],root='',kind='',rows=new Map();
@@ -17,7 +18,7 @@ if(!inWide&&M){
   const dir=el('input','vh');Object.assign(dir,{type:'file',id:'sdir',multiple:true,webkitdirectory:true});dir.setAttribute('aria-label',T('자료 폴더 고르기','Choose a folder'));
   top.append(dir,a,b);
   const list=el('div','slist'),fold=el('section');fold.id='sfold';
-  const tip=el('p','stip',T('"폴더 열기"로 폴더를 고르면 그 안의 문서, 전자책, 소리, 동영상, 그림이 여기에 나옵니다. 누르면 오른쪽에 열립니다.','Choose "Open folder" to list its documents, books, audio, video and images here. Click one to open it on the right.'));
+  const tip=el('p','stip',T('"폴더 열기"로 폴더를 고르면 그 안의 문서, 전자책, 압축파일, 소리, 동영상, 그림이 여기에 나옵니다. 누르면 오른쪽에 열립니다.','Choose "Open folder" to list its documents, books, archives, audio, video and images here. Click one to open it on the right.'));
   const h=el('h2'),q=el('input'),chips=el('div','chips'),ul=el('ul'),none=el('p','stip',T('맞는 파일이 없습니다.','No matching files.'));
   q.type='search';q.id='sideq';q.placeholder=T('파일 이름 찾기','Find by file name');q.setAttribute('aria-label',q.placeholder);q.autocomplete='off';
   for(const[k,ko,e]of CHIP){const c=el('button','',T(ko,e));c.type='button';c.dataset.k=k;c.addEventListener('click',()=>{kind=k;draw()});chips.append(c)}
