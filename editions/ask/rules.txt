@@ -67,6 +67,9 @@
 - 안에서만 처리되며 전송되지 않습니다
 + 안에서 열립니다. 문서 내용은 ‘묻기’에서 ‘보내기’를 누르거나 ‘번역 대조’에서 클로드 번역·구문 분석·해설·질문을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다
 
+- 인터넷 음성을 고르면 읽는
++ 인터넷 음성이나 클로드 음성을 고르면 읽는
+
 - 내 기기에서 읽고 고치는 문서·전자책·미디어
 + 문서를 읽다가 클로드에게 바로 물어보는 뷰어
 
@@ -91,6 +94,12 @@
 
 - processed only on this device and are never uploaded
 + opened on this device. Text or pictures are sent to Claude only when you press Send in Ask, or Claude translation, analysis, explanation or a question in Compare translation, and only the part you chose
+
+- 인터넷 음성을 고르면 읽는
++ 인터넷 음성이나 클로드 음성을 고르면 읽는
+
+- choose an online voice in Read aloud
++ choose an online voice or the Claude voice in Read aloud
 
 - ='MoaKit';for(co
 + ='MoaKit Ask';for(co

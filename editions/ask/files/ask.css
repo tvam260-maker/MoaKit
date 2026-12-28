@@ -26,6 +26,7 @@
 #asks{display:flex;gap:6px;border:0;margin:0;padding:0}#asks button{flex:1;padding:0 4px;font-size:15px;white-space:normal;line-height:1.2}
 #askpart{width:100%;min-width:0;height:44px;font:inherit;font-size:15px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}
 #askn{margin:0;font-size:14px;line-height:1.4;color:#ffd9a6;word-break:keep-all;overflow-wrap:anywhere}
+#askw{margin:0;font-size:13px;line-height:1.4;color:var(--sub);word-break:keep-all}
 #ask .ai{display:flex;gap:8px;align-items:flex-end}
 #askq{flex:1;min-width:0;height:48px;max-height:120px;resize:none;font:inherit;line-height:1.4;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}
 #ask .an{display:flex;gap:8px;align-items:flex-end}#ask .an #askn{flex:1;min-width:0}#askcp{flex:none;font-size:15px;padding:0 11px;white-space:nowrap}

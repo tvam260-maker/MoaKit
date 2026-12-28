@@ -30,7 +30,8 @@ function build(){
   const sel=el('select');sel.id='askpart';sel.hidden=true;sel.setAttribute('aria-label',T('보낼 부분','Part to send'));sel.addEventListener('change',()=>{partAt=+sel.value;prepare()});
   const n=el('p');n.id='askn';n.setAttribute('role','status');
   const i=el('div','ai'),q=el('textarea');q.id='askq';q.rows=1;q.placeholder=T('궁금한 것을 적으세요','Type your question');q.setAttribute('aria-label',T('질문','Question'));q.lang=en?'':'ko';
-  const nr=el('div','an'),th=el('div');th.id='askth';th.hidden=true;nr.append(th,n,o('askcp','질문 복사','Copy question'));i.append(q,o('askgo','보내기','Send'));f.append(s,sel,nr,i);ask.append(h,l,f);document.body.append(ask);
+  const nr=el('div','an'),th=el('div');th.id='askth';th.hidden=true;nr.append(th,n,o('askcp','질문 복사','Copy question'));i.append(q,o('askgo','보내기','Send'));
+  const w=el('p','',T('남의 개인정보나 비공개 문서는 보내지 마십시오. AI의 답은 틀릴 수 있습니다.','Do not send other people’s personal data or private documents. AI answers can be wrong.'));w.id='askw';f.append(s,sel,nr,i,w);ask.append(h,l,f);document.body.append(ask);
   $('askx').addEventListener('click',closeAsk);
   $('askbig').addEventListener('click',()=>big(!ask.classList.contains('tall')));
   $('askwipe').addEventListener('click',()=>{const b=$('askwipe');if(!b.dataset.sure){b.dataset.sure=1;b.textContent=T('정말 지우기','Really clear');setTimeout(sure0,3000);return}sure0();ctl?.abort();tts?.stop().catch(()=>{});items=[];save();list();notice()});

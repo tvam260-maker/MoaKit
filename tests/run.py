@@ -856,6 +856,14 @@ async def 저장된_웹_페이지를_연다(a):
     await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.locator('#dlist .dgo').click();await p.wait_for_function("moa.state().kind==='epub'");await p.wait_for_timeout(300);eq((await p.evaluate(ST))[2],1)
     p=await a.new();await a.open(p,('한 장.mhtml',mhtml([('text/html','https://a.test/p','','<h1>제목</h1><p>틀이 없는 페이지</p><a href="https://a.test/p#x">자리</a>')])));assert'틀이 없는 페이지'in await p.inner_text('#pages')
     await p.goto(U);await p.wait_for_function('window.moaGuard');await p.set_input_files('#file',str(mk('빈.mht',mhtml([('image/png','https://b.test/i.png','',png(4,4))]))));await p.wait_for_function("document.getElementById('msg').textContent.includes('MHT')");eq(p.context.err,[])
+@test
+async def 처음_화면에서_유의사항을_알린다(a):
+    for l,(keep,voice,priv,wrong)in{'ko-KR':('사이트 데이터를 지우거나','인터넷 음성','비공개 문서는 보내지 마십시오','AI의 답은 틀릴 수 있습니다'),'en-US':('clear site data','online voice','private documents','can be wrong')}.items():
+        p=await a.new(l);t=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
+        if l=='en-US':import re as r_;assert not r_.search('보관한|인터넷 음성|클로드 음성',t),'번역 빠짐'
+        if ED=='ask':
+            await a.open(p,('q.md',MD));await p.click('#askb');await p.wait_for_timeout(400);x=p.locator('#askw');assert await x.is_visible();t=await x.inner_text();assert priv in t and wrong in t,l+' 묻기 '+t
+            eq(await p.evaluate("(()=>{const r=document.getElementById('askgo').getBoundingClientRect();return r.bottom<=innerHeight&&r.right<=innerWidth})()"),True,'보내기 단추가 화면 안')
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
