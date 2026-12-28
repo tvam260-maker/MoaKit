@@ -506,6 +506,23 @@ def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 �
         n=n.encode('cp949');h=struct.pack('<HHHHHIIIHH',20,0,0,0,33,zlib.crc32(b),len(b),len(b),len(n),0);c+=b'PK\x01\x02'+struct.pack('<H',20)+h+struct.pack('<HHHII',0,0,0,0,len(o))+n;o+=b'PK\x03\x04'+h+n+b
     return o+c+b'PK\x05\x06'+struct.pack('<HHHHIIH',0,0,len(items),len(items),len(c),len(o),0)
 @test
+async def 고르는_창에서_돌아오면_기다리라고_알린다(a):
+    AND='Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+    for l,w,hint in(('ko-KR','받는 중입니다','몇 초'),('en-US','Receiving','few seconds')):
+        p=await a.new(l,user_agent=AND);assert hint in await p.inner_text('#waitn');M="document.getElementById('msg').hidden?'':document.getElementById('msg').textContent"
+        go=lambda n:p.evaluate("n=>dispatchEvent(new Event(n))",n)
+        async def pick(sel):
+            async with p.expect_file_chooser() as fc:await p.click(sel)
+            return await fc.value
+        c=await pick('#empty label[for=file]');await go('focus');await p.wait_for_timeout(500);eq(await p.evaluate(M),'','창을 떠나기 전')
+        await go('blur');await go('focus');await p.wait_for_timeout(500);assert w in await p.evaluate(M),await p.evaluate(M)
+        await c.set_files(str(mk('기다림.md',MD)));await p.wait_for_function("moa.state().name==='기다림.md'");await p.wait_for_timeout(300);assert w not in await p.evaluate(M)
+        # 고르지 않고 닫으면 안내가 남지 않는다. 곧바로 닫으면 나오지도 않는다
+        await p.click('#home');await pick('#empty label[for=file]');await go('blur');await go('focus');await p.wait_for_timeout(500);assert w in await p.evaluate(M)
+        X="document.getElementById('file').dispatchEvent(new Event('cancel',{bubbles:true}))";await p.evaluate(X);eq(await p.evaluate(M),'','취소')
+        await pick('#empty label[for=file]');await go('blur');await go('focus');await p.evaluate(X);await p.wait_for_timeout(500);eq(await p.evaluate(M),'','바로 취소')
+    p=await a.new();eq(await p.locator('#waitn').count(),0,'안드로이드가 아니면 첫 화면에 적지 않는다')
+@test
 async def 폴더_목록에_열_수_있는_형식이_모두_나온다(a):
     p=await a.new(w=1300,h=850);X=sorted(set(re.findall(r'(?:^|,)(\.[a-z0-9]+)(?=,|$)',await p.get_attribute('#file','accept'))));assert len(X)>30,X
     d=TMP/'자료함';d.mkdir(exist_ok=True);(d/'글.txt').write_text('하나다.\n\n둘이다.\n');(d/'묶음.zip').write_bytes(oldzip([('속글.md',MD.encode())]))

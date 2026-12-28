@@ -17,7 +17,7 @@ MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, H
 
 ## 1. Open a file
 
-Press **Open file**, or drop a file on the screen. Choose several pictures or songs at once to go through them in order. Old DOC, XLS and PPT files, and files protected by a password or DRM, cannot be opened. A PDF with a password can be opened if you know the password.
+Press **Open file**, or drop a file on the screen. On Android the list can take a few seconds to appear; it belongs to the phone, so wait a moment even if it looks empty. Choose several pictures or songs at once to go through them in order. Old DOC, XLS and PPT files, and files protected by a password or DRM, cannot be opened. A PDF with a password can be opened if you know the password.
 
 | Kind | Formats |
 |---|---|
