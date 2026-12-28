@@ -27,6 +27,10 @@ for f in names:
         if not(R/g).exists():
             if g not in('en/pwa.js',):bad.append(f'load.js가 부르는 {g} 파일이 없습니다')
         elif g not in core:bad.append(f'{g}가 sw.js CORE에 없습니다. 인터넷 없이 쓰면 빠집니다')
+# app.js는 세 화면에서 돈다. 한 화면에만 단추를 넣으면 다른 화면에서 앱이 멈춘다
+ids=lambda f:set(re.findall(r'\bid="?([\w-]+)',rd(f)));top=ids('index.html')-{'install','hint','off'}  # 설치에만 쓰는 셋은 뺀다
+for f in('wide.html','rec.html'):
+    if top-ids(f):bad.append(f'{f}에 index.html의 {", ".join(sorted(top-ids(f)))}가 없습니다')
 # 3. 앱 안 사용법이 README와 같다
 for a,b in(('README.md','lib/manual.json'),('README.en.md','lib/manual-en.json')):
     if json.loads(rd(b))['md']!=rd(a):bad.append(f'{b}가 {a}와 다릅니다')
