@@ -8,6 +8,10 @@ from playwright.async_api import async_playwright
 R=pathlib.Path(__file__).resolve().parent.parent;F=R/'tests/files';ED=sys.argv.pop(sys.argv.index('--판')+1)if'--판'in sys.argv else'';ROOT=R/'_build'/ED if ED else R;TMP=pathlib.Path(tempfile.mkdtemp());ALL=[]
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
+    def do_GET(self): # 앱을 다른 주소의 틀에 넣은 화면. 클로드 링크로 연 것을 흉내 낸다
+        if self.path not in('/before','/framed'):return super().do_GET()
+        b=(f'<style>iframe{{width:100%;height:90vh}}</style><iframe src="http://127.0.0.1:{SV.server_port}/index.html" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"></iframe>'if self.path=='/framed'else'<p>before').encode()
+        self.send_response(200);self.send_header('content-type','text/html; charset=utf-8');self.end_headers();self.wfile.write(b)
 SV=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(ROOT)));threading.Thread(target=SV.serve_forever,daemon=True).start();U=f'http://localhost:{SV.server_port}/'
 def test(f):ALL.append(f);return f
 def eq(a,b,m=''):assert a==b,f'{m} 기대 {b!r}, 실제 {a!r}'
@@ -505,6 +509,22 @@ def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 �
     for n,b in items:
         n=n.encode('cp949');h=struct.pack('<HHHHHIIIHH',20,0,0,0,33,zlib.crc32(b),len(b),len(b),len(n),0);c+=b'PK\x01\x02'+struct.pack('<H',20)+h+struct.pack('<HHHII',0,0,0,0,len(o))+n;o+=b'PK\x03\x04'+h+n+b
     return o+c+b'PK\x05\x06'+struct.pack('<HHHHIIH',0,0,len(items),len(items),len(c),len(o),0)
+@test
+async def 틀_안에서도_뒤로_가기가_한_단계씩_돌아간다(a):
+    # claude.ai 링크처럼 다른 주소의 틀 안에 넣는다. 도구의 go_back은 새로 읽지 않는 이동을 기다리다 멈추므로 기록을 직접 옮긴다
+    V=U.replace('localhost','127.0.0.1');p=await a.new();c=p.context;await c.route(lambda u:u.startswith(V),lambda r:r.continue_())
+    await p.goto(U+'before');await p.goto(U+'framed');f=next(x for x in p.frames if x!=p.main_frame);await f.wait_for_function('window.moaGuard&&window.moaPair');S=await c.new_cdp_session(p)
+    async def back():
+        h=await S.send('Page.getNavigationHistory');await S.send('Page.navigateToHistoryEntry',{'entryId':h['entries'][h['currentIndex']-1]['id']});await p.wait_for_timeout(700)
+        assert len(p.frames)>1,'앱이 닫혔다'
+        return await f.evaluate("(i=>[!i('empty').hidden?'첫 화면':'문서',!i('fbar').hidden,document.body.classList.contains('asking')])(x=>document.getElementById(x))")
+    await f.set_input_files('#file',str(mk('뒤로.md',MD)));await f.wait_for_function("moa.state().name==='뒤로.md'");await p.wait_for_timeout(300)
+    await f.click('#find');await p.wait_for_timeout(300);eq(await back(),['문서',False,False],'검색 닫기')
+    if ED=='ask':await f.click('#askb');await p.wait_for_timeout(400);eq(await back(),['문서',False,False],'묻기 닫기')
+    eq(await back(),['첫 화면',False,False],'문서 닫기')
+    # 단추로 닫으면 쌓은 기록이 남지 않는다: 다음 뒤로는 앞의 쪽으로 간다
+    await f.set_input_files('#file',str(mk('뒤로2.md',MD)));await f.wait_for_function("moa.state().name==='뒤로2.md'");await p.wait_for_timeout(300);await f.click('#home');await p.wait_for_timeout(700)
+    h=await S.send('Page.getNavigationHistory');eq(h['entries'][h['currentIndex']-1]['url'].endswith('before'),True,'남은 기록')
 @test
 async def 고르는_창에서_돌아오면_기다리라고_알린다(a):
     AND='Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'

@@ -1765,10 +1765,11 @@ const nearT=window.moa.near=(z,t,off)=>{for(const n of[30,14,8]){if(n<30&&t.leng
 $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 
 // 뒤로 가기: 앱을 닫지 않고 겹쳐 연 것부터 하나씩 닫는다. 겹친 수만큼 방문 기록을 쌓아 두고, 단추로 닫으면 기록도 줄인다
-if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
+// claude.ai 링크처럼 틀 안에 있을 때도 같다. 틀이 쌓은 기록도 브라우저의 뒤로 단추가 차례로 거친다
+if(!inWide){
   const shown=i=>!$(i).hidden,natFull=()=>!!document.fullscreenElement,oldDlg=!('CloseWatcher'in window);let depth=0,skip=false,again=false,warnT=0,t;
   // 위에 있는 것부터: [열려 있나, 닫기]
-  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>shown('mpop'),()=>$('mpop').hidden=true],
+  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>document.body.classList.contains('asking'),()=>$('askb').click()],[()=>shown('mpop'),()=>$('mpop').hidden=true],
     [()=>picking,()=>setPicking(false)],[()=>marking,()=>setMarking(false)],[()=>shown('sbar'),()=>showSubBar(false)],[()=>shown('fbar'),()=>$('find').click()],[()=>shown('flow'),()=>showFlow(false,true)],[()=>!!D&&!shown('ed')||shown('bar'),()=>$('home').click()],
     [()=>!!(Job||Get)&&Date.now()>warnT,()=>{warnT=Date.now()+4000;say('받아쓰는 중입니다. 지금 앱을 닫으면 멈춥니다. 닫으려면 뒤로 가기를 한 번 더 누르세요.','brief');setTimeout(sync,4100)}]];
   const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.filter(x=>x[0]()).length+(oldDlg&&dlg()?1:0);

@@ -1695,10 +1695,11 @@ window.moa.reveal=({s,off,t,n})=>{
 const nearT=window.moa.near=(z,t,off)=>{for(const n of[30,14,8]){if(n<30&&t.length<=n)continue;const q=t.slice(0,n);let best=-1;for(let i=z.indexOf(q),k=0;q&&i>=0&&k++<5000;i=z.indexOf(q,i+1))if(best<0||Math.abs(i-off)<Math.abs(best-off))best=i;if(best>=0)return best}return-1};
 $('home').addEventListener('click',()=>dispatchEvent(new Event('moadoc')));
 
-if(!inWide&&(()=>{try{return top===self}catch{return false}})()){
+// claude.ai 링크처럼 틀 안에 있을 때도 같다. 틀이 쌓은 기록도 브라우저의 뒤로 단추가 차례로 거친다
+if(!inWide){
   const shown=i=>!$(i).hidden,natFull=()=>!!document.fullscreenElement,oldDlg=!('CloseWatcher'in window);let depth=0,skip=false,again=false,warnT=0,t;
   // 위에 있는 것부터: [열려 있나, 닫기]
-  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>shown('mpop'),()=>$('mpop').hidden=true],
+  const L=[[()=>!oldDlg&&!!$('trdlg')?.open,()=>window.moaPair.back()],[()=>shown('dark')&&!natFull(),()=>dark(false)],[()=>!!wide,()=>closeWide()],[()=>shown('ed'),()=>$('eclose').click()],[()=>isFull()&&!natFull(),()=>setFull(false)],[()=>document.body.classList.contains('asking'),()=>$('askb').click()],[()=>shown('mpop'),()=>$('mpop').hidden=true],
     [()=>picking,()=>setPicking(false)],[()=>marking,()=>setMarking(false)],[()=>shown('sbar'),()=>showSubBar(false)],[()=>shown('fbar'),()=>$('find').click()],[()=>shown('flow'),()=>showFlow(false,true)],[()=>!!D&&!shown('ed')||shown('bar'),()=>$('home').click()],
     [()=>!!(Job||Get)&&Date.now()>warnT,()=>{warnT=Date.now()+4000;say("Transcription is running and stops if you close the app. Press Back again to close it.",'brief');setTimeout(sync,4100)}]];
   const dlg=()=>[...document.querySelectorAll('dialog[open]')].at(-1),need=()=>L.filter(x=>x[0]()).length+(oldDlg&&dlg()?1:0);
