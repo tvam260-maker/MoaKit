@@ -643,6 +643,21 @@ async def 번역_대조를_저장하지_못하면_알린다(a):
         p=await a.new(l);fr=await pair(a,p);await p.wait_for_timeout(600)
         await fr.evaluate("()=>{document.getElementById('toast').hidden=true;const P=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){const r=P.apply(this,a);r.addEventListener('success',()=>this.transaction.abort());return r}}")
         await fr.locator('#mview').select_option('1');await p.wait_for_timeout(1200);assert not await fr.evaluate("document.getElementById('toast').hidden"),'알리지 않았다';assert w in await fr.inner_text('#toast')
+@test
+async def 이름에서_꼬리가_떨어진_글을_연다(a):
+    for l in('ko-KR','en-US'):
+        p=await a.new(l)
+        async def go(n,t,ty='application/octet-stream'):await p.set_input_files('#file',{'name':n,'mimeType':ty,'buffer':t if isinstance(t,bytes)else t.encode()});await p.wait_for_timeout(700);return await p.evaluate("moa.state().name"),await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' ')).catch(()=>'')")
+        for n in('설명서','설명서.md (1)','설명서.md.bin','설명서.md ','1000125482'):
+            r=await go(n,MD);assert r[0]==n.strip()or r[0]==n,(n,r);assert'돈오(頓悟)와 점수'in r[1]and'#'not in r[1],(n,r)
+        r=await go('메모','첫 줄이다.\n둘째 줄이다.');assert'둘째 줄'in r[1],r
+        r=await go('옛글.txt (2)','가나다 옛 글자'.encode('cp949'));assert'가나다'in r[1],r
+        # 보관했다가 다시 열어도 같다
+        await go('설명서',MD);await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.locator('#dlist .dgo').click();await p.wait_for_function("moa.state().name==='설명서'")
+        await p.click('#home')
+        for b in(bytes(range(256))*8,b'\x7fELF\x02\x01\x01\0'+b'a'*200,'가나다'.encode('cp949')*50):
+            await go('모름',b);assert'모름'in await p.inner_text('#msg'),'글이 아닌 것은 열지 않고 이름을 알린다'
+        eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:

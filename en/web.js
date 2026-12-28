@@ -77,6 +77,14 @@ const Web=(()=>{
     const low=new Map([...F.keys()].map(n=>[n.toLowerCase(),n])),get=n=>{const b=F.get(n)??F.get(low.get(n.toLowerCase()))??F.get(low.get(n.toLowerCase().split('/').pop()));return b?{async:async k=>k==='uint8array'?b:btoa(Array.from(b,c=>String.fromCharCode(c)).join(''))}:null};
     return{files:Object.fromEntries([...F.keys()].map(n=>[n,1])),file:get,levels:h.map(e=>+e.localName[1]-lv)};
   }
-  const typeOf=(name,b)=>/\.txt$/i.test(name)?'TXT':/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':'';
+  // 휴대폰의 파일 앱이 이름에서 .md 같은 꼬리를 떼거나 뒤에 글자를 붙여 건네는 일이 있다. 이름으로 모르면 내용을 보고 글인지 가린다
+  function guess(name,b){
+    const m=/\.(md|markdown|mkd|mdown|txt|x?html?)(?![a-z0-9])/i.exec(name)?.[1].toLowerCase(),h=b.subarray(0,65536);if(!b.length||h.includes(0))return'';
+    let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(h,{stream:true})}catch{if(!m)return'';t=''}
+    if((t.match(/[\x01-\x08\x0e-\x1a\x1c-\x1f]/g)||[]).length>t.length/200)return'';
+    if(m)return/^m/.test(m)?'MD':m==='txt'?'TXT':'HTML';
+    return/^ {0,3}#{1,6} \S/m.test(t)||/!?\[[^\]\n]*\]\([^)\n]+\)/.test(t)||/\*\*\S[^*\n]*\*\*/.test(t)?'MD':t.trim()?'TXT':'';
+  }
+  const typeOf=(name,b)=>/\.txt$/i.test(name)?'TXT':/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':b?guess(name,b):'';
   return{md,pack,typeOf};
 })();
