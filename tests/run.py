@@ -770,6 +770,23 @@ async def LZH에서_문서를_골라_연다(a):
         assert w in await p.inner_text('body'),n;eq(await p.evaluate('moa.state().key'),'',n)
     await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');await p.set_input_files('#file',str(mk('그림.lha',lzh([(f'책/{i}.png',png(60+i,80))for i in(10,2,1)],'-lh0-'))));await p.wait_for_function('moa.state().pages===3',timeout=15000)
     await p.goto(U);await p.wait_for_function('window.moaGuard&&window.moaPair');await p.set_input_files('#file',str(mk('겹.zip',oldzip([('안/묶음.lzh',lzh(I)),('글.txt',b'x')]))));await p.wait_for_selector('#zdlg[open]');await p.locator('#zlst button',has_text='묶음.lzh').click();await p.wait_for_function("document.getElementById('zlst').textContent.includes('첫째 글.txt')",timeout=10000);eq(p.context.err,[])
+def mhtml(parts):  # (형식, 주소, 번호, 내용)
+    import base64,quopri
+    o='From: <Saved by Blink>\r\nSnapshot-Content-Location: https://a.test/p\r\nSubject: =?utf-8?Q?=EB=AA=A8?=\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype="text/html";\r\n\tboundary="----Multi--ab"\r\n\r\n'
+    for ty,u,i,b in parts:
+        t=ty.startswith('text');o+=f'\r\n------Multi--ab\r\nContent-Type: {ty}\r\n'+(f'Content-ID: <{i}>\r\n'if i else'')+f'Content-Transfer-Encoding: {"quoted-printable"if t else"base64"}\r\nContent-Location: {u}\r\n\r\n'+(quopri.encodestring(b.encode()).decode().replace('\n','\r\n')if t else base64.encodebytes(b).decode().replace('\n','\r\n'))
+    return(o+'\r\n------Multi--ab--\r\n').encode()
+@test
+async def 저장된_웹_페이지를_연다(a):
+    IN='<!doctype html><html><head><meta charset="utf-8"><title>안</title><link rel="stylesheet" href="https://b.test/s.css"></head><body><h1>돈오(頓悟)와 점수</h1>'+'<p>본문 문단이다. 길게 이어진다.</p>'*8+'<img src="https://b.test/i.png"><img src="https://evil.test/x.png"><p class="bg">끝</p><script>top.PWN=1</script><img src=x onerror="top.PWN=2"></body></html>'
+    P=[('text/html','https://a.test/p','f0@m','<!doctype html><html><head><style>body{overflow:hidden;height:1px}</style></head><body><header>바깥 단추</header><div><template shadowmode="open"><iframe src="cid:f1@m"></iframe></template></div></body></html>'),('text/html','https://b.test/','f1@m',IN),('text/css','https://b.test/s.css','','h1{color:rgb(1,2,3)}.bg{background-image:url("i.png")}'),('image/png','https://b.test/i.png','',png(40,30))]
+    ST="[moa.state().kind,document.querySelectorAll('#pages img').length,[...document.querySelectorAll('#pages img')].filter(i=>i.naturalWidth===40).length,getComputedStyle(document.querySelector('#pages h1')).color,getComputedStyle(document.querySelector('#pages .bg')).backgroundImage.startsWith('url(\"blob:'),window.PWN??0]"
+    for l in('ko-KR','en-US'):
+        for n in('설명서.mht','설명서'):
+            p=await a.new(l);rq=[];p.on('request',lambda r:rq.append(r.url)if'.test'in r.url else None);await a.open(p,(n,mhtml(P)));t=await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))");assert'돈오(頓悟)와 점수'in t and'본문 문단이다'in t and'바깥 단추'not in t and'Content-Type'not in t,t[:200];eq(await p.evaluate(ST),['epub',1,1,'rgb(1, 2, 3)',True,0]);eq(rq,[],'밖에서 받지 않는다');eq(p.context.err,[])
+    await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.locator('#dlist .dgo').click();await p.wait_for_function("moa.state().kind==='epub'");await p.wait_for_timeout(300);eq((await p.evaluate(ST))[2],1)
+    p=await a.new();await a.open(p,('한 장.mhtml',mhtml([('text/html','https://a.test/p','','<h1>제목</h1><p>틀이 없는 페이지</p><a href="https://a.test/p#x">자리</a>')])));assert'틀이 없는 페이지'in await p.inner_text('#pages')
+    await p.goto(U);await p.wait_for_function('window.moaGuard');await p.set_input_files('#file',str(mk('빈.mht',mhtml([('image/png','https://b.test/i.png','',png(4,4))]))));await p.wait_for_function("document.getElementById('msg').textContent.includes('MHT')");eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:

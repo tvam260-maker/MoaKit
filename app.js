@@ -1012,7 +1012,7 @@ async function open(files,q){
     else if(new TextDecoder('latin1').decode(b.subarray(0,19)).startsWith('HWP Document File V'))throw new Fail('한글 97 이전(3.x) 문서는 열 수 없습니다. 한글에서 HWPX로 다시 저장한 뒤 여세요.');
     else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
     else if(Web.typeOf(f.name,b))d=await openWeb(b,f.name,Web.typeOf(f.name,b),friends);
-    else throw new Fail('열 수 없는 형식입니다. PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB, CSV, MD, HTML, TXT, ZIP, 그림, 동영상, 소리 파일을 고르세요. 고른 파일: '+f.name);
+    else throw new Fail('열 수 없는 형식입니다. PDF, HWP, HWPX, DOCX, XLSX, PPTX, EPUB, CSV, MD, HTML, MHT, TXT, ZIP, LZH, 그림, 동영상, 소리 파일을 고르세요. 고른 파일: '+f.name);
     if(!alive()){if(d.media&&d.media===D?.media)d.urls.forEach(u=>URL.revokeObjectURL(u));else close(d);return}
     savePos();posKey='';clearTimeout(pt);
     io.disconnect();V.forEach(drop);V=[];if(D?.media&&D.media===d.media)D.media=null;close(D);D=d;noPrt();ab={};if(step){Q.i=q.i;Q.pre=null;more=''}else{Q=nq;rate=1}if(Q)more=` (${Q.i+1}/${Q.list.length})`;P=d.pages.map((p,i)=>({...p,n:i+1}));

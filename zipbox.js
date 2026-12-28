@@ -10,7 +10,7 @@ if(!inWide&&window.openFiles&&$('read')){
   hd.append(h,sum,q,msg);ft.append(up,x);d.append(hd,L,ft);document.body.append(d);
   const btn=el('button','',T('압축 목록','Archive list'));btn.id='zbtn';btn.hidden=true;$('read').before(btn);
   const home=el('button');home.id='zback';home.hidden=true;document.querySelector('#empty>label[for=file]').after(home);
-  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|txt|zip|cbz|lzh|lha)$/i,PIC=/\.(jpe?g|jfif|png|gif|webp|bmp|avif|hei[cf]|tiff?)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
+  const DOC=/\.(pdf|hwpx?|docx|docm|dotx|xlsx|xlsm|pptx|ppsx|pptm|potx|epub|csv|tsv|md|markdown|mkd|mdown|x?html?|mht|mhtml|txt|zip|cbz|lzh|lha)$/i,PIC=/\.(jpe?g|jfif|png|gif|webp|bmp|avif|hei[cf]|tiff?)$/i,MAX=300<<20,O=new Intl.Collator(en?'en':'ko',{numeric:true}),tick=()=>dispatchEvent(new Event('click')); // 뒤로 가기가 창을 알아보게 한다
   const mb=n=>n>=1<<20?(n/(1<<20)).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
   // 이름의 글자 방식을 적지 않은 압축파일: UTF-8이 아니면 한글 윈도(CP949), 일본어, 중국어 차례로 맞춰 본다
   const name=b=>{if(typeof b==='string')return b;for(const c of['utf-8','euc-kr','shift_jis','gb18030'])try{return new TextDecoder(c,{fatal:true}).decode(b)}catch{}return new TextDecoder('euc-kr').decode(b)};

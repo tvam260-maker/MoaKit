@@ -58,16 +58,43 @@ const Web=(()=>{
     if(html){const m=/<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)/i.exec(new TextDecoder('latin1').decode(b.subarray(0,4096)))?.[1];if(m&&!/^utf-?(8|16)/i.test(m))try{return new TextDecoder(m).decode(b)}catch{}}
     return Sub.decode(b).replace(/^\ufeff/,'');
   }
+  // 브라우저가 통째로 저장한 웹 페이지(MHT). 메일처럼 여러 조각을 이어 놓은 파일에서 본문을 찾고 그림과 꾸밈을 제자리에 넣는다
+  const isMht=(b,h=String.fromCharCode(...b.subarray(0,3000)))=>/^(?:[\w-]+:|\s)/.test(h)&&/^content-type:\s*multipart\/related/im.test(h);
+  function mht(b,F){
+    const bin=(a,z)=>{let t='';for(let i=a;i<z;i+=32768)t+=String.fromCharCode(...b.subarray(i,Math.min(z,i+32768)));return t},all=bin(0,b.length);
+    const heads=t=>{const h={};for(const m of t.replace(/\r?\n[ \t]+/g,' ').matchAll(/^([\w-]+):[ \t]*(.*?)\s*$/gm))h[m[1].toLowerCase()]??=m[2];return h},gap=(from)=>{const m=/\r?\n\r?\n/g;m.lastIndex=from;const x=m.exec(all);return x?[x.index,m.lastIndex]:[all.length,all.length]};
+    const raw=(t,how)=>{how=(how||'').toLowerCase();if(how==='base64'){try{t=atob(t.replace(/[^A-Za-z0-9+\/]/g,''))}catch{t=''}}else if(how==='quoted-printable')t=t.replace(/[ \t]*=\r?\n/g,'').replace(/=([0-9A-Fa-f]{2})/g,(_,x)=>String.fromCharCode(parseInt(x,16)));const o=new Uint8Array(t.length);for(let i=0;i<t.length;i++)o[i]=t.charCodeAt(i);return o};
+    const parts=[];(function split(a,z,deep){
+      const[e,s]=gap(a),h=heads(all.slice(a,e)),ty=h['content-type']||'text/plain',bd=/^multipart\//i.test(ty)&&/boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i.exec(ty);
+      if(!bd){parts.push({h,type:ty.split(';')[0].trim().toLowerCase(),set:/charset\s*=\s*"?([\w-]+)/i.exec(ty)?.[1],id:(h['content-id']||'').replace(/^<|>$/g,''),url:h['content-location']||'',a:s,z});return}
+      const k='--'+(bd[1]??bd[2]);let p=all.indexOf(k,s);while(p>=0&&p<z&&deep<5){const n=all.indexOf('\n',p);if(n<0||all.startsWith('--',p+k.length))break;let q=all.indexOf('\n'+k,n);const x=q<0||q>z?z:q;split(n+1,all[x-1]==='\r'?x-1:x,deep+1);p=q<0?-1:q+1}
+    })(0,all.length,0);
+    const bytes=p=>p.b??=raw(all.slice(p.a,p.z),p.h['content-transfer-encoding']),str=p=>{const y=bytes(p);if(p.set)try{return new TextDecoder(p.set).decode(y)}catch{}return p.type==='text/html'?text(y,true):Sub.decode(y)};
+    const by=new Map();for(const p of parts){if(p.url&&!by.has(p.url))by.set(p.url,p);if(p.id)by.set('cid:'+p.id,p)}
+    const find=(u,base)=>{u=(u||'').trim();if(!u||/^data:/i.test(u))return null;let v=by.get(u);if(!v)try{const w=new URL(u,base||undefined).href;v=by.get(w)||by.get(w.split('#')[0])}catch{}if(!v&&/^cid:/i.test(u))try{v=by.get('cid:'+decodeURIComponent(u.slice(4)))}catch{}return v||null};
+    // 화면 틀 안에 본문이 따로 있는 페이지가 있다(클로드의 아티팩트 등). 첫 문서보다 글이 두 배 넘게 든 틀이 있으면 그것을 연다
+    const H=parts.filter(p=>/^(text\/html|application\/xhtml\+xml)$/.test(p.type)).map(p=>{const x=new DOMParser().parseFromString(str(p),'text/html');
+      for(let k=0;k<20;k++){const T=[...x.querySelectorAll('template[shadowmode],template[shadowrootmode]')];if(!T.length)break;for(const t of T)t.replaceWith(t.content)}
+      const y=x.body.cloneNode(true);y.querySelectorAll('script,style,noscript,template').forEach(e=>e.remove());return{p,x,n:y.textContent.replace(/\s+/g,'').length}});
+    if(!H.length)throw new Epub.EpubError('No page was found in this web archive (MHT).');const top=H.reduce((a,c)=>c.n>a.n?c:a,H[0]),{p,x}=top.n>H[0].n*2?top:H[0],base=x.querySelector('base[href]')?.href||p.url;
+    let k=0;const put=q=>{if(!q.f){q.f='mht'+ ++k+(/font|woff|opentype|truetype/.test(q.type)?'.'+(/woff2/.test(q.type+q.url)?'woff2':/woff/.test(q.type+q.url)?'woff':/otf|opentype/.test(q.type+q.url)?'otf':'ttf'):'');F.set(q.f,bytes(q))}return q.f};
+    const css=(t,from,deep=0)=>t.replace(/@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?[^;]*;/gi,(_,u)=>{const q=deep<4&&find(u,from);return q?css(str(q),q.url||from,deep+1):''}).replace(/url\(\s*(["']?)(.*?)\1\s*\)/gi,(m,_,u)=>{if(/^(data:|#)/i.test(u))return m;const q=find(u,from);return q?`url("${put(q)}")`:'url("data:,")'});
+    for(const e of x.querySelectorAll('link')){const q=/stylesheet/i.test(e.rel)&&!/alternate/i.test(e.rel)&&find(e.getAttribute('href'),base);if(q){const s=x.createElement('style');s.textContent=css(str(q),q.url||base);if(e.media&&!/^(all|screen)$/i.test(e.media))s.textContent=`@media ${e.media}{${s.textContent}}`;e.replaceWith(s)}else e.remove()}
+    for(const e of x.querySelectorAll('style'))if(!/url\("mht/.test(e.textContent))e.textContent=css(e.textContent,base);
+    for(const e of x.querySelectorAll('img,image')){const a=e.localName==='img'?'src':e.hasAttribute('href')?'href':'xlink:href',q=find(e.getAttribute(a),base);if(q)e.setAttribute(a,put(q))}
+    for(const e of x.querySelectorAll('a[href]')){const u=e.getAttribute('href');let v='';try{v=new URL(u,base).href}catch{}if(v&&base&&v.split('#')[0]===base.split('#')[0]&&v.includes('#'))e.setAttribute('href',v.slice(v.indexOf('#')));else if(/^https?:/i.test(v))e.setAttribute('href',v)}
+    x.querySelectorAll('base').forEach(e=>e.remove());return x;
+  }
   // 전자책 해석기에 넘길 가상의 꾸러미
   // 텍스트 파일: 한 줄이 한 문단이고, 빈 줄은 사이를 띄운다
   const plain=t=>`<!DOCTYPE html><html><head><title></title><style>body{font-family:system-ui,"Noto Sans KR",sans-serif;line-height:1.8;padding:20px;word-break:${/[가-힣]/.test(t.slice(0,5000))?'keep-all':'normal'};overflow-wrap:anywhere}p{margin:0 0 .35em;white-space:pre-wrap}p.gap{margin-bottom:1.2em}</style></head><body>${t.replace(/[\0-\x08\x0b\x0e-\x1f\ufffe\uffff]/g,'').split(/\r\n?|[\n\f]/).map((l,i,a)=>l.trim()?`<p${a[i+1]!=null&&!a[i+1].trim()?' class="gap"':''}>${esc(l.trimEnd())}</p>`:'').join('\n')}</body></html>`;
   async function pack(bytes,name,type,friends=[]){
-    const t=text(bytes,type==='HTML'),x=new DOMParser().parseFromString(type==='TXT'?plain(t):type==='MD'?`<!DOCTYPE html><html><head><title></title><style>${CSS}</style></head><body>${md(t)}</body></html>`:t,'text/html'),F=new Map(),E=new TextEncoder();
+    const F=new Map(),t=type==='MHT'?'':text(bytes,type==='HTML'),x=type==='MHT'?mht(bytes,F):new DOMParser().parseFromString(type==='TXT'?plain(t):type==='MD'?`<!DOCTYPE html><html><head><title></title><style>${CSS}</style></head><body>${md(t)}</body></html>`:t,'text/html'),E=new TextEncoder();
     x.querySelectorAll('script,template,base').forEach(e=>e.remove());let k=0,toc='';
     for(const i of x.querySelectorAll('img')){const s=i.getAttribute('src')||'',m=/^data:image\/[\w.+-]+((?:;[^,;]+)*),([\s\S]*)$/i.exec(s)||/^data:image\/[\w.+-]+((?:;[^,;]+)*),([\s\S]*)$/i.exec(i.dataset.src||'');if(m)try{const d=/base64/i.test(m[1])?Uint8Array.from(atob(m[2].replace(/\s/g,'')),c=>c.charCodeAt(0)):E.encode(decodeURIComponent(m[2]));F.set('data'+ ++k,d);i.setAttribute('src','data'+k)}catch{}}
     let h=[...x.body.querySelectorAll('h1,h2,h3,h4')].filter(e=>e.textContent.trim());const lv=Math.min(...h.map(e=>+e.localName[1]),4);h=h.filter(e=>+e.localName[1]<=lv+2);
     h.forEach((e,i)=>{if(!e.id)e.id='toc-'+i;toc+=`<navPoint><navLabel><text>${esc(e.textContent.trim())}</text></navLabel><content src="doc.html#${esc(encodeURIComponent(e.id))}"/></navPoint>`});
-    if(!x.body.textContent.trim()&&!x.body.querySelector('img,svg'))throw new Epub.EpubError(type==='HTML'?"There is nothing to show. Web pages that build their content with scripts cannot be opened.":"This document is empty.");
+    if(!x.body.textContent.trim()&&!x.body.querySelector('img,svg'))throw new Epub.EpubError(type==='HTML'||type==='MHT'?"There is nothing to show. Web pages that build their content with scripts cannot be opened.":"This document is empty.");
     // 부록 목차에는 단계가 없으므로 앞에 빈칸 대신 lv를 나중에 채운다
     const title=x.title.trim()||(type==='MD'?x.querySelector('h1')?.textContent.trim():'')||'',S={
       'META-INF/container.xml':'<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
@@ -86,6 +113,6 @@ const Web=(()=>{
     if(m)return/^m/.test(m)?'MD':m==='txt'?'TXT':'HTML';
     return/^ {0,3}#{1,6} \S/m.test(t)||/!?\[[^\]\n]*\]\([^)\n]+\)/.test(t)||/\*\*\S[^*\n]*\*\*/.test(t)?'MD':t.trim()?'TXT':'';
   }
-  const typeOf=(name,b)=>/\.txt$/i.test(name)?'TXT':/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':b?guess(name,b):'';
+  const typeOf=(name,b)=>/\.mht(ml)?$/i.test(name)||b&&isMht(b)?'MHT':/\.txt$/i.test(name)?'TXT':/\.(md|markdown|mkd|mdown)$/i.test(name)?'MD':/\.x?html?$/i.test(name)||b&&/^\s*(<!--[\s\S]*?-->\s*)?(<!doctype html|<html[\s>])/i.test(new TextDecoder('latin1').decode(b.subarray(0,1024)))?'HTML':b?guess(name,b):'';
   return{md,pack,typeOf};
 })();

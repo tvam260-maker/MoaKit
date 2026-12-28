@@ -21,7 +21,7 @@ Press **Open file**, or drop a file on the screen. Choose several pictures or so
 
 | Kind | Formats |
 |---|---|
-| Documents | PDF, HWP, HWPX, DOCX, XLSX, PPTX, CSV, MD, HTML, TXT |
+| Documents | PDF, HWP, HWPX, DOCX, XLSX, PPTX, CSV, MD, HTML, MHT (web pages saved by a browser), TXT |
 | E-books | EPUB |
 | Pictures | JPG, PNG, GIF, WebP, BMP, SVG, HEIC, TIFF and more, or a ZIP or CBZ of pictures |
 | Video | MP4, MOV, WebM, MKV (depends on your device) |

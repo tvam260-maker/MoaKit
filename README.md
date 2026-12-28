@@ -126,7 +126,7 @@ PDF, 한글, Word, Excel, PowerPoint, EPUB, Markdown, HTML, 그림, 동영상, �
 
 | 종류 | 형식 |
 |---|---|
-| 문서 | PDF, HWP, HWPX, DOCX, PPTX, EPUB, MD, HTML, TXT, 이 문서들이 든 ZIP |
+| 문서 | PDF, HWP, HWPX, DOCX, PPTX, EPUB, MD, HTML, MHT, TXT, 이 문서들이 든 ZIP과 LZH |
 | 표 | XLSX, CSV, TSV |
 | 그림 | JPG, PNG, GIF, WebP, BMP, SVG, HEIC, TIFF 등, 그림이 든 ZIP과 CBZ |
 | 동영상 | MP4, WebM, MOV, MKV(내용에 따라 다름) |
@@ -134,6 +134,8 @@ PDF, 한글, Word, Excel, PowerPoint, EPUB, Markdown, HTML, 그림, 동영상, �
 | 자막 | SMI, SRT, VTT, ASS/SSA |
 
 **MD와 HTML**: 제목이 목차로 나옵니다. HTML 안의 스크립트는 실행하지 않고, 인터넷에 있는 그림과 꾸밈 파일은 불러오지 않습니다. 기기에 있는 그림은 문서와 함께 고르면 나옵니다.
+
+**MHT**: 크롬 등에서 페이지를 통째로 저장한 파일(.mht, .mhtml)입니다. 그림도 파일 안에 있으면 나옵니다. 화면에 한 번도 나타나지 않은 그림은 저장되지 않았을 수 있으니, 저장하기 전에 페이지를 끝까지 내려 보십시오.
 
 **열 수 없는 것**
 
