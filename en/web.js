@@ -80,6 +80,7 @@ const Web=(()=>{
   // 휴대폰의 파일 앱이 이름에서 .md 같은 꼬리를 떼거나 뒤에 글자를 붙여 건네는 일이 있다. 이름으로 모르면 내용을 보고 글인지 가린다
   function guess(name,b){
     const m=/\.(md|markdown|mkd|mdown|txt|x?html?)(?![a-z0-9])/i.exec(name)?.[1].toLowerCase(),h=b.subarray(0,65536);if(!b.length||h.includes(0))return'';
+    if(!m&&/\.(pdf|hwpx?|do[ct][xm]?|xl[st][xm]?|pp[st][xm]?|pot[xm]?|epub|zip|cbz|cbr|rar|7z|jpe?g|png|gif|webp|bmp|svg|heic|heif|tiff?|avif|mp[34]|m4[av]|mov|mkv|webm|avi|wav|ogg|opus|flac|aac|amr|wma|wmv|3gp)\s*$/i.test(name))return''; // 깨진 문서를 글로 열지 않는다
     let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(h,{stream:true})}catch{if(!m)return'';t=''}
     if((t.match(/[\x01-\x08\x0e-\x1a\x1c-\x1f]/g)||[]).length>t.length/200)return'';
     if(m)return/^m/.test(m)?'MD':m==='txt'?'TXT':'HTML';
