@@ -32,13 +32,19 @@ if(M&&(can||trial)){
 
 // 되살리지 않은 녹음이 있으면 그것부터 정하게 한다. 새 녹음은 같은 자리에 적으므로 그냥 시작하면 앞의 녹음을 덮는다
 const LOCK='moakit-rec',busy=async()=>{try{return(await navigator.locks.query()).held.some(l=>l.name===LOCK)}catch{return false}};
+// 녹음을 시작하기 전에 늘 보인다. 문구를 줄이거나 숨기지 않는다
+const rules=()=>{const u=el('ul','warn');for(const t of[
+  T('녹음할 권리가 있는 소리만 녹음하고 개인적으로만 쓰십시오. 녹음한 파일을 남에게 나누어 주거나 인터넷에 올리면 저작권 침해가 될 수 있습니다.','Record only what you have the right to record, for your own private use. Sharing the file or putting it online may infringe copyright.'),
+  T('본인이 참여하지 않은 비공개 대화는 녹음하지 마십시오. 처벌받을 수 있습니다. 참여한 회의나 통화도 상대에게 먼저 알리십시오.','Do not record private conversations you are not part of. It may be a crime. For a meeting or call you are in, tell the others first.'),
+  T('동영상과 음악 서비스에는 녹음을 금지하는 곳이 많습니다. 이용약관을 먼저 확인하십시오.','Many video and music services forbid recording. Check their terms first.'),
+  T('무엇을 녹음하고 어떻게 쓰는지에 대한 책임은 쓰는 사람에게 있습니다.','You are responsible for what you record and how you use it.')])u.append(el('li','',t));return u};
 async function ask(){
   if(R)return;
   if(can){if(await busy())return fail(T('다른 창에서 녹음하고 있습니다. 그 녹음을 마친 뒤 시작하십시오.','Another window is recording. Finish that recording first.'));const m=await get('rec').catch(()=>null);if(m?.n)return rescue(m,true)}
   if(!can)return show(head(T('이 화면에서는 녹음할 수 없습니다','Recording is not available here')),el('p','',T('PC의 Chrome이나 Edge에서 이 주소를 직접 여십시오. 휴대폰에서는 되지 않습니다.','Open this address directly in Chrome or Edge on a computer. It does not work on phones.')),btn(T('닫기','Close'),shut));
   const d=new Date(),n=el('input'),l=el('label','',T('제목','Title')),o=el('ol');n.id='recn';n.type='text';n.maxLength=80;n.value=T('녹음','Recording')+` ${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}`;l.append(n);
   for(const t of[T('"녹음 시작"을 누르면 브라우저가 공유할 곳을 묻습니다.','Press "Start recording". The browser asks what to share.'),T('소리가 나는 탭을 고르는 것이 가장 깨끗합니다. 다른 프로그램의 소리는 "전체 화면"을 고릅니다.','Choosing the tab that plays the sound is cleanest. For other programs, choose the entire screen.'),T('그 창에서 오디오 공유를 켭니다. 켜지 않으면 녹음되지 않습니다.','Turn on audio sharing in that window. Without it nothing is recorded.')])o.append(el('li','',t));
-  show(head(T('PC 소리 녹음','Record PC audio')),l,o,el('p','warn',T('녹음할 권리가 있는 소리만 녹음하십시오. 회의나 통화는 참여자에게 먼저 알리십시오. 녹음을 금지하는 서비스가 있으니 이용약관을 확인하십시오.','Record only what you have the right to record. Tell the people in a meeting or call first. Some services forbid recording, so check their terms.')),
+  show(head(T('PC 소리 녹음','Record PC audio')),l,o,rules(),
     el('p','',T('화면은 저장하지 않습니다. 소리는 이 브라우저 안에만 저장되며, 한 시간에 약 170MB를 씁니다.','The picture is not saved. The sound stays in this browser and takes about 170 MB an hour.')),btn(T('녹음 시작','Start recording'),()=>start(n.value),'pick'),btn(T('닫기','Close'),shut),...(trial?[]:[btn(T('녹음 단추 숨기기','Hide the record button'),()=>{flag(false);$('recb')?.remove();$('rech')?.remove();shut()})]));
 }
 const fail=t=>show(head(T('녹음하지 못했습니다','Could not record')),el('p','',t),btn(T('다시 하기','Try again'),ask,'pick'),btn(T('닫기','Close'),shut));

@@ -372,6 +372,11 @@ async def fopen(p):
         if f and await f.evaluate('!!window.pairApi'):return f
         await p.wait_for_timeout(100)
 @test
+async def 녹음하기_전에_지킬_것을_알린다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new(w=1200);await p.goto(U+'rec.html');await p.wait_for_function("!!document.querySelector('#rech,#recb')",timeout=15000);await p.evaluate("document.querySelector('#rech,#recb').click()");await p.wait_for_timeout(500);t=await p.inner_text('#recd')
+    for x in('권리가 있는 소리만','개인적으로만','참여하지 않은 비공개 대화','먼저 알리십시오','이용약관','책임은 쓰는 사람'):assert x in t,f'녹음 창에 "{x}"가 없다'
+@test
 async def 되살리지_않은_녹음을_덮지_않는다(a):
     if ED:return'건너뜀: 설치형에만 있다'
     p=await a.new(w=1200)
