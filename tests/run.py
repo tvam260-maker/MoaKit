@@ -931,6 +931,17 @@ async def 사용법이_그림_설명서를_연다(a):
         await p.wait_for_timeout(300)
     else:raise AssertionError('그림을 보관하지 않았다')
     await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아킷 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
+@test
+async def 압축하지_않은_묶음을_PDF로_보지_않는다(a):
+    # 압축하지 않고 묶으면 첫 파일의 "%PDF-"가 앞쪽에 그대로 보인다
+    I=[('보고서.pdf',(F/'long.pdf').read_bytes()),('기록.md',MD.encode())]
+    for l in('ko-KR','en-US'):
+        for n,b in(('묶음.zip',oldzip(I)),('묶음.lzh',lzh(I,'-lh0-'))):
+            p=await a.new(l);f=mk(n,b);await p.set_input_files('#file',str(f));await p.wait_for_selector('#zdlg[open]',timeout=10000);t=await p.inner_text('#zdlg');assert'보고서.pdf'in t and'기록.md'in t,(l,n,t[:200])
+            await p.locator('#zlst button',has_text='보고서.pdf').click();await p.wait_for_function("moa.state().name==='보고서.pdf'",timeout=20000);eq(await p.evaluate('moa.state().kind'),'pdf');eq(p.context.err,[])
+        p=await a.new(l);await a.open(p,F/'long.pdf');await p.evaluate("document.getElementById('djoin').click()");await p.set_input_files('#jfile',str(mk('묶음.zip',oldzip(I))));await p.wait_for_timeout(700);eq(await p.locator('#jlist li').count(),1,l+' 묶음을 PDF로 알고 합칠 목록에 넣었다')
+    # 앞에 군더더기가 붙은 PDF는 그대로 열린다
+    p=await a.new();await a.open(p,('앞글.pdf',b'\n\n'+(F/'long.pdf').read_bytes()));eq(await p.evaluate('moa.state().kind'),'pdf');eq(p.context.err,[])
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:

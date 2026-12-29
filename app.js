@@ -899,7 +899,7 @@ $('cgo').addEventListener('click',()=>{
     return()=>{$('cdlg').close();return offer({blob:r.blob,ext:r.ext,play:true},stem(f.name)+(out?'_편집':'_구간'),`${span(r.dur)}, ${mb(r.blob.size)}입니다.${x} 원본은 그대로 있습니다.`)}});
 });
 let J=[],JK='media';const JACC=$('jfile').accept;
-const jt=async f=>{if(JK!=='media'){const b=new Uint8Array(await f.slice(0,1024).arrayBuffer()),t=String.fromCharCode(...b);return JK==='PDF'?t.includes('%PDF-')?'PDF':'':t.startsWith('PK')&&(/\.epub$/i.test(f.name)||t.includes('epub+zip'))?'EPUB':''}const k=sniff(new Uint8Array(await f.slice(0,64).arrayBuffer()),f.name);return k&&['MP3','MP4','M4A','MOV'].includes(k[1])?k[1]:''};
+const jt=async f=>{if(JK!=='media'){const b=new Uint8Array(await f.slice(0,1024).arrayBuffer()),t=String.fromCharCode(...b);return JK==='PDF'?pdfHead(b)?'PDF':'':t.startsWith('PK')&&(/\.epub$/i.test(f.name)||t.includes('epub+zip'))?'EPUB':''}const k=sniff(new Uint8Array(await f.slice(0,64).arrayBuffer()),f.name);return k&&['MP3','MP4','M4A','MOV'].includes(k[1])?k[1]:''};
 function showJ(){$('jlist').replaceChildren(...J.map((x,i)=>{const li=el('li'),s=el('span'),z=el('small'),u=el('button'),d=el('button');s.textContent=`${i+1}. ${x.f.name}`;z.textContent=mb(x.f.size);s.append(z);u.textContent='위로';u.setAttribute('aria-label',x.f.name+' 위로');u.disabled=!i;u.onclick=()=>{J.splice(i-1,2,J[i],J[i-1]);showJ()};d.textContent='빼기';d.setAttribute('aria-label',x.f.name+' 빼기');d.onclick=()=>{J.splice(i,1);showJ()};li.append(s,u,d);return li}));$('jgo').disabled=J.length<2}
 $('ajoin').addEventListener('click',()=>{
   if(!cutType()||cutBusy)return;JK='media';$('jfile').accept=JACC;D.media.pause();const all=Q&&!Q.dir&&Q.list.length<=30?Q.list.map(([f,,t])=>({f,t})):[{f:D.file,t:cutType()}];J=all.filter(x=>['MP3','MP4','M4A','MOV'].includes(x.t));$('jmsg').textContent=J.length<2?'"파일 더하기"로 이어 붙일 파일을 고르세요.':'';showJ();$('jdlg').showModal();
@@ -1005,7 +1005,7 @@ async function open(files,q){
     if(media&&!media.doc){key=step&&q.pre?.key||await idOf(media.pics||[media.v]);if(!alive())return;
       if(media.pics)d=await openImages(media.pics);else{const re=step&&isV()&&D.media.tagName==='AUDIO'?D.media:null;if(re){savePos();posKey='';clearTimeout(pt);pt=null;re.pause();D.at=re.currentTime}d=await openVideo(...media.v,alive,re,step?q.pre?.blob:null)}}
     else{buf=await f.arrayBuffer();b=new Uint8Array(buf);key=await digest(b);await new Promise(r=>setTimeout(r,30))}
-    if(d);else if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,alive);
+    if(d);else if(pdfHead(b))d=await openPdf(b,alive);
     else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
     else if(b[0]===0x50&&b[1]===0x4B||isLzh(b)&&window.moaZip){d=isLzh(b)?await openLzh(buf):await openZip(buf);if(d.box){if(alive()){if(!window.moaZip.show(d.box,f))throw new Fail('이 압축파일에는 열 수 있는 문서나 그림이 없습니다.');if(!$('msg').textContent.includes('꺼내'))say('')}return}}
     else if(/^(Rar!|7z\xbc\xaf|ALZ\x01|EGGA)/.test(String.fromCharCode(...b.subarray(0,4))))throw new Fail('압축파일은 ZIP과 LZH만 열 수 있습니다. 파일 앱에서 압축을 푼 뒤 여세요.');
@@ -1061,6 +1061,7 @@ async function openWeb(b,name,type,friends){
   const z=await Web.pack(b,name,type,friends),k=await Epub.parse(z);if(z.levels.length===k.toc.length)k.toc.forEach((x,i)=>x.lv=z.levels[i]);
   const d=openBook(k);d.web=type;d.pages[0].node.classList.add('web');return d;
 }
+const pdfHead=b=>!(b[0]===0x50&&b[1]===0x4B||isLzh(b))&&new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'); // 압축하지 않은 묶음은 안에 든 PDF의 표시가 앞쪽에 보인다
 const isLzh=b=>/^-l[hz].-$/.test(String.fromCharCode(...b.subarray(2,7)))&&b[20]<4;
 async function openLzh(buf){await script(at('lzh.js'));try{return{box:Lzh.parse(buf)}}catch(e){console.error(e);throw new Fail('이 LZH 파일을 읽지 못했습니다. 압축파일이 손상되었을 수 있습니다.')}}
 async function openZip(buf,plain){
@@ -1821,7 +1822,7 @@ async function shelfRead(id){
 // 문서 파일 하나의 글자. 화면에 연 문서는 건드리지 않는다
 async function fileText(f,F=[f]){
   const buf=await f.arrayBuffer(),b=new Uint8Array(buf);let d;
-  if(new TextDecoder('latin1').decode(b.subarray(0,1024)).includes('%PDF-'))d=await openPdf(b,null,true);
+  if(pdfHead(b))d=await openPdf(b,null,true);
   else if(b[0]===0xD0&&b[1]===0xCF)d=await openOle(buf);
   else if(b[0]===0x50&&b[1]===0x4B)d=await openZip(buf,true);
   else if(/\.(csv|tsv)$/i.test(f.name))d=openCsv(b,f.name);
