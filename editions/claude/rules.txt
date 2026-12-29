@@ -58,3 +58,12 @@
 @ README.en.md
 - In the Claude app the limit is 200 MB.
 + In the Claude app the limit is 200 MB. If you received this link, you can export only from your own copy. What you keep on the original link does not appear in the copy, so **make your copy before you start keeping files**: sign in to claude.ai, open the link, press the app title at the top and choose **Duplicate**.
+
+# 첫 화면의 한 문장에도 복제를 알린다. 자세한 것은 안내 창에 있다
+@ index.html wide.html
+- 원본은 따로 두십시오.</p>
++ 원본은 따로 두십시오. 링크로 받으신 분은 자기 계정으로 복제해 쓰십시오.</p>
+
+@ en/ui.js
+- 자료가 사라질 수 있으니 원본은 따로 두십시오.":"Files are opened on this device. Data can be lost, so keep your originals."
++ 자료가 사라질 수 있으니 원본은 따로 두십시오. 링크로 받으신 분은 자기 계정으로 복제해 쓰십시오.":"Files are opened on this device. Data can be lost, so keep your originals. If you received this link, copy MoaKit to your own account first."

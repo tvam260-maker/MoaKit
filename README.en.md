@@ -13,6 +13,8 @@ MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, H
 
 ## Terms of use
 
+This is a free, unfinished test version. Files may be lost or shown incorrectly, and to the extent the law allows, we are not liable for any resulting damage. Keep your originals, and check converted or edited files against them.
+
 **Unauthorised copying and redistribution are prohibited. The open-source software included here follows its own licences.**
 
 ## 1. Open a file

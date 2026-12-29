@@ -372,6 +372,12 @@ async def fopen(p):
         if f and await f.evaluate('!!window.pairApi'):return f
         await p.wait_for_timeout(100)
 @test
+async def 시험판임과_책임의_한계를_알린다(a):
+    for loc,b,v,l in(('ko-KR','시험판','시험판 ','손해를 책임지지 않습니다'),('en-US','Beta','Beta ','not liable')):
+        p=await a.new(loc=loc);await p.goto(U);await p.wait_for_function('window.moaShelf');await p.wait_for_timeout(500)
+        assert await p.locator('h1 .beta').is_visible(),f'{loc} 이름 옆의 표시가 보이지 않는다';eq(await p.inner_text('h1 .beta'),b);assert l in await p.evaluate("document.querySelector('#adlg .legal').textContent"),f'{loc} 책임의 한계가 없다'
+        if not ED:t=await p.inner_text('#stage');assert re.match(re.escape(v)+r'\d+\.\d+ · \d{4}-\d\d-\d\d',t),t
+@test
 async def 녹음하기_전에_지킬_것을_알린다(a):
     if ED:return'건너뜀: 설치형에만 있다'
     p=await a.new(w=1200);await p.goto(U+'rec.html');await p.wait_for_function("!!document.querySelector('#rech,#recb')",timeout=15000);await p.evaluate("document.querySelector('#rech,#recb').click()");await p.wait_for_timeout(500);t=await p.inner_text('#recd')
@@ -894,7 +900,7 @@ async def 저장된_웹_페이지를_연다(a):
 @test
 async def 처음_화면에서_유의사항을_알린다(a):
     for l,(keep,voice,priv,wrong)in{'ko-KR':('사이트 데이터를 지우거나','인터넷 음성','비공개 문서는 보내지 마십시오','AI의 답은 틀릴 수 있습니다'),'en-US':('clear site data','online voice','private documents','can be wrong')}.items():
-        p=await a.new(l);t=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
+        p=await a.new(l);h=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert('원본은 따로'in h or'keep your originals'in h)and'한컴의 HWP'in h,l+' 첫 화면 '+h;assert ED or await p.evaluate('main.scrollHeight<=main.clientHeight'),l+' 첫 화면이 한 화면에 들어가지 않는다';await p.click('#about');await p.wait_for_selector('#adlg[open]');t=await p.inner_text('#adlg');await p.click('#adx');assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
         eq(('자기 계정으로 복제해야'in t)or('copy MoaKit to their own account'in t),bool(ED),l+' 링크로 받은 사람의 내보내기')
         if l=='en-US':import re as r_;assert not r_.search('보관한|인터넷 음성|클로드 음성',t),'번역 빠짐'
         if ED=='ask':

@@ -42,3 +42,5 @@ if(!inWide&&A&&$('move')&&$('vdlg')){
   const tick=()=>{protect().catch(e=>console.error(e));remind().catch(e=>console.error(e))};setTimeout(tick,1200);addEventListener('moadoc',()=>setTimeout(tick,600));document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
   window.moaGuard={count,safe};
 }
+// 첫 화면의 "안내와 유의사항": 긴 안내는 여기에 모으고 첫 화면에는 한 문장만 둔다
+$('about')?.addEventListener('click',()=>$('adlg').showModal());$('adx')?.addEventListener('click',()=>$('adlg').close());
