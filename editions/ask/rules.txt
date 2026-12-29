@@ -189,7 +189,7 @@
 + 2. **질문 복사**를 누릅니다.
 + 3. 쓰시는 AI의 대화창을 길게 눌러 붙여 넣고 보냅니다.
 
-- **새 판:** 첫 화면 아래에 지금 쓰는 판의 날짜가 나옵니다. 앱이 새 판을 받으면 안내가 나오며, **다시 열기**를 누르면 바뀝니다. 바로 확인하려면 **새 판 확인**을 누르십시오. 보관한 문서, 표시, 메모는 그대로 남습니다.
+- **새 판:** 첫 화면 아래에 지금 쓰는 판의 날짜가 나옵니다. 앱이 새 판을 받으면 안내가 나오며, **다시 열기**를 누르면 바뀝니다. 바로 확인하려면 **안내와 유의사항**에서 **새 판 확인**을 누르십시오. 보관한 문서, 표시, 메모는 그대로 남습니다.
 + - 그림이나 동영상에서는 단추가 **그림 복사**로 바뀝니다. 그림만 복사되니 질문은 그 AI의 대화창에 적습니다.
 + - 답은 그 AI의 대화창에 나오며, 이 앱의 문답에는 남지 않습니다. 이어서 물을 때는 그 대화창에서 물으십시오.
 + - 붙여 넣은 글이 너무 길다고 하면 범위를 좁혀 다시 복사하십시오.
@@ -393,7 +393,7 @@
 
 - Open the app once while online and wait for "Ready to use without internet."
 - 
-- **Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, press **Check for updates**. Your documents, highlights and notes are kept.
+- **Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, open **About & notices** and press **Check for updates**. Your documents, highlights and notes are kept.
 + - When you press Send, the chosen text, the file name, your question and up to six earlier answers are sent to Claude. For pictures, the picture is sent in place of text. The original file and its sound are not sent.
 + - For PDF files, tables are sent as rows and cells, and Korean quotation marks stored as symbols or small pictures are restored.
 + - Press a page number in an answer to go there. **Listen** reads the answer aloud and appears only where it works.

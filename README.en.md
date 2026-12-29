@@ -124,7 +124,7 @@ This app does not translate. Translation, syntax analysis and explanations by Cl
 
 Open the app once while online and wait for "Ready to use without internet."
 
-**Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, press **Check for updates**. Your documents, highlights and notes are kept.
+**Updates:** the version date is shown at the bottom of the home screen. When a new version is ready, press **Reload**. To check now, open **About & notices** and press **Check for updates**. Your documents, highlights and notes are kept.
 
 ## 10. Language
 
