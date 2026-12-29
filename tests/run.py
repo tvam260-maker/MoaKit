@@ -860,6 +860,7 @@ async def 저장된_웹_페이지를_연다(a):
 async def 처음_화면에서_유의사항을_알린다(a):
     for l,(keep,voice,priv,wrong)in{'ko-KR':('사이트 데이터를 지우거나','인터넷 음성','비공개 문서는 보내지 마십시오','AI의 답은 틀릴 수 있습니다'),'en-US':('clear site data','online voice','private documents','can be wrong')}.items():
         p=await a.new(l);t=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
+        eq(('자기 계정으로 복제해야'in t)or('copy MoaKit to their own account'in t),bool(ED),l+' 링크로 받은 사람의 내보내기')
         if l=='en-US':import re as r_;assert not r_.search('보관한|인터넷 음성|클로드 음성',t),'번역 빠짐'
         if ED=='ask':
             await a.open(p,('q.md',MD));await p.click('#askb');await p.wait_for_timeout(400);x=p.locator('#askw');assert await x.is_visible();t=await x.inner_text();assert priv in t and wrong in t,l+' 묻기 '+t

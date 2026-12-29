@@ -38,3 +38,15 @@
 
 - installing the app usually turns this on.
 + in this linked version it may stay off, so export now and then.
+
+# 링크를 받은 사람은 파일을 내보낼 수 없다. 첫 화면에서도 알린다
+@ index.html wide.html
+- 가끔 파일로 받아 두십시오.
++ 가끔 파일로 받아 두십시오. 링크로 받으신 분은 자기 계정으로 복제해야 파일로 받을 수 있습니다.
+
+@ en/ui.js
+- 가끔 파일로 받아 두십시오.
++ 가끔 파일로 받아 두십시오. 링크로 받으신 분은 자기 계정으로 복제해야 파일로 받을 수 있습니다.
+
+- export a file now and then with Move my data.
++ export a file now and then with Move my data. People who received this link must copy MoaKit to their own account before they can export.
