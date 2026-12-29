@@ -376,6 +376,36 @@ async def 녹음하기_전에_지킬_것을_알린다(a):
     if ED:return'건너뜀: 설치형에만 있다'
     p=await a.new(w=1200);await p.goto(U+'rec.html');await p.wait_for_function("!!document.querySelector('#rech,#recb')",timeout=15000);await p.evaluate("document.querySelector('#rech,#recb').click()");await p.wait_for_timeout(500);t=await p.inner_text('#recd')
     for x in('권리가 있는 소리만','개인적으로만','참여하지 않은 비공개 대화','먼저 알리십시오','이용약관','책임은 쓰는 사람'):assert x in t,f'녹음 창에 "{x}"가 없다'
+FAKEMIC="()=>{const c=new AudioContext(),d=c.createMediaStreamDestination(),o=c.createOscillator();o.frequency.value=440;o.connect(d);o.start();navigator.mediaDevices.getUserMedia=async q=>{window.ASKED=q;return d.stream}}"
+WAVE="async()=>{const f=moaSide.now,v=new DataView(await f.slice(0,44).arrayBuffer()),x=new Int16Array(await f.slice(44).arrayBuffer());let z=0;for(let i=1;i<x.length;i++)if(x[i-1]<0&&x[i]>=0)z++;return{name:f.name,rate:v.getUint32(24,true),sec:x.length/v.getUint32(24,true),hz:z/(x.length/v.getUint32(24,true)),max:Math.max(...x.slice(0,20000))}}"
+@test
+async def 마이크로_녹음해_연다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new();await p.goto(U+'rec.html');await p.wait_for_selector('#recm');await p.evaluate(FAKEMIC);await p.locator('#recm').click();await p.wait_for_selector('#recd ul');t=await p.inner_text('#recd')
+    for x in('동의를 받으십시오','참여하지 않은 비공개 대화','허락을 받으십시오','책임은 쓰는 사람','115MB','전송되지 않습니다'):assert x in t,f'마이크 녹음 창에 "{x}"가 없다'
+    await p.locator('#recd button',has_text='녹음 시작').click();await p.wait_for_timeout(2500);assert await p.locator('#recbar').is_visible();assert await p.locator('#recdk').is_visible();eq((await p.evaluate('ASKED')).get('video'),None,'영상을 요구하지 않는다')
+    b=await p.evaluate("(()=>{const r=document.querySelector('#recbar').getBoundingClientRect();return[r.left>=0,r.right<=innerWidth,r.bottom<=innerHeight]})()");eq(b,[True]*3,'폰에서 녹음 막대가 화면 안에 있다')
+    await p.locator('#recbar button',has_text='잠시 멈춤').click();await p.wait_for_timeout(1500);await p.locator('#recbar button',has_text='이어서').click();await p.wait_for_timeout(1500)
+    await p.locator('#recbar button',has_text='멈추고 저장').click();await p.wait_for_function("document.querySelector('#recd')?.innerText.includes('보관한 오디오')",timeout=20000)
+    w=await p.evaluate(WAVE);eq(w['rate'],16000);assert 3<w['sec']<6.5 and abs(w['hz']-440)<12 and w['max']>1000,w;assert'빠졌습니다'not in await p.inner_text('#recd');eq(await p.evaluate(DB,'rec'),None,'보관한 뒤에는 임시 조각을 지운다')
+@test
+async def 마이크를_허용하지_않으면_까닭을_알린다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new();await p.goto(U+'rec.html');await p.wait_for_selector('#recm');await p.evaluate("()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('x','NotAllowedError')}}")
+    await p.locator('#recm').click();await p.locator('#recd button',has_text='녹음 시작').click();await p.wait_for_timeout(500);assert'마이크가 허용되지 않았습니다'in await p.inner_text('#recd')
+@test
+async def 마이크가_멈춘_사이_빠진_길이를_알린다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new();await p.goto(U+'rec.html');await p.wait_for_selector('#recm');await p.evaluate(FAKEMIC)
+    await p.evaluate("()=>{const A=window.AudioContext;window.AudioContext=function(o){return window.CTX=new A(o)}}");await p.locator('#recm').click();await p.locator('#recd button',has_text='녹음 시작').click();await p.wait_for_timeout(2000)
+    await p.evaluate("CTX.suspend()");await p.wait_for_timeout(5000);await p.evaluate("document.dispatchEvent(new Event('visibilitychange'))");await p.wait_for_timeout(1500)
+    assert'초가 빠졌습니다'in await p.inner_text('#recbar');eq(await p.evaluate('CTX.state'),'running');await p.locator('#recbar button',has_text='멈추고 저장').click();await p.wait_for_selector('#recd[open]');assert'초가 빠졌습니다'in await p.inner_text('#recd')
+@test
+async def 앞의_판이_남긴_녹음은_빠르기가_그대로다(a):
+    if ED:return'건너뜀: 설치형에만 있다'
+    p=await a.new();await p.goto(U+'rec.html');await p.wait_for_selector('#recm')
+    await p.evaluate("()=>new Promise(k=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite'),s=t.objectStore('kv');s.put({n:1,len:48000,title:'앞 판',at:1},'rec');s.put(new Blob([new Int16Array(48000)]),'rec:0');t.oncomplete=()=>{r.result.close();k()}}})")
+    await p.locator('#recm').click();await p.wait_for_timeout(300);await p.locator('#recd button',has_text='되살리기').click();await p.wait_for_function("window.moaSide.now?.name==='앞 판.wav'",timeout=15000);w=await p.evaluate(WAVE);eq([w['rate'],w['sec']],[24000,2])
 @test
 async def 되살리지_않은_녹음을_덮지_않는다(a):
     if ED:return'건너뜀: 설치형에만 있다'
