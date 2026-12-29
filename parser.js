@@ -1,4 +1,4 @@
-// 본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+// 본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
 // HWP 5.x (OLE + 레코드)와 HWPX (ZIP + XML)를 같은 모델로 해석한다.
 // 모델: {chars[], paras[], fills[], heads:{num[],bul[]}, sections:[{page,outline,paras}], image(id)->Blob}
 // 문단: {ps, brk, items:[{t,cs}|{table}|{img,w,inl}|{box:[문단]}|{note:[문단]}|{eq}|{brk}|{cold}]}

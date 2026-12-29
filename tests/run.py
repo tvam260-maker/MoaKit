@@ -904,10 +904,30 @@ async def 저장된_웹_페이지를_연다(a):
     await p.click('#dkeep');await p.wait_for_function('moaShelf.docs.length===1');await p.click('#home');await p.locator('#dlist .dgo').click();await p.wait_for_function("moa.state().kind==='epub'");await p.wait_for_timeout(300);eq((await p.evaluate(ST))[2],1)
     p=await a.new();await a.open(p,('한 장.mhtml',mhtml([('text/html','https://a.test/p','','<h1>제목</h1><p>틀이 없는 페이지</p><a href="https://a.test/p#x">자리</a>')])));assert'틀이 없는 페이지'in await p.inner_text('#pages')
     await p.goto(U);await p.wait_for_function('window.moaGuard');await p.set_input_files('#file',str(mk('빈.mht',mhtml([('image/png','https://b.test/i.png','',png(4,4))]))));await p.wait_for_function("document.getElementById('msg').textContent.includes('MHT')");eq(p.context.err,[])
+# 한컴이 공개 문서에서 화면, 설명서, 도움말, 소스에 모두 적으라고 정한 문장. 한 글자도 바꾸지 않는다
+HANCOM='본 제품은 한글과컴퓨터의 \u1112\u119e\u11ab글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.'
+@test
+async def 고지와_라이선스와_접속_기록을_알린다(a):
+    rd=lambda f:(ROOT/f).read_text(encoding='utf-8');M={f:json.loads(rd('lib/'+f))['md']for f in('manual.json','manual-en.json')}
+    for f in['index.html','wide.html','parser.js']+([]if ED else['rec.html','guide.html','README.md','README.en.md']):assert HANCOM in rd(f),f+'에 한컴 고지 문장이 없다'
+    for f,t in M.items():
+        for x in(HANCOM,'libheif','libde265','LGPL-3.0','LGPL-2.1','Google Fonts','jsDelivr'):assert x in t,f'{f}에 "{x}"가 없다'
+    L=rd('lib/LICENSE.txt')
+    for x in('heic2any 0.0.4','Copyright (c) 2020 Alex Corvi','Yahoo Inc.','https://github.com/strukturag/libheif','https://github.com/strukturag/libde265','GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 3','GNU GENERAL PUBLIC LICENSE\n                       Version 3','Version 2.1, February 1999'):assert x in L,'LICENSE.txt에 없다: '+x
+    # 코드가 부르는 바깥 주소는 모두 안내에 이름이 있어야 한다. 새 주소를 더하면 여기서 걸린다
+    import re as r_;WHO={'cdn.jsdelivr.net':'jsDelivr','fonts.googleapis.com':'Google','fonts.gstatic.com':'Google','huggingface.co':'Hugging Face'}
+    host=set();OWN={'tvam260-maker.github.io','claude.ai','www.w3.org','www.idpf.org','www.daisy.org','purl.org','purl.oclc.org','schemas.openxmlformats.org','schemas.microsoft.com','www.hancom.co.kr','github.com'}
+    for f in[*ROOT.glob('*.js'),*ROOT.glob('*.html'),*(ROOT/'en').glob('*.js')]:host|=set(r_.findall(r"https?://([a-z0-9.-]+\.[a-z]{2,})",f.read_text(encoding='utf-8')))
+    new=host-set(WHO)-OWN;assert not new,f'안내에 없는 바깥 주소: {new}'
+    for loc in('ko-KR','en-US'):
+        p=await a.new(loc);await p.click('#about');t=await p.inner_text('#adlg');assert HANCOM in t,loc
+        for x in['Google','jsDelivr']+(['Claude'if loc=='en-US'else'클로드']if ED else['GitHub','Hugging Face']):assert x in t,f'{loc} 접속 안내에 {x}가 없다'
+        assert('접속 기록'in t)or('access records'in t),loc
+        if ED:assert'Hugging Face'not in t and'GitHub'not in t,loc+' 이 판이 쓰지 않는 곳을 적었다'
 @test
 async def 처음_화면에서_유의사항을_알린다(a):
     for l,(keep,voice,priv,wrong)in{'ko-KR':('사이트 데이터를 지우거나','인터넷 음성','비공개 문서는 보내지 마십시오','AI의 답은 틀릴 수 있습니다'),'en-US':('clear site data','online voice','private documents','can be wrong')}.items():
-        p=await a.new(l);h=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert('원본은 따로'in h or'keep your originals'in h)and'한컴의 HWP'in h,l+' 첫 화면 '+h;assert ED or await p.evaluate('main.scrollHeight<=main.clientHeight'),l+' 첫 화면이 한 화면에 들어가지 않는다';await p.click('#about');await p.wait_for_selector('#adlg[open]');t=await p.inner_text('#adlg');await p.click('#adx');assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
+        p=await a.new(l);h=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert('원본은 따로'in h or'keep your originals'in h)and HANCOM in h,l+' 첫 화면 '+h;assert ED or await p.evaluate('main.scrollHeight<=main.clientHeight'),l+' 첫 화면이 한 화면에 들어가지 않는다';await p.click('#about');await p.wait_for_selector('#adlg[open]');t=await p.inner_text('#adlg');await p.click('#adx');assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
         eq(('자기 계정으로 복제해야'in t)or('copy MoaKit to their own account'in t),bool(ED),l+' 링크로 받은 사람의 내보내기')
         if l=='en-US':import re as r_;assert not r_.search('보관한|인터넷 음성|클로드 음성',t),'번역 빠짐'
         if ED=='ask':

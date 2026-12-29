@@ -116,3 +116,28 @@
 @ README.md
 - - **사용법**: 첫 화면에서 누르면 그림 설명서가 열립니다. 실제 화면을 보며 따라 할 수 있습니다. 그 위쪽의 **글 설명서**를 누르면 이 설명서가 나옵니다.
 + - **사용법**: 첫 화면에서 이 설명서를 엽니다.
+
+# 클로드에서 여는 판이 접속하는 곳은 설치형과 다르다. GitHub와 받아쓰기 모델(Hugging Face)은 쓰지 않는다
+@ index.html wide.html en/ui.js
+- 파일을 GitHub, Google(글꼴), jsDelivr(해독 부품), Hugging Face(받아쓰기 모델)에서 받습니다
++ 파일을 클로드, Google(글꼴), jsDelivr(해독 부품)에서 받습니다
+
+@ en/ui.js
+- needs from GitHub, Google (fonts), jsDelivr (decoders) and Hugging Face (speech models)
++ needs from Claude, Google (fonts) and jsDelivr (decoders)
+
+@ README.md
+- | GitHub | 앱 | 앱을 열 때와 새 판을 받을 때 |
++ | 클로드 | 앱 | 앱을 열 때 |
+
+- | jsDelivr | Word 표시, HEIC·TIFF 그림, WMA·AMR 소리, 글자 추출, 받아쓰기 부품 | 앱을 처음 열거나 설치할 때, 또는 그 기능을 처음 쓸 때 |
+- | Hugging Face | 받아쓰기 모델 | 받아쓰기를 처음 쓸 때 |
++ | jsDelivr | Word 표시, HEIC·TIFF 그림, WMA·AMR 소리, 글자 추출 부품 | 그 기능을 쓸 때 |
+
+@ README.en.md
+- | GitHub | The app | When you open the app and when it updates |
++ | Claude | The app | When you open the app |
+
+- | jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, text recognition and speech-to-text parts | When you first open or install the app, or first use the feature |
+- | Hugging Face | Speech models | When you first use speech-to-text |
++ | jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, and text recognition | When you use the feature |

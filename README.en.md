@@ -5,10 +5,11 @@ Read & edit docs, e-books & media on your device
 MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, HTML, pictures, video and audio in one app. It runs in the browser on phones and computers.
 
 - Your files are processed only on your device and are never uploaded. The one exception is **Read aloud** with an online voice that you choose yourself: the sentences being read go to the company that provides the voice.
+- Fonts and some parts are downloaded from other companies while you use the app, and they may keep access records. See **Files downloaded from outside** at the end.
 - No sign-up, no login, no ads.
 - Once installed, it works without internet.
 
-> **본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.** (This product was developed with reference to Hancom's published HWP document file format.)
+> **본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.** (This product was developed with reference to Hancom's published Hangul document file (.hwp) format.)
 > An unofficial preview, not affiliated with Hancom, Microsoft or Adobe. The screen may differ from the original, so check important content against it.
 
 ## Terms of use
@@ -143,7 +144,8 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 | Unicode ICU and CLDR data | Readings of Chinese characters | Unicode-3.0 |
 | Tesseract, tesseract.js-core, tessdata_fast | Reading text | Apache-2.0 |
 | Transformers.js, Whisper (small, base, large-v3-turbo) | Audio to text | Apache-2.0 |
-| heic2any | HEIC pictures | MIT |
+| heic2any (includes gifshot) | HEIC pictures | MIT |
+| libheif, libde265 (inside heic2any) | Decoding HEIC pictures | LGPL-3.0 or later |
 | UTIF.js | TIFF pictures | MIT |
 | @audio/decode-amr (opencore-amr) | AMR audio | Apache-2.0 |
 | @audio/decode-wma (FFmpeg) | WMA audio | LGPL-2.1 or later |
@@ -151,3 +153,16 @@ Rights to each belong to its authors. The copying terms above do not apply to th
 Parts downloaded from jsDelivr are compared with fingerprints stored in the app, and a part that does not match is not used. The Whisper speech models (huggingface.co) and the fonts (Google Fonts) are not compared.
 
 The full licences of the files included in the app are in `lib/LICENSE.txt`. docx-preview, heic2any, UTIF.js, tesseract.js-core, Transformers.js and the @audio modules are downloaded from jsDelivr, where their licences can be read.
+
+The LGPL parts (libheif, libde265, FFmpeg) are used unmodified and downloaded as separate files. Their licences and source addresses are also in `lib/LICENSE.txt`. You may replace them with a modified version for your own use, and analyse the app to debug such changes.
+
+### Files downloaded from outside
+
+| From | What | When |
+|---|---|---|
+| GitHub | The app | When you open the app and when it updates |
+| Google Fonts | Fonts | When you open the app |
+| jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, text recognition and speech-to-text parts | When you first open or install the app, or first use the feature |
+| Hugging Face | Speech models | When you first use speech-to-text |
+
+Downloading means connecting to that company's server, so it may keep access records such as your IP address, the time and your browser type. The names and contents of the files you open are not part of these requests. The maker of MoaKit does not receive these records.

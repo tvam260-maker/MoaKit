@@ -5,10 +5,11 @@
 PDF, 한글, Word, Excel, PowerPoint, EPUB, Markdown, HTML, 그림, 동영상, 소리 파일을 하나의 앱에서 여는 뷰어입니다. 휴대폰과 PC의 브라우저에서 작동합니다. Word(DOCX)와 한글(HWPX) 문서의 글자를 고치고 새 글을 쓸 수도 있습니다.
 
 - 파일은 이용자의 기기 안에서만 처리되며 어디로도 전송되지 않습니다. 다만 **소리로 읽기**에서 인터넷 음성을 직접 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
+- 앱을 쓰는 동안 글꼴과 부품을 바깥에서 받습니다. 이때 접속 기록이 남을 수 있습니다. 끝의 **바깥에서 받는 파일**에 적었습니다.
 - 회원 가입, 로그인, 광고가 없습니다.
 - 설치하면 인터넷 없이도 쓸 수 있습니다.
 
-> **본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.**
+> **본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.**
 > 한컴·Microsoft·Adobe와 무관한 비공식 프리뷰입니다. 화면이 원본과 다르게 보일 수 있으니 중요한 내용은 원본과 대조하십시오.
 
 ## 이용 조건
@@ -532,11 +533,25 @@ HWPX가 필요하면 바꾼 DOCX를 한글에서 열어 "다른 이름으로 저
 | Unicode ICU·CLDR 자료 | 한자 병음과 독음 | Unicode-3.0 |
 | Tesseract, tesseract.js-core, tessdata_fast | 글자 추출 | Apache-2.0 |
 | Transformers.js, Whisper(small, base, large-v3-turbo) | 오디오 받아쓰기 | Apache-2.0 |
-| heic2any | HEIC 그림 변환 | MIT |
+| heic2any (gifshot 포함) | HEIC 그림 변환 | MIT |
+| libheif, libde265 (heic2any 안에 들어 있음) | HEIC 그림 해독 | LGPL-3.0 이상 |
 | UTIF.js | TIFF 그림 변환 | MIT |
 | @audio/decode-amr (opencore-amr) | AMR 소리 변환 | Apache-2.0 |
 | @audio/decode-wma (FFmpeg) | WMA 소리 변환 | LGPL-2.1 이상 |
 
 앱에 직접 담긴 파일의 라이선스 전문은 [`lib/LICENSE.txt`](lib/LICENSE.txt)에 있습니다. docx-preview, heic2any, UTIF.js, tesseract.js-core, @audio 모듈, Transformers.js는 jsDelivr에서 받아 쓰며, 각 라이선스는 해당 배포처에서 볼 수 있습니다. 일부 모듈은 안에 다른 공개 소프트웨어를 포함하고 있습니다.
 
+LGPL인 부품(libheif, libde265, FFmpeg)은 고치지 않고 따로 받아 쓰며, 라이선스 전문과 소스 주소도 `lib/LICENSE.txt`에 있습니다. 이 부품을 고친 판으로 바꾸어 본인이 쓰는 것과, 그 과정의 문제를 찾으려고 앱을 분석하는 것은 막지 않습니다.
+
 받은 부품은 미리 적어 둔 지문과 견주어 보고, 다르면 쓰지 않습니다. 두 가지는 견주지 않습니다. 음성 인식 모델(Whisper)은 huggingface.co에서 받는 자료라 지문을 두지 않았고, 글꼴은 Google Fonts가 기기마다 다른 파일을 줍니다.
+
+### 바깥에서 받는 파일
+
+| 어디서 | 무엇을 | 언제 |
+|---|---|---|
+| GitHub | 앱 | 앱을 열 때와 새 판을 받을 때 |
+| Google Fonts | 글꼴 | 앱을 열 때 |
+| jsDelivr | Word 표시, HEIC·TIFF 그림, WMA·AMR 소리, 글자 추출, 받아쓰기 부품 | 앱을 처음 열거나 설치할 때, 또는 그 기능을 처음 쓸 때 |
+| Hugging Face | 받아쓰기 모델 | 받아쓰기를 처음 쓸 때 |
+
+파일을 받으려면 그 회사의 서버에 접속해야 하므로 IP 주소, 시각, 브라우저 종류 같은 접속 기록이 그 회사에 남을 수 있습니다. 여는 파일의 이름이나 내용은 이 요청에 들어가지 않습니다. 모아킷을 만든 사람은 이 기록을 받지 않습니다.
