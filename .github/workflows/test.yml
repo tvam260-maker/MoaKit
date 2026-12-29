@@ -7,8 +7,19 @@ permissions:
   contents: read
 jobs:
   test:
+    name: 시험 (${{ matrix.edition }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false  # 한 줄이 실패해도 나머지 결과를 끝까지 본다
+      matrix:
+        include:  # 세 줄이 동시에 돈다. 셋이 모두 통과해야 통과다
+          - edition: 공개판
+            run: python3 tests/check.py && python3 tests/run.py && python3 tests/keep.py
+          - edition: 링크판
+            run: python3 build.py && python3 tests/run.py --판 kit
+          - edition: 문답
+            run: python3 build.py && python3 tests/run.py --판 ask
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,19 +27,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: 코드끼리 맞는지
-        run: python3 tests/check.py
       - name: 브라우저 준비
         run: |
           pip install playwright
           playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
-      - name: 브라우저에서 시험
-        run: python3 tests/run.py
-      - name: 판이 바뀌어도 자료가 남는지
-        run: python3 tests/keep.py
-      - name: 클로드에서 여는 판 시험
-        run: |
-          python3 build.py
-          python3 tests/run.py --판 kit
-          python3 tests/run.py --판 ask
+      - name: 시험
+        run: ${{ matrix.run }}
