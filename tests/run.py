@@ -865,6 +865,11 @@ async def 처음_화면에서_유의사항을_알린다(a):
         if ED=='ask':
             await a.open(p,('q.md',MD));await p.click('#askb');await p.wait_for_timeout(400);x=p.locator('#askw');assert await x.is_visible();t=await x.inner_text();assert priv in t and wrong in t,l+' 묻기 '+t
             eq(await p.evaluate("(()=>{const r=document.getElementById('askgo').getBoundingClientRect();return r.bottom<=innerHeight&&r.right<=innerWidth})()"),True,'보내기 단추가 화면 안')
+@test
+async def 링크로_여는_판의_사용법이_복제를_알린다(a):
+    if ED not in('kit','ask'):return'건너뜀: 클로드에서 여는 판에만 있다'
+    for f,(allow,first)in{'manual.json':('본인의 클로드 계정으로 복제해 직접 쓰는 것은 괜찮습니다','자료를 쌓기 전에 먼저 복제하십시오'),'manual-en.json':('duplicate this app to your own Claude account','make your copy before you start keeping files')}.items():
+        t=json.loads((ROOT/'lib'/f).read_text(encoding='utf-8'))['md'];eq([t.count(allow)==1,first in t],[True,True],f)
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:

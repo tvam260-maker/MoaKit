@@ -173,7 +173,8 @@
 - 1. **Safari**로 주소를 엽니다.
 - 2. 공유 단추를 누르고 **홈 화면에 추가**를 고릅니다.
 + - 복제본은 본인의 클로드 사용 한도를 씁니다. 무료 회원은 한도가 작으니 1~2쪽씩 번역하고 **주요 용어**와 **구문 분석**을 끄면 오래 쓸 수 있습니다.
-+ - 원래 앱이 고쳐져도 복제본은 바뀌지 않습니다. 새 기능을 쓰려면 다시 복제하십시오. 복제하기 전에 **작업 파일 저장**이나 **자료 옮기기**로 자료를 받아 두십시오.
++ - **링크로 처음 연 분은 자료를 쌓기 전에 먼저 복제하십시오.** 복제하지 않은 화면에서는 자료를 파일로 내보낼 수 없고, 그곳에 보관한 자료는 복제본에 나타나지 않습니다.
++ - 원래 앱이 고쳐져도 복제본은 바뀌지 않습니다. 새 기능을 쓰려면 다시 복제하십시오. 이미 복제본을 쓰고 있다면, 다시 복제하기 전에 쓰던 복제본에서 **작업 파일 저장**이나 **자료 옮기기**로 자료를 받아 두십시오.
 + - 복제 메뉴가 보이지 않으면 PC의 Chrome에서 여십시오.
 
 - **PC(윈도우, 맥)**
@@ -331,6 +332,11 @@
 + 앱을 완전히 닫았다가
 
 @ README.en.md
+- **Unauthorised copying and redistribution are prohibited. The open-source software included here follows its own licences.**
++ **Unauthorised copying and redistribution are prohibited. The open-source software included here follows its own licences.**
++ 
++ You may, however, duplicate this app to your own Claude account for your own use.
+
 - # MoaKit
 + # MoaKit Ask
 
