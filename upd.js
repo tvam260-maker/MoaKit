@@ -26,3 +26,8 @@ if(!sw)ask.hidden=true;else{
     }catch(e){console.error('update',e);if(!ready){ver.textContent=T('확인하지 못했습니다. 인터넷 연결을 확인하세요.','Could not check. Check your connection.');ask.disabled=false}}
   });
 }
+
+// 사용법: 한국어 화면에서는 그림 설명서(guide.html)를 연다. 그 안의 "글 설명서"는 ./?help=text로 돌아와 앱에 든 글 설명서를 연다. 영어 그림 설명서는 아직 없다
+let plain=false;
+addEventListener('click',e=>{if(plain||window.UILANG==='en'||e.target.id!=='help')return;e.stopImmediatePropagation();location.href='guide.html'},true);
+if(new URLSearchParams(location.search).get('help')==='text'){history.replaceState(history.state,'',location.pathname);plain=true;$('help')?.click();plain=false}

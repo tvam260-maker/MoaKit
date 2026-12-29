@@ -3,6 +3,9 @@
 # 설치형에서만 쓰는 파일
 ! sw.js pwa.js en/pwa.js upd.js rec.js rec.html manifest.webmanifest manifest-en.webmanifest .nojekyll
 
+# 그림 설명서는 공개판의 화면을 찍은 것이다
+! guide.html lib/guide/*
+
 @ index.html
 - <meta name="description" content="PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 내 기기에서 읽고 고치는 앱, 모아킷(MoaKit)">
 - <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172f38"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="모아킷">
@@ -108,3 +111,8 @@
 
 - This is a public preview, and features are still being added. It is free and unfinished.
 + This is a free, unfinished test version.
+
+# 그림 설명서가 없는 판이다
+@ README.md
+- - **사용법**: 첫 화면에서 누르면 그림 설명서가 열립니다. 실제 화면을 보며 따라 할 수 있습니다. 그 위쪽의 **글 설명서**를 누르면 이 설명서가 나옵니다.
++ - **사용법**: 첫 화면에서 이 설명서를 엽니다.

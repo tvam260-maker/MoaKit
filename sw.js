@@ -1,12 +1,57 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
-const VERSION='fe867a0a27',CACHE='app-'+VERSION,LATER='later';
-const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
+const VERSION='145d397729',CACHE='app-'+VERSION,LATER='later';
+const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "guide.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
 // 처음 쓸 때 받는 이 앱의 파일과 지문. tests/check.py --fix가 적는다
 const LIB={'icons/apple-180.png':'bOhMFCNGvE+abuWuKAMpgvAWqGROibIzkvVwFpYcovc=',
 'icons/icon-512.png':'oBKEghXxfdhEbbZekJmWWsWaO9BxxHGM7rhTOYEMpbE=',
 'icons/maskable-512.png':'RKD/RXx7dLmTvHU+FiJadCdwXWvlspdKWEuy5A6PbIc=',
 'lib/LICENSE.txt':'gT4/Rso1wlBFXZ0D9NhqU75Ifgk/xh6768p4FmO8sKI=',
 'lib/cmaps-etc.json':'PfdiRbe79Uvsx3FeqIhMHX279f8i8rKVdih1+1dWXtw=',
+'lib/guide/aloud-1.webp':'N37R4s7lTPZIgbW5apkE3YzMswyApgFwJXNKHfn9cD8=',
+'lib/guide/aloud-2.webp':'kWmYZiTkKagQ91A8pNsFr8N0J0tE0H3otmpj8vkCcOk=',
+'lib/guide/ask.webp':'EUKSKjg2FC45wT1VqAnV/7IP1/IHRT9y1uFCevgwjAo=',
+'lib/guide/audio-1.webp':'Q3Ewdz4rt6ySCI8Gj6NEvMIJhrwYHe1MEuiVhakz47s=',
+'lib/guide/audio-2.webp':'9vVafgIZDpnVpXIUxifes/c8XMxx3C1isaG/osDoyT0=',
+'lib/guide/audio-3.webp':'XQoVRhT3sgeUEwhHfenRprTv4jL60SmpBgDG50LWqQM=',
+'lib/guide/conv-1.webp':'mC7rUK9iO7GkNewtMXA+2XH5tf52Xt1U5EMSvUdvnP4=',
+'lib/guide/conv-2.webp':'hFJAeAuzSG98Kl23JQDzU35Tsaa/Pk59d22qiGJKagM=',
+'lib/guide/doc.webp':'6/D/vJ8sV0NXeuXUlSXD+qzh8sy0Jv2jXj1YndjmSLE=',
+'lib/guide/edit-1.webp':'gqHoB1Rvw5BvUxCM09h3dF/FT41qxMEeX9+YeMpe7WU=',
+'lib/guide/edit-2.webp':'Tf+X1GzQmhPYuAh4IRFkCM7kkpjIuVV4F+Yg6MgYCEg=',
+'lib/guide/edit-3.webp':'Cz4HDFT89fJKzET8pCixrdK0wKgmcX+vr0xJl+SDAgc=',
+'lib/guide/find-1.webp':'voXNFHvEnLVAd/VmhRN+cuIOvnoHHjfg2ijK4MB58jA=',
+'lib/guide/hero.webp':'/jIvh72+VSHucA+2/XnN/lUTEOlc0Ck6fE3IRmNi7V0=',
+'lib/guide/home.webp':'oasdQ79jr0CiKr8wM4pGekfDE4vYeR4G5SZgFfmLtLU=',
+'lib/guide/info.webp':'zdxchkMfdgwOVP+z+p922OVDZwqGKo7ZztXmQDGVSI8=',
+'lib/guide/keep-1.webp':'AVhaq3kUl/gLPUjzqb/ness9KIh1jEqbegkQ4AaFFd0=',
+'lib/guide/keep-2.webp':'IHS2AAcp1RxMAB7AviAbRbv26PiMhW1rIvqz5VAt34w=',
+'lib/guide/keep-3.webp':'0xHa9a3cB/YgP2FWytsRBCncHcaIY+Bh2NpAYwpzxHc=',
+'lib/guide/mark-1.webp':'sURPlUDkj3z0J/+YinrTBlVGLz2aDhJfXen+VwD3TZ4=',
+'lib/guide/mark-2.webp':'EQfp6ftGVlgU1ochWkHjCri5cPZ/CevhVZUnqX4htaA=',
+'lib/guide/mark-3.webp':'fgF/iSMNr4w1wbCNGC5RGJAB/8M7tRL8MWvsx19kPjk=',
+'lib/guide/mark-4.webp':'kEf6lOSnXSlQvESVRN2NjF8EBO13J0VrauFwtaK/Itg=',
+'lib/guide/media-1.webp':'LFUZtqPle18ve7ar5hjbpFEwXQaLZeX/vE5VVJWIbyc=',
+'lib/guide/media-2.webp':'6N6Q+MAsd4O49CJIJGf2XVCyqJuYO6Q6Z4JnrOsA8kg=',
+'lib/guide/moa-1.webp':'4Xd+eQhRq32EKKBYg6jYhUMYzG/RXAoUneJzBI9zFMk=',
+'lib/guide/moa-2.webp':'PpcARXSQ3BO4tndoXgWFXw5kJwtouqyNPGQ6FJ+nKiE=',
+'lib/guide/move.webp':'geVBaDpJkmxFMRXLjoZ2Jz56RWdqSB4o3+1mY9wyQ/c=',
+'lib/guide/ocr-1.webp':'KYUPLkrLa+wb9TARn1LKdWGXhp2J70KgtYoinUvKhfM=',
+'lib/guide/ocr-2.webp':'voQW333EtBuSK/kzk9gn4/2O8jgaVgBwlasWkqBwR28=',
+'lib/guide/ocr-3.webp':'x5EWTwfVlSwA2XxYitWCl8TU5lyFhr9wQGLXzJwKkn8=',
+'lib/guide/pair-1.webp':'VemM7s3SdxX2Tz19JKUHm2Vj03qXv53GpXGPoSqrHnE=',
+'lib/guide/pair-2.webp':'87RMdlS22HGYiN9uqMUu0E22WYvGXXhMBk39KM1D9ww=',
+'lib/guide/pair-3.webp':'oQIb+5N+HzOpd1NrPSpbtN+oNMDXzWi3FGsXp9kmdvc=',
+'lib/guide/pc.webp':'zycGeoh+dHxaDFRFgl88BFiDn2rV5pfoSjUzbAk1Vo0=',
+'lib/guide/shot-1.webp':'40A9nkxYeOQl5xUOT2OYZsu9U64A51J3sV5eeD6E/aI=',
+'lib/guide/shot-2.webp':'0ESSoEXX4Gv87JMOnURwI9zGK7C+TfRHFR/aNvUvznQ=',
+'lib/guide/shot-3.webp':'ntwMqbvMQUBvRZblQdXokIDXXu1wlgB5WiVWPDwbfvU=',
+'lib/guide/view-1.webp':'Sac2NoAJB2ofbs4v7f/Tcmx8dTstcc3dyh3TEbgzwxg=',
+'lib/guide/view-2.webp':'bOyKlO+bsq1W8qfVxvIlLBucf3jXBri4Q7GWNpPVOg0=',
+'lib/guide/view-3.webp':'utjqF8b8EjIVMPqqJfS7diYZn4v/rAQk0L+VkoWoHXg=',
+'lib/guide/view-4.webp':'B76csTJ3tcGJWxBw9onzLKz075eaYgK6L7Yj6KfrLUA=',
+'lib/guide/write-1.webp':'61pNnm9j1ODp6OGQNLmqR4Jz7VA03YgwnOIZs+pvL5k=',
+'lib/guide/write-2.webp':'omIfDidAJLWiTvEvNoMCHKscAnHWVgSxyRBsCthvYAc=',
+'lib/guide/zip.webp':'pZMts+k1TGrtQF4pMASF0IDdrqxBYD8d2AoWbzdIqxU=',
 'lib/hanzi.json':'FuGjFC3sYoCWmiaQtl0/qauen2VpRtxZExqRfq9DGVY=',
 'lib/jbig2_nowasm_fallback.js':'BMeVpmV6RVOmS3geo+hSViA9kTw7cbcrhfo84AYi9Fg=',
 'lib/ocr-chi_sim.json':'am6IUunvVbfeZuKKiZavOKKf+atNrbvfjoTkrBPKVTQ=',
@@ -29,7 +74,7 @@ self.addEventListener('fetch',e=>{
   if(r.method==='POST'&&mine&&u.pathname.endsWith('/share')){e.respondWith(receive(r));return}
   if(r.method!=='GET')return;
   if(mine){e.respondWith((async()=>{
-    const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec|pair)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
+    const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec|pair|guide)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
     return own(r)})());return}
   if(/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname))e.respondWith(keep(r));
 });

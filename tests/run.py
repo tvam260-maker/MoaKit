@@ -545,7 +545,10 @@ async def 넓은_표의_열을_버리지_않는다(a):
 @test
 async def 사용법이_열린다(a):
     for l,t in(('ko-KR','소리로 읽기'),('en-US','Read aloud')):
-        p=await a.new(l);await p.click('#help');await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
+        p=await a.new(l)
+        if ED or l!='ko-KR':await p.click('#help')
+        else:await p.goto(U+'?help=text')
+        await p.wait_for_function('moa.state().key',timeout=20000);await p.wait_for_timeout(500);assert t in await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))")
 # ---- 시험판에서 옮긴 것(2026-12-28): 압축파일과 TXT, 보이는 곳부터 낭독, 원문만 보기, 구절에 질문하기, 받은 답 복사
 def oldzip(items):  # 한글 윈도가 만드는 것처럼 이름을 CP949로 적고 UTF-8 표시를 하지 않은 ZIP
     import struct,zlib
@@ -914,6 +917,19 @@ async def 링크로_여는_판의_사용법이_복제를_알린다(a):
     if ED not in('kit','ask'):return'건너뜀: 클로드에서 여는 판에만 있다'
     for f,(allow,first)in{'manual.json':('본인의 클로드 계정으로 복제해 직접 쓰는 것은 괜찮습니다','자료를 쌓기 전에 먼저 복제하십시오'),'manual-en.json':('duplicate this app to your own Claude account','make your copy before you start keeping files')}.items():
         t=json.loads((ROOT/'lib'/f).read_text(encoding='utf-8'))['md'];eq([t.count(allow)==1,first in t],[True,True],f)
+@test
+async def 사용법이_그림_설명서를_연다(a):
+    if ED:return'건너뜀: 공개판에만 있다'
+    R_="document.getElementById('updv')";p=await a.new();await p.wait_for_function(R_);await p.click('#help');await p.wait_for_url('**/guide.html');await p.wait_for_load_state()
+    r=await p.evaluate("""async()=>{const im=[...document.images],bad=[];for(const i of im){i.loading='eager';try{await i.decode()}catch{bad.push(i.src)}if(i.src.includes('guide/')&&Math.abs(i.naturalWidth/i.naturalHeight-i.width/i.height)>.02)bad.push('비율 '+i.src)}
+      return[im.length>40,bad,[...document.querySelectorAll('a[href^="#"]')].filter(x=>!document.getElementById(x.hash.slice(1))).map(x=>x.hash),document.documentElement.scrollWidth<=innerWidth]}""");eq(r,[True,[],[],True])
+    await p.click('#bar a:has-text("글 설명서")');await p.wait_for_function("window.moa&&moa.state().key",timeout=20000);eq(await p.evaluate('[moa.state().name,location.search]'),['사용법.md','']);await p.wait_for_function(R_);await p.click('#home');await p.click('#help');await p.wait_for_url('**/guide.html');await p.click('#bar a >> nth=0');await p.wait_for_function('window.moaGuard');assert await p.is_visible('#empty');eq(p.context.err,[])
+    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.goto(U+'guide.html');eq(await p.title(),'모아킷 그림 설명서');N=await p.evaluate("[...document.images].map(i=>i.src)")
+    for _ in range(60):
+        if await p.evaluate("async l=>{const c=await caches.open('later');for(const u of l)if(u.includes('guide/')&&!await c.match(u))return false;return true}",N):break
+        await p.wait_for_timeout(300)
+    else:raise AssertionError('그림을 보관하지 않았다')
+    await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아킷 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
 async def main():
     want=[x for x in sys.argv[1:]if x!='--판'];fail=0
     async with async_playwright()as pw:
