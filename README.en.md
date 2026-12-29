@@ -9,11 +9,11 @@ MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, H
 - Once installed, it works without internet.
 
 > **본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.** (This product was developed with reference to Hancom's published HWP document file format.)
-> An unofficial test version, not affiliated with Hancom, Microsoft or Adobe. The screen may differ from the original, so check important content against it.
+> An unofficial preview, not affiliated with Hancom, Microsoft or Adobe. The screen may differ from the original, so check important content against it.
 
 ## Terms of use
 
-This is a free, unfinished test version. Files may be lost or shown incorrectly, and to the extent the law allows, we are not liable for any resulting damage. Keep your originals, and check converted or edited files against them.
+This is a public preview, and features are still being added. It is free and unfinished. Files may be lost or shown incorrectly, and to the extent the law allows, we are not liable for any resulting damage. Keep your originals, and check converted or edited files against them.
 
 **Unauthorised copying and redistribution are prohibited. The open-source software included here follows its own licences.**
 

@@ -6,7 +6,7 @@ const el=(n,t)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;re
 const css=el('style');css.textContent=`#updv{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}#updv button{min-height:44px;padding:6px 14px;font-size:14px}
 #updb{position:fixed;z-index:6;left:12px;right:12px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 12px 12px 16px;border-radius:12px;background:var(--bar);border:1px solid var(--sky)}#updb[hidden],body:has(#ed:not([hidden])) #updb,.full #updb{display:none}#updb p{flex:1 1 220px;margin:0;font-size:15px;line-height:1.5;word-break:keep-all}.sided #updb{left:calc(var(--side) + 12px)}`;document.head.append(css);
 
-const line=el('p'),ver=el('span',T(`시험판 ${STAGE} · ${BUILT}`,`Beta ${STAGE} · ${BUILT}`)),ask=btn(T('새 판 확인','Check for updates'));line.id='updv';ver.setAttribute('role','status');line.append(ver,ask);$('adlg')?.querySelector('.legal')?.before(line);if($('stage'))$('stage').textContent=ver.textContent; // 첫 화면에는 번호만, 새 판 확인은 안내 창에 둔다
+const line=el('p'),ver=el('span',T(`프리뷰 ${STAGE} · ${BUILT}`,`Preview ${STAGE} · ${BUILT}`)),ask=btn(T('새 판 확인','Check for updates'));line.id='updv';ver.setAttribute('role','status');line.append(ver,ask);$('adlg')?.querySelector('.legal')?.before(line);if($('stage'))$('stage').textContent=ver.textContent; // 첫 화면에는 번호만, 새 판 확인은 안내 창에 둔다
 const bar=el('div'),msg=el('p',T('모아킷 새 판을 받았습니다. 다시 열면 바뀝니다. 보관한 문서와 표시는 그대로 남습니다.','A new version of MoaKit is ready. Reload to use it. Your documents and highlights are kept.')),go=btn(T('다시 열기','Reload')),later=btn(T('나중에','Later'));
 bar.id='updb';bar.hidden=true;bar.setAttribute('role','status');go.className='pick';bar.append(msg,go,later);document.body.append(bar);
 go.addEventListener('click',()=>location.reload());later.addEventListener('click',()=>bar.hidden=true);
@@ -22,7 +22,7 @@ if(!sw)ask.hidden=true;else{
     try{
       if(!navigator.onLine)throw Error('offline');const r=await sw.getRegistration();if(!r)throw Error('no registration');await r.update();const w=r.installing||r.waiting;
       if(w){ver.textContent=T('새 판을 받는 중… 잠시 기다려 주세요.','Downloading the new version…');w.addEventListener('statechange',()=>{if(w.state==='redundant'&&!ready){ver.textContent=T('새 판을 받지 못했습니다. 인터넷 연결을 확인하세요.','Could not download it. Check your connection.');ask.disabled=false}});return}
-      if(!ready){ver.textContent=T(`시험판 ${STAGE} · ${BUILT}. 가장 새 판입니다.`,`Beta ${STAGE} · ${BUILT}. Up to date.`);ask.disabled=false}
+      if(!ready){ver.textContent=T(`프리뷰 ${STAGE} · ${BUILT}. 가장 새 판입니다.`,`Preview ${STAGE} · ${BUILT}. Up to date.`);ask.disabled=false}
     }catch(e){console.error('update',e);if(!ready){ver.textContent=T('확인하지 못했습니다. 인터넷 연결을 확인하세요.','Could not check. Check your connection.');ask.disabled=false}}
   });
 }

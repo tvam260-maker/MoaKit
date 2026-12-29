@@ -2,7 +2,7 @@
  "id": "./",
  "name": "MoaKit",
  "short_name": "MoaKit",
- "description": "Read & edit docs, e-books & media on your device. Unofficial test version.",
+ "description": "Read & edit docs, e-books & media on your device. Unofficial preview.",
  "lang": "en",
  "start_url": "./",
  "scope": "./",

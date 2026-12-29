@@ -2,7 +2,7 @@
  "id": "./",
  "name": "모아킷(MoaKit)",
  "short_name": "모아킷",
- "description": "PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 기기 안에서 바로 여는 비공식 시험판 뷰어",
+ "description": "PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 기기 안에서 바로 여는 비공식 뷰어(프리뷰)",
  "lang": "ko",
  "start_url": "./",
  "scope": "./",

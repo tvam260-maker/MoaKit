@@ -372,10 +372,13 @@ async def fopen(p):
         if f and await f.evaluate('!!window.pairApi'):return f
         await p.wait_for_timeout(100)
 @test
-async def 시험판임과_책임의_한계를_알린다(a):
-    for loc,b,v,l in(('ko-KR','시험판','시험판 ','손해를 책임지지 않습니다'),('en-US','Beta','Beta ','not liable')):
+async def 완성도와_책임의_한계를_알린다(a):
+    # 공개판은 프리뷰, 클로드에서 여는 판은 시험판이다. 서로 섞이지 않는지도 본다
+    for loc,b,no,l in(('ko-KR','시험판','프리뷰','손해를 책임지지 않습니다'),('en-US','Beta','Preview','not liable'))if ED else(('ko-KR','프리뷰','시험판','손해를 책임지지 않습니다'),('en-US','Preview','Beta','not liable')):
+        v=b+' '
         p=await a.new(loc=loc);await p.goto(U);await p.wait_for_function('window.moaShelf');await p.wait_for_timeout(500)
         assert await p.locator('h1 .beta').is_visible(),f'{loc} 이름 옆의 표시가 보이지 않는다';eq(await p.inner_text('h1 .beta'),b);assert l in await p.evaluate("document.querySelector('#adlg .legal').textContent"),f'{loc} 책임의 한계가 없다'
+        t=await p.evaluate("document.querySelector('h1').textContent+document.querySelector('#adlg').textContent");assert no not in t,f'{loc} 다른 판의 이름 {no}이(가) 섞였다'
         if not ED:t=await p.inner_text('#stage');assert re.match(re.escape(v)+r'\d+\.\d+ · \d{4}-\d\d-\d\d',t),t
 @test
 async def 녹음하기_전에_지킬_것을_알린다(a):
