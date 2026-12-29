@@ -1,6 +1,6 @@
 // 새 판 안내: 서비스 워커(sw.js)가 새 판을 받으면 알리고, 누르면 다시 연다. 저절로 다시 열지는 않는다. 두 언어를 함께 담는다.
 // BUILT은 지금 돌고 있는 코드의 날짜이다. 올릴 때마다 sw.js의 VERSION과 함께 바꾼다
-const BUILT='2026-12-29.8',STAGE='0.1'; // STAGE: 완성도. 큰 고비에서만 관리자가 정해 올리고, 정식으로 내놓을 때 1.0으로 한다
+const BUILT='2026-12-29.9',STAGE='0.1'; // STAGE: 완성도. 큰 고비에서만 관리자가 정해 올리고, 정식으로 내놓을 때 1.0으로 한다
 const $=i=>document.getElementById(i),T=(k,e)=>window.UILANG==='en'?e:k,sw=navigator.serviceWorker;
 const el=(n,t)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;return e},btn=t=>{const b=el('button',t);b.type='button';return b};
 const css=el('style');css.textContent=`#updv{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}#updv button{min-height:44px;padding:6px 14px;font-size:14px}
