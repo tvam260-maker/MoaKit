@@ -379,6 +379,7 @@ async def 완성도와_책임의_한계를_알린다(a):
         p=await a.new(loc=loc);await p.goto(U);await p.wait_for_function('window.moaShelf');await p.wait_for_timeout(500)
         assert await p.locator('h1 .beta').is_visible(),f'{loc} 이름 옆의 표시가 보이지 않는다';eq(await p.inner_text('h1 .beta'),b);assert l in await p.evaluate("document.querySelector('#adlg .legal').textContent"),f'{loc} 책임의 한계가 없다'
         t=await p.evaluate("document.querySelector('h1').textContent+document.querySelector('#adlg').textContent");assert no not in t,f'{loc} 다른 판의 이름 {no}이(가) 섞였다'
+        if ED=='kit':t=await p.inner_text('#newer');assert('공개판'not in t and'모아킷 프리뷰(설치형)'in t)if loc=='ko-KR'else'MoaKit Preview (installable)'in t,'다른 판을 정식판처럼 부른다: '+t
         if not ED:t=await p.inner_text('#stage');assert re.match(re.escape(v)+r'\d+\.\d+ · \d{4}-\d\d-\d\d',t),t
 @test
 async def 녹음하기_전에_지킬_것을_알린다(a):
