@@ -104,6 +104,26 @@ async def 깨진_파일은_안내한다(a):
         await p.set_input_files('#file',str(mk(n,b)));await p.wait_for_timeout(900);eq(await p.evaluate('moa.state().key'),'',n);t=await p.inner_text('body');assert re.search('열지 못|열 수 없|빈 문서|손상',t),n
     await a.open(p,('ok.md',MD));eq(p.context.err,[])
 @test
+async def 문서의_꾸밈이_앱의_꾸밈과_섞이지_않는다(a):
+    # 문서가 앱과 같은 클래스 이름을 쓰면 앱의 꾸밈이 붙어 글이 포개졌다(tx, row, ch ...). 앱의 모든 클래스 이름과 태그 꾸밈으로 견준다
+    css=' '.join(re.findall(r'<style[^>]*>(.*?)</style>',(ROOT/'index.html').read_text(encoding='utf-8'),re.S));C=sorted(set(re.findall(r'\.([a-zA-Z][\w-]*)',re.sub(r'url\([^)]*\)|"[^"]*"','',css))));assert len(C)>60 and{'tx','row','ch'}<=set(C),C
+    own='.tx{color:rgb(1,2,3)}.tx.row>b{color:rgb(4,5,6)}[class^="ch"]{color:rgb(7,8,9)}[class~="s"]{color:rgb(10,11,12)}[class="card big"]{color:rgb(13,14,15)}.md\\:w-1\\.5{color:rgb(16,17,18)}[title=".tx"]{color:rgb(19,20,21)}@media all{.sl{color:rgb(22,23,24)}}body.page .fig{color:rgb(25,26,27)}'
+    T='<h1>제목 <small>작게</small></h1><main><dl><dt>낱말</dt><dd>풀이</dd></dl></main>'
+    H='<!DOCTYPE html><html><head><style>body{font:16px/1.6 serif}'+'%s</style></head><body class="page"><p id="base">기준</p>'+''.join(f'<p class="{c}" title="c-{c}">글 {c}</p>'for c in C)+T+'%s</body></html>'
+    O='<p class="tx row" title="o1">가<b title="o2">나</b></p><p class="chap" title="o3">다</p><p class="a s" title="o4">라</p><p class="card big" title="o5">마</p><p class="md:w-1.5" title="o6">바</p><p title=".tx">사</p><p class="sl" title="o8">아</p><p class="fig" title="o9">자</p>'
+    KEY="['position','display','color','backgroundColor','fontSize','fontFamily','fontWeight','letterSpacing','textAlign','whiteSpace','margin','padding','borderTopWidth','overflowX','flexGrow','maxWidth','boxShadow','touchAction']"
+    p=await a.new()
+    await a.open(p,('겹침.html',H%('','')))
+    bad=await p.evaluate("K=>{const L=[...document.querySelectorAll('#pages [title^=c-]')],g=e=>{const c=getComputedStyle(e);return K.map(k=>c[k]).join('|')},b=g(document.querySelector('#pages [data-id=base]'));return[L.length,L.filter(e=>g(e)!==b).map(e=>e.title.slice(2))]}".replace('K=>{','()=>{const K='+KEY+';'))
+    eq(bad,[len(C),[]],'앱의 꾸밈이 붙은 클래스')
+    # 태그: 꾸밈이 없는 브라우저 그대로의 모양과 견준다
+    q="sel=>{const K="+KEY+",D=document,r=D.querySelector(sel);return['h1','h1 small','main','dl','dt','dd'].map(t=>{const c=getComputedStyle(r.querySelector(t));return t+': '+K.map(k=>c[k]).join('|')})}"
+    got=await p.evaluate(q,'#pages .ep');f=await p.context.new_page();await f.set_content('<!DOCTYPE html><style>body{font:16px/1.6 serif}div{overflow-wrap:anywhere;color:'+await p.evaluate("getComputedStyle(document.querySelector('#pages .ep')).color")+'}</style><div id="z">'+T+'</div>');eq(got,await f.evaluate(q,'#z'),'앱의 꾸밈이 붙은 태그')
+    # 읽기 화면: 클래스를 걷어 내므로 태그만 본다
+    await p.click('#read');await p.wait_for_selector('#text dd');eq(await p.evaluate("(()=>{const c=(t,k)=>getComputedStyle(document.querySelector('#text '+t))[k];return[c('dl','display'),c('dt','borderTopWidth'),c('dd','textAlign'),c('main','overflowX'),c('main','position'),c('h1 small','display')]})()"),['block','0px','start','visible','static','inline'],'읽기 화면')
+    # 문서가 제 클래스에 준 꾸밈은 그대로 먹는다
+    await a.open(p,('제꾸밈.html',H%(own,O)));await p.click('#page');eq(await p.evaluate("['o1','o2','o3','o4','o5','o6','.tx','o8','o9'].map(t=>getComputedStyle(document.querySelector(`#pages [title=\"${t}\"]`)).color)"),[f'rgb({i}, {i+1}, {i+2})'for i in range(1,26,3)],'문서의 꾸밈');eq(p.context.err,[])
+@test
 async def 문서에_심은_코드는_돌지_않는다(a):
     p=await a.new();X='<img src=x onerror="window.HACK=1"><script>window.HACK=2</script><a href="javascript:window.HACK=3">링크</a><iframe srcdoc="<script>parent.HACK=4</script>"></iframe><svg onload="window.HACK=5"></svg><p>글</p>'
     for f in(('x.html','<h1>가</h1>'+X),('x.md','# 가\n'+X+'\n\n[눌러](javascript:window.HACK=6)\n')):
@@ -897,7 +917,7 @@ def mhtml(parts):  # (형식, 주소, 번호, 내용)
 async def 저장된_웹_페이지를_연다(a):
     IN='<!doctype html><html><head><meta charset="utf-8"><title>안</title><link rel="stylesheet" href="https://b.test/s.css"></head><body><h1>돈오(頓悟)와 점수</h1>'+'<p>본문 문단이다. 길게 이어진다.</p>'*8+'<img src="https://b.test/i.png"><img src="https://evil.test/x.png"><p class="bg">끝</p><script>top.PWN=1</script><img src=x onerror="top.PWN=2"></body></html>'
     P=[('text/html','https://a.test/p','f0@m','<!doctype html><html><head><style>body{overflow:hidden;height:1px}</style></head><body><header>바깥 단추</header><div><template shadowmode="open"><iframe src="cid:f1@m"></iframe></template></div></body></html>'),('text/html','https://b.test/','f1@m',IN),('text/css','https://b.test/s.css','','h1{color:rgb(1,2,3)}.bg{background-image:url("i.png")}'),('image/png','https://b.test/i.png','',png(40,30))]
-    ST="[moa.state().kind,document.querySelectorAll('#pages img').length,[...document.querySelectorAll('#pages img')].filter(i=>i.naturalWidth===40).length,getComputedStyle(document.querySelector('#pages h1')).color,getComputedStyle(document.querySelector('#pages .bg')).backgroundImage.startsWith('url(\"blob:'),window.PWN??0]"
+    ST="[moa.state().kind,document.querySelectorAll('#pages img').length,[...document.querySelectorAll('#pages img')].filter(i=>i.naturalWidth===40).length,getComputedStyle(document.querySelector('#pages h1')).color,getComputedStyle(document.querySelector('#pages .ep_bg')).backgroundImage.startsWith('url(\"blob:'),window.PWN??0]"
     for l in('ko-KR','en-US'):
         for n in('설명서.mht','설명서'):
             p=await a.new(l);rq=[];p.on('request',lambda r:rq.append(r.url)if'.test'in r.url else None);await a.open(p,(n,mhtml(P)));t=await p.evaluate("moa.all().then(l=>l.map(x=>x.t).join(' '))");assert'돈오(頓悟)와 점수'in t and'본문 문단이다'in t and'바깥 단추'not in t and'Content-Type'not in t,t[:200];eq(await p.evaluate(ST),['epub',1,1,'rgb(1, 2, 3)',True,0]);eq(rq,[],'밖에서 받지 않는다');eq(p.context.err,[])

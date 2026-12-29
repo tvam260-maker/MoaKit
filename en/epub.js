@@ -31,6 +31,8 @@ async function parse(zip,light){
   // 책의 CSS: 선택자 앞에 장 표시를 붙여 앱 화면에 새지 않게 한다
   const sheets=new Map(),fontOK=n=>!enc.has(n.toLowerCase());
   const data=async n=>{const f=file(n);if(!f||!fontOK(n))return'';const b=await f.async('uint8array');if(b.length>6e6)return'';return'data:font/'+(/\.woff2$/i.test(n)?'woff2':/\.woff$/i.test(n)?'woff':/\.otf$/i.test(n)?'otf':'ttf')+';base64,'+await f.async('base64')};
+  const ren=s=>s.trim().split(/\s+/).filter(Boolean).map(c=>'ep_'+c).join(' '),
+    renSel=s=>s.replace(/\\[\s\S]|"(?:\\.|[^"\\])*"|\[class([~|^]?=)"((?:\\.|[^"\\])*)"|\.(?=[-_a-zA-Z\\\u0080-\uffff])/g,(m,op,v)=>m==='.'?'.ep_':op?(v?`[class${op}"${op==='='?ren(v):'ep_'+v}"`:m):m);
   async function css(t,base,cls,deep=0){
     t=t.replace(/\/\*[\s\S]*?\*\//g,'').replace(/@charset[^;]*;/gi,'');let pre='';
     for(const m of [...t.matchAll(/@import\s+(?:url\()?["']?([^"')\s;]+)["']?\)?[^;]*;/gi)]){const p=join(base,m[1]);if(p&&deep<4)pre+=await css(await text(p[0])||'',p[0],cls,deep+1);t=t.replace(m[0],'')}
@@ -38,7 +40,7 @@ async function parse(zip,light){
     for(const [k,v] of seen)t=t.split(k).join(v?`url("${v}")`:'url("data:,")');
     let s;try{s=new CSSStyleSheet();s.replaceSync(t)}catch{return pre}
     const sel=x=>{const o=[];let q=0,b='';for(const c of x){if('([' .includes(c))q++;if(')]'.includes(c))q--;if(c===','&&!q){o.push(b);b=''}else b+=c}o.push(b);return o.map(y=>{y=y.trim().replace(/^html\b[^\s>+~]*\s*[> ]?\s*(?=body\b)/i,'').replace(/^(html|body|:root)\b/i,'');return/^[\s>+~]/.test(y)||!y?`#pages .${cls}${y}`:`#pages .${cls}${/^[.#:\[]/.test(y)&&/^(html|body)/i.test(x.trim())?'':' '}${y}`}).join(',')};
-    const out=rs=>[...rs].map(r=>{if(r.selectorText!==undefined&&r.style){if(/fixed|sticky/.test(r.style.position))r.style.position='static';return sel(r.selectorText).replace(/#(?!pages)([\w-]+)/g,'[data-id="$1"]')+'{'+r.style.cssText+'}'}if(r.type===5)return/data:,/.test(r.cssText)?'':r.cssText;if(r.type===4)return`@media ${r.conditionText??r.media.mediaText}{${out(r.cssRules)}}`;return''}).join('\n');
+    const out=rs=>[...rs].map(r=>{if(r.selectorText!==undefined&&r.style){if(/fixed|sticky/.test(r.style.position))r.style.position='static';return sel(renSel(r.selectorText)).replace(/#(?!pages)([\w-]+)/g,'[data-id="$1"]')+'{'+r.style.cssText+'}'}if(r.type===5)return/data:,/.test(r.cssText)?'':r.cssText;if(r.type===4)return`@media ${r.conditionText??r.media.mediaText}{${out(r.cssRules)}}`;return''}).join('\n');
     return pre+out(s.cssRules);
   }
   const jobs=[];
@@ -47,13 +49,13 @@ async function parse(zip,light){
       if(c.nodeType===3||c.nodeType===4){to.append(c.data);continue}if(c.nodeType!==1)continue;
       const k=c.localName.toLowerCase();if(SKIP.has(k))continue;let e;
       if(SVG.has(k)&&(k==='svg'||C.svg)){
-        e=document.createElementNS('http://www.w3.org/2000/svg',k==='lineargradient'?'linearGradient':k==='radialgradient'?'radialGradient':k);for(const a of c.attributes)if(SATTR.test(a.name)&&!/url\(|javascript:/i.test(a.value))e.setAttribute(a.name,a.value);
+        e=document.createElementNS('http://www.w3.org/2000/svg',k==='lineargradient'?'linearGradient':k==='radialgradient'?'radialGradient':k);for(const a of c.attributes)if(SATTR.test(a.name)&&!/url\(|javascript:/i.test(a.value))e.setAttribute(a.name,a.name==='class'?ren(a.value):a.value);
         if(k==='image'){const h=[...c.attributes].find(a=>/href$/.test(a.name))?.value,p=h&&join(C.n,h);if(p)jobs.push(blob(p[0]).then(u=>u&&e.setAttribute('href',u)))}
         const was=C.svg;C.svg=true;copy(c,e,C);C.svg=was;to.append(e);continue;
       }
       if(k==='math'||C.math){e=document.createElementNS('http://www.w3.org/1998/Math/MathML',k==='annotation'||k==='annotation-xml'?'none':/^m[a-z]+$/.test(k)||k==='semantics'?k:'mrow');if(/^annotation/.test(k))continue;const was=C.math;C.math=true;copy(c,e,C);C.math=was;to.append(e);continue}
       if(!BLOCK.has(k)&&!INLINE.has(k)){copy(c,to,C);continue}
-      e=el(k==='body'?'div':k);for(const a of c.attributes)if(ATTR.test(a.name)&&a.value.length<300)e.setAttribute(a.name,a.value);
+      e=el(k==='body'?'div':k);for(const a of c.attributes)if(ATTR.test(a.name)&&a.value.length<300)e.setAttribute(a.name,a.name==='class'?ren(a.value):a.value);
       const id=at(c,'id')||(k==='a'?at(c,'name'):'');if(id){e.dataset.id=id;e.id=`e${C.i}-${id}`}
       const st=at(c,'style');if(st&&!/url\(|expression|fixed/i.test(st))e.style.cssText=st;
       if(k==='img'){const p=join(C.n,at(c,'src'));e.alt=at(c,'alt')||"Picture";jobs.push((p?blob(p[0]):Promise.resolve('')).then(async u=>{if(u){e.src=u;await e.decode?.().catch(()=>{})}else{const m=el('span','miss');m.textContent="[Picture that cannot be shown]";e.replaceWith(m)}}))}
@@ -74,7 +76,7 @@ async function parse(zip,light){
       let x=new DOMParser().parseFromString(t.replace(/^\ufeff/,'').trimStart(),'application/xhtml+xml');if(x.querySelector('parsererror'))x=new DOMParser().parseFromString(t.replace(/<(script|title|a|div|span|p|i|b)\b([^>]*)\/>/gi,'<$1$2></$1>'),'text/html');
       const body=all(x,'body')[0],C={n:it.n,i:i+1};
       if(body){
-        root.className=('ep '+at(body,'class')).trim();const bs=at(body,'style');if(bs&&!/url\(|fixed/i.test(bs))root.style.cssText=bs;copy(body,root,C);if(at(body,'id')){root.dataset.id=at(body,'id')}
+        root.className=('ep '+ren(at(body,'class'))).trim();const bs=at(body,'style');if(bs&&!/url\(|fixed/i.test(bs))root.style.cssText=bs;copy(body,root,C);if(at(body,'id')){root.dataset.id=at(body,'id')}
         const vp=all(x,'meta').find(m=>at(m,'name')==='viewport');if(vp){w=+(/width\s*=\s*(\d+)/.exec(at(vp,'content'))||[])[1]||0;h=+(/height\s*=\s*(\d+)/.exec(at(vp,'content'))||[])[1]||0}
         const use=async(key,src,base)=>{if(!sheets.has(key)){const c='es'+sheets.size;sheets.set(key,c);d.css.push(await css(src,base,c))}root.classList.add(sheets.get(key))};
         for(const s of [...all(x,'link'),...all(x,'style')]){if(s.localName==='style')await use(s.textContent,s.textContent,it.n);else if(/stylesheet/i.test(at(s,'rel'))&&!/alternate/i.test(at(s,'rel'))){const p=join(it.n,at(s,'href'));if(p&&file(p[0]))await use('f:'+p[0],await text(p[0]),p[0])}}
