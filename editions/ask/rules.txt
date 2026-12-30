@@ -33,12 +33,12 @@
 + Could not load the PDF module. Check your internet, then close this page and open the link again
 
 @ boot.js
-- ponent('모아킷MoaKit')+'&dis
-+ ponent('모아킷 문답MoaKit Ask')+'&dis
+- ponent('모아글방MoaReads')+'&dis
++ ponent('모아글방 문답MoaReads Ask')+'&dis
 
 @ index.html wide.html
-- itle>모아킷(MoaKit)</title
-+ itle>모아킷 문답(MoaKit Ask)</title
+- itle>모아글방(MoaReads)</title
++ itle>모아글방 문답(MoaReads Ask)</title
 
 - <meta name="claude:search" content="PDF, 한글(.hwp, .hwpx), Word(.docx),⋯ 파워포인트 뷰어, EPUB 전자책 리더, 사진·동영상 뷰어, 글자 인식(OCR), PDF reader.">
 + <meta name="claude:search" content="문서를 열어 놓고 그 내용을 클로드에게 물어보는 뷰어 앱. 문서 전체, 지금 보는 쪽, 고른 부분, 동그라미 친 그림 가운데 보낼 것을 고르고 보내기를 눌러야 전송되며, 되는 기기에서는 답을 소리로 듣는다. PDF, 한글(.hwp, .hwpx), Word, Excel, PowerPoint, 전자책(EPUB), MD, HTML과 그림, 동영상, 소리를 연다. 원본·읽기·반쪽보기, 검색, 형광펜, 글자 추출(OCR), 글자 고치기도 된다. 짙은 청록 바탕에 흰 종이, 살구빛 묻기 단추. PDF 질문, 문서 요약, AI 문서 도우미, 한글 뷰어, EPUB reader.">
@@ -61,8 +61,8 @@
 - 소리와 글은 이 기기 밖으로 나가지 않습니다
 + 소리는 이 기기 밖으로 나가지 않습니다. 글은 ‘묻기’에서 ‘보내기’를 누를 때만, 고른 만큼 클로드로 전송됩니다
 
-- <small><span>MoaKit
-+ 문답 <small><span>MoaKit Ask
+- <small><span>MoaReads
++ 문답 <small><span>MoaReads Ask
 
 - 안에서만 처리되며 전송되지 않습니다
 + 안에서 열립니다. 문서 내용은 ‘묻기’에서 ‘보내기’를 누르거나 ‘번역 대조’에서 클로드 번역·구문 분석·해설·질문을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다
@@ -70,7 +70,7 @@
 - 인터넷 음성을 고르면 읽는
 + 인터넷 음성이나 클로드 음성을 고르면 읽는
 
-- 내 기기에서 읽고 고치는 문서·전자책·미디어
+- 읽고 듣고 쓰고 생각하는 문서·전자책·미디어
 + 문서를 읽다가 클로드에게 바로 물어보는 뷰어
 
 - e">파일 열기</label>
@@ -86,8 +86,8 @@
 - sound and the text never leave this device
 + audio stays on this device. Text or pictures are sent to Claude only when you press Send in Ask, and only the part you chose
 
-- ":"MoaKit","내 기기에서 읽고 고치는 문서·전자책·미디어":"Read & edit docs, e-books & media on your device
-+  문답":"MoaKit Ask","묻기":"Ask","문서를 읽다가 클로드에게 바로 물어보는 뷰어":"A viewer where you can ask Claude about what you are reading
+- ":"MoaReads","읽고 듣고 쓰고 생각하는 문서·전자책·미디어":"Read & edit docs, e-books & media on your device
++  문답":"MoaReads Ask","묻기":"Ask","문서를 읽다가 클로드에게 바로 물어보는 뷰어":"A viewer where you can ask Claude about what you are reading
 
 - 안에서만 처리되며 전송되지 않습니다
 + 안에서 열립니다. 문서 내용은 ‘묻기’에서 ‘보내기’를 누르거나 ‘번역 대조’에서 클로드 번역·구문 분석·해설·질문을 누를 때만, 고른 범위의 글자나 그림이 클로드로 전송됩니다
@@ -101,18 +101,18 @@
 - choose an online voice in Read aloud
 + choose an online voice or the Claude voice in Read aloud
 
-- ='MoaKit';for(co
-+ ='MoaKit Ask';for(co
+- ='MoaReads';for(co
++ ='MoaReads Ask';for(co
 
 @ README.md
-- # 모아킷(MoaKit)
-+ # 모아킷 문답(MoaKit Ask)
+- # 모아글방(MoaReads)
++ # 모아글방 문답(MoaReads Ask)
 
-- 내 기기에서 읽고 고치는 문서·전자책·미디어
+- 읽고 듣고 쓰고 생각하는 문서·전자책·미디어
 + 문서를 읽다가 클로드에게 바로 물어보는 뷰어
 
 - 뷰어입니다. 휴대폰과 PC의 브라우저에서 작동합니다
-+ 뷰어 모아킷에 **묻기**를 더한 앱입니다. 클로드 앱이나 claude.ai에서 링크로 엽니다
++ 뷰어 모아글방에 **묻기**를 더한 앱입니다. 클로드 앱이나 claude.ai에서 링크로 엽니다
 
 - - 파일은 이용자의 기기 안에서만 처리되며 어디로도 전송되지 않습니다. 다만 **소리로 읽기**에서 인터넷 음성을 직접 고르면 읽는 문장이 그 음성을 제공하는 회사로 전송됩니다.
 - - 앱을 쓰는 동안 글꼴과 부품을 바깥에서 받습니다. 이때 접속 기록이 남을 수 있습니다. 끝의 **바깥에서 받는 파일**에 적었습니다.
@@ -227,13 +227,13 @@
 + - **지난 폴더**: 같은 폴더를 다시 고르면 듣던 곡부터 이어집니다.
 
 - - **보관(문서)**: 문서를 보다가 메뉴의 **앱에 보관**을 누르면 사본을 브라우저 안에 저장합니다. 다음부터는 첫 화면의 **보관한 문서**에서 눌러 보던 자리로 바로 엽니다. 여러 개를 보관할 수 있고 **지우기**로 지웁니다. 원본을 고쳐도 보관한 사본은 바뀌지 않습니다.
-- - **공유로 열기(안드로이드, 설치한 경우)**: 카카오톡이나 파일 앱에서 **공유**를 누르고 "모아킷"을 고릅니다.
+- - **공유로 열기(안드로이드, 설치한 경우)**: 카카오톡이나 파일 앱에서 **공유**를 누르고 "모아글방"을 고릅니다.
 + - **보관(문서)**: 문서를 보다가 메뉴의 **앱에 보관**을 누르면 사본을 브라우저 안에 저장합니다. 다음부터는 첫 화면의 **보관한 문서**에서 눌러 보던 자리로 바로 엽니다. 여러 개를 보관할 수 있고 **지우기**로 지웁니다. 원본을 고쳐도 보관한 사본은 바뀌지 않습니다.
 
 - - **사용법**: 첫 화면에서 이 설명서를 엽니다.
-- - **뒤로 가기**: 폰의 뒤로 가기를 누르면 앱이 닫히지 않고 한 단계씩 돌아갑니다. 예: 흐르는 글 → 오디오 → 첫 화면. 첫 화면에서 한 번 더 누르면 앱이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아킷이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
+- - **뒤로 가기**: 폰의 뒤로 가기를 누르면 앱이 닫히지 않고 한 단계씩 돌아갑니다. 예: 흐르는 글 → 오디오 → 첫 화면. 첫 화면에서 한 번 더 누르면 앱이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아글방이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
 + - **사용법**: 첫 화면에서 이 설명서를 엽니다.
-+ - **뒤로 가기**: 폰의 뒤로 가기를 누르면 한 단계씩 돌아갑니다. 예: 묻기 → 문서 → 첫 화면. 첫 화면에서 한 번 더 누르면 이 화면이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아킷이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
++ - **뒤로 가기**: 폰의 뒤로 가기를 누르면 한 단계씩 돌아갑니다. 예: 묻기 → 문서 → 첫 화면. 첫 화면에서 한 번 더 누르면 이 화면이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아글방이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
 
 - - 파일을 연 뒤 메뉴의 **자료 목록**을 누르면 목록을 접고 폅니다.
 + - 파일을 연 뒤 메뉴의 **자료 목록**을 누르면 목록을 접고 폅니다.
@@ -265,7 +265,7 @@
 - **1단계: 텍스트 추출** (설치한 앱에서만 됩니다)
 + **1단계: 텍스트 추출**
 + 
-+ 이 앱에서는 받아쓰기가 되지 않습니다. 아래 순서로 모아킷 설치형(tvam260-maker.github.io/MoaKit)에서 받아쓴 뒤 **자료 옮기기**로 가져오거나, **자막 파일 붙이기**로 자막을 붙이십시오. 소리 파일은 이 앱에서 다시 열어야 하며, 이름을 바꾸면 같은 파일로 알아보지 못합니다.
++ 이 앱에서는 받아쓰기가 되지 않습니다. 아래 순서로 모아글방 설치형(tvam260-maker.github.io/MoaKit)에서 받아쓴 뒤 **자료 옮기기**로 가져오거나, **자막 파일 붙이기**로 자막을 붙이십시오. 소리 파일은 이 앱에서 다시 열어야 하며, 이름을 바꾸면 같은 파일로 알아보지 못합니다.
 
 - 소리와 글은 기기 밖으로 나가지 않습니다
 + 소리는 기기 밖으로 나가지 않으며, 글은 **보내기**를 누를 때만 고른 만큼 전송됩니다
@@ -279,12 +279,12 @@
 - **원본** 화면의 모양대로 나오며 글자를 검색할 수 있습니다. 글꼴과 쪽이 나뉘는 자리는 한글·Word와 다를 수 있습니다. 한 쪽에 다 들어가지 않는 부분은 다음 쪽으로 이어집니다. claude.ai 링크에서는 인쇄가 막혀 있어 이 단추가 나오지 않습니다.
 - 
 - 제출하거나 인쇄하기 전에 원본과 나란히 놓고 확인하십시오.
-+ 이 앱에서는 인쇄가 막혀 있어 할 수 없습니다. 모아킷 설치형을 쓰십시오.
++ 이 앱에서는 인쇄가 막혀 있어 할 수 없습니다. 모아글방 설치형을 쓰십시오.
 
-- 번역문이 없으면 이 앱에서는 번역할 수 없습니다. 클로드로 번역하고 구문 분석과 해설을 받는 기능은 따로 만든 [모아킷 문답](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i)에 있습니다. 클로드 무료 회원이면 쓸 수 있습니다.
+- 번역문이 없으면 이 앱에서는 번역할 수 없습니다. 클로드로 번역하고 구문 분석과 해설을 받는 기능은 따로 만든 [모아글방 문답](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i)에 있습니다. 클로드 무료 회원이면 쓸 수 있습니다.
 + ### 클로드로 번역과 구문 분석
 
-- 1. claude.ai에 가입하거나 로그인하고 모아킷 문답을 엽니다.
+- 1. claude.ai에 가입하거나 로그인하고 모아글방 문답을 엽니다.
 - 2. 맨 위의 앱 제목을 누르고 **복제(Duplicate)**를 고릅니다. 처음 한 번만 하면 됩니다.
 - 3. 자기 계정에 생긴 복제본에서 씁니다. 본인의 클로드 사용 한도를 쓰며, 무료 회원은 한도가 작습니다.
 + 번역문이 없을 때 클로드가 초벌로 번역합니다. 공개 링크로 연 화면에서는 되지 않으니 앱을 자기 계정으로 복제해 쓰십시오.
@@ -313,10 +313,10 @@
 + 브라우저의 쿠키
 
 - 폰을 바꾸거나 앱의 주소가 바뀔
-+ 모아킷의 자료를 이 앱으로 가져오거나 폰을 바꿀
++ 모아글방의 자료를 이 앱으로 가져오거나 폰을 바꿀
 
-- 새 폰이나 새 주소의 모아킷에서
-+ 이 앱(또는 새 폰의 모아킷)에서
+- 새 폰이나 새 주소의 모아글방에서
++ 이 앱(또는 새 폰의 모아글방)에서
 
 - ·동영상은 표시해야 담습니다.
 + ·동영상은 표시해야 담습니다. 문답은 담지 않습니다.
@@ -339,14 +339,14 @@
 + 
 + You may, however, duplicate this app to your own Claude account for your own use.
 
-- # MoaKit
-+ # MoaKit Ask
+- # MoaReads
++ # MoaReads Ask
 
 - Read & edit docs, e-books & media on your device
 + A viewer where you can ask Claude about what you are reading
 
-- MoaKit opens P
-+ MoaKit Ask opens P
+- MoaReads opens P
++ MoaReads Ask opens P
 
 - It runs in the browser on phones and computers.
 + Open it from its link in the Claude app or on claude.ai.
@@ -370,7 +370,7 @@
 +  shows the list. While **Ask** is open, the list stays only if the window is very wide (about 1400 pixels or more). Listing or opening files sends nothing.
 
 - - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
-- - **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
+- - **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaReads sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
 + - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
 
 - The button does not appear inside other apps such as KakaoTalk
@@ -381,7 +381,7 @@
 + - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
 
 - turns speech into text, in the installed version only.
-+ shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaKit (tvam260-maker.github.io/MoaKit), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
++ shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaReads (tvam260-maker.github.io/MoaKit), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
 
 - This app does not translate. Translation, syntax analysis and explanat⋯es your own Claude limits, which are small on the free plan.
 + **Translate with Claude.** If you have no translation, choose the original and its pages, or paste the text (about 5 book pages at a time), pick a language and press **Translate with Claude**. About 10 key terms and an analysis of about 5 hard sentences are optional; turn them off to finish sooner. For one paragraph, use **⋯**, then **Analyse syntax (Claude)**. For a word or passage, select it in the original or the translation and press **Analyse syntax**, **Explain** or **Ask** at the bottom; a selection in the translation is explained together with the original it renders. The result is added under the paragraph, and that paragraph and its translation are sent to Claude (**Ask** also sends your question and the original of the paragraphs around it). **Copy to ask elsewhere** puts the source, the passage and the answer together so another AI or person can check it. It does not work on a public link: make your own copy of the app first. It uses your Claude limits. Treat the results as a draft and check them against the original.
@@ -408,6 +408,6 @@
 
 @ README.md
 - **저장 보호**: 저장한 자료가 있으면
-+ 모아킷과 저장 공간이 다릅니다. 모아킷에 보관한 문서는 아래의 **자료 옮기기**로 가져오십시오.
++ 모아글방과 저장 공간이 다릅니다. 모아글방에 보관한 문서는 아래의 **자료 옮기기**로 가져오십시오.
 + 
 + **저장 보호**: 저장한 자료가 있으면

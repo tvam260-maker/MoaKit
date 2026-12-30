@@ -37,7 +37,7 @@ window.WMemo=(()=>{
   const clean=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,'');
 
   // marks: [{q, pre, post, at, memo, id}] → {blob, put: 넣은 표시, memos: 넣은 메모, lost: 자리를 찾지 못한 표시}
-  async function make(bytes,marks,author='MoaKit'){
+  async function make(bytes,marks,author='MoaReads'){
     const z=await JSZip.loadAsync(bytes),path=Object.keys(z.files).find(n=>/^word\/document\d*\.xml$/.test(n));if(!path)throw Error('no document');
     const doc=await read(z,path),W=doc.documentElement.namespaceURI,pre=doc.documentElement.prefix||'w',mk=(d,n,a={})=>{const e=d.createElementNS(W,pre+':'+n);for(const k in a)e.setAttributeNS(W,pre+':'+k,a[k]);return e};
     const{s,U}=letters(doc,W),hit=[],lost=[];for(const m of marks){const f=find(s,m);f?hit.push({m,...f}):lost.push(m)}

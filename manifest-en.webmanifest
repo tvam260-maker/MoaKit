@@ -1,7 +1,7 @@
 {
  "id": "./",
- "name": "MoaKit",
- "short_name": "MoaKit",
+ "name": "MoaReads",
+ "short_name": "MoaReads",
  "description": "Read & edit docs, e-books & media on your device. Unofficial preview.",
  "lang": "en",
  "start_url": "./",

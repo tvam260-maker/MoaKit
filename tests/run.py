@@ -399,7 +399,7 @@ async def 완성도와_책임의_한계를_알린다(a):
         p=await a.new(loc=loc);await p.goto(U);await p.wait_for_function('window.moaShelf');await p.wait_for_timeout(500)
         assert await p.locator('h1 .beta').is_visible(),f'{loc} 이름 옆의 표시가 보이지 않는다';eq(await p.inner_text('h1 .beta'),b);assert l in await p.evaluate("document.querySelector('#adlg .legal').textContent"),f'{loc} 책임의 한계가 없다'
         t=await p.evaluate("document.querySelector('h1').textContent+document.querySelector('#adlg').textContent");assert no not in t,f'{loc} 다른 판의 이름 {no}이(가) 섞였다'
-        if ED=='kit':t=await p.inner_text('#newer');assert('공개판'not in t and'모아킷 프리뷰(설치형)'in t)if loc=='ko-KR'else'MoaKit Preview (installable)'in t,'다른 판을 정식판처럼 부른다: '+t
+        if ED=='kit':t=await p.inner_text('#newer');assert('공개판'not in t and'모아글방 프리뷰(설치형)'in t)if loc=='ko-KR'else'MoaReads Preview (installable)'in t,'다른 판을 정식판처럼 부른다: '+t
         if not ED:t=await p.inner_text('#stage');assert re.match(re.escape(v)+r'\d+\.\d+ · \d{4}-\d\d-\d\d',t),t
 @test
 async def 녹음하기_전에_지킬_것을_알린다(a):
@@ -941,6 +941,7 @@ async def 고지와_라이선스와_접속_기록을_알린다(a):
     new=host-set(WHO)-OWN;assert not new,f'안내에 없는 바깥 주소: {new}'
     for loc in('ko-KR','en-US'):
         p=await a.new(loc);await p.click('#about');t=await p.inner_text('#adlg');assert HANCOM in t,loc
+        w=('Planned and developed by Jeidong Ryu (류제동)','Formerly MoaKit')if loc=='en-US'else('기획·개발: 류제동(Jeidong Ryu)','옛 이름은 모아킷');m=await p.inner_text('#maker');assert all(x in m for x in w),loc+' 만든 이 '+m;assert(('Contact: 'if loc=='en-US'else'문의: ')+'moareads.help@gmail.com')in m,loc+' 문의 '+m;h=await p.inner_text('#empty');assert '류제동'not in h and'Jeidong'not in h,loc+' 첫 화면에 성함이 있다'
         for x in['Google','jsDelivr']+(['Claude'if loc=='en-US'else'클로드']if ED else['GitHub','Hugging Face']):assert x in t,f'{loc} 접속 안내에 {x}가 없다'
         assert('접속 기록'in t)or('access records'in t),loc
         if ED:assert'Hugging Face'not in t and'GitHub'not in t,loc+' 이 판이 쓰지 않는 곳을 적었다'
@@ -948,7 +949,7 @@ async def 고지와_라이선스와_접속_기록을_알린다(a):
 async def 처음_화면에서_유의사항을_알린다(a):
     for l,(keep,voice,priv,wrong)in{'ko-KR':('사이트 데이터를 지우거나','인터넷 음성','비공개 문서는 보내지 마십시오','AI의 답은 틀릴 수 있습니다'),'en-US':('clear site data','online voice','private documents','can be wrong')}.items():
         p=await a.new(l);h=await p.evaluate("[...document.querySelectorAll('#empty>p')].filter(x=>x.offsetParent).map(x=>x.innerText).join('\\n')");assert('원본은 따로'in h or'keep your originals'in h)and HANCOM in h,l+' 첫 화면 '+h;assert ED or await p.evaluate('main.scrollHeight<=main.clientHeight'),l+' 첫 화면이 한 화면에 들어가지 않는다';await p.click('#about');await p.wait_for_selector('#adlg[open]');t=await p.inner_text('#adlg');await p.click('#adx');assert keep in t,l+' 자료 유실';assert voice in t,l+' 음성 전송'
-        eq(('자기 계정으로 복제해야'in t)or('copy MoaKit to their own account'in t),bool(ED),l+' 링크로 받은 사람의 내보내기')
+        eq(('자기 계정으로 복제해야'in t)or('copy MoaReads to their own account'in t),bool(ED),l+' 링크로 받은 사람의 내보내기')
         if l=='en-US':import re as r_;assert not r_.search('보관한|인터넷 음성|클로드 음성',t),'번역 빠짐'
         if ED=='ask':
             await a.open(p,('q.md',MD));await p.click('#askb');await p.wait_for_timeout(400);x=p.locator('#askw');assert await x.is_visible();t=await x.inner_text();assert priv in t and wrong in t,l+' 묻기 '+t
@@ -966,12 +967,12 @@ async def 사용법이_그림_설명서를_연다(a):
       return[im.length>40,bad,[...document.querySelectorAll('a[href^="#"]')].filter(x=>!document.getElementById(x.hash.slice(1))).map(x=>x.hash),document.documentElement.scrollWidth<=innerWidth]}""");eq(r,[True,[],[],True])
     eq(await p.evaluate("(()=>{const c=document.body.cloneNode(true);c.querySelectorAll('code,script,style').forEach(x=>x.remove());return[/[`*]|\\[\\[/.test(c.textContent),[...document.querySelectorAll('code')].some(x=>!x.textContent||x.children.length)]})()"),[False,False],'꾸밈 기호가 글에 남았다')
     await p.click('#bar a:has-text("글 설명서")');await p.wait_for_function("window.moa&&moa.state().key",timeout=20000);eq(await p.evaluate('[moa.state().name,location.search]'),['사용법.md','']);await p.wait_for_function(R_);await p.click('#home');await p.click('#help');await p.wait_for_url('**/guide.html');await p.click('#bar a >> nth=0');await p.wait_for_function('window.moaGuard');assert await p.is_visible('#empty');eq(p.context.err,[])
-    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.goto(U+'guide.html');eq(await p.title(),'모아킷 그림 설명서');N=await p.evaluate("[...document.images].map(i=>i.src)")
+    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.goto(U+'guide.html');eq(await p.title(),'모아글방 그림 설명서');N=await p.evaluate("[...document.images].map(i=>i.src)")
     for _ in range(60):
         if await p.evaluate("async l=>{const c=await caches.open('later');for(const u of l)if(u.includes('guide/')&&!await c.match(u))return false;return true}",N):break
         await p.wait_for_timeout(300)
     else:raise AssertionError('그림을 보관하지 않았다')
-    await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아킷 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
+    await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아글방 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
 @test
 async def 압축하지_않은_묶음을_PDF로_보지_않는다(a):
     # 압축하지 않고 묶으면 첫 파일의 "%PDF-"가 앞쪽에 그대로 보인다

@@ -27,7 +27,7 @@ if(!inWide&&A&&$('move')&&$('vdlg')){
   $('move').addEventListener('click',state);
 
   /* ---------- 내보낸 때를 기억한다: 받기나 공유가 끝난 뒤에만 적는다(취소하면 적지 않는다) ---------- */
-  let made=false;$('vout').addEventListener('click',()=>made=true);addEventListener('moasaved',e=>{if(made&&/^(모아킷_자료_|MoaKit)/i.test(e.detail)){made=false;set('bkt',Date.now());$('gnote')?.remove()}});
+  let made=false;$('vout').addEventListener('click',()=>made=true);addEventListener('moasaved',e=>{if(made&&/^(모아글방_자료_|MoaReads|모아킷_자료_|MoaKit)/i.test(e.detail)){made=false;set('bkt',Date.now());$('gnote')?.remove()}});
 
   /* ---------- 첫 화면 알림: 자료가 있고 30일 넘게 내보내지 않았을 때 ---------- */
   async function remind(){

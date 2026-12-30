@@ -1,5 +1,5 @@
 // 질문 복사: 고른 범위의 글자와 질문을 묶어 복사하거나 다른 앱에 넘긴다. 다른 AI의 대화창에 붙여 넣기 위한 것이다.
-// 이 파일은 아무 데도 전송하지 않는다. 문서는 app.js가 내놓는 window.moa로만 읽는다. 두 언어를 함께 담으며, 모아킷 문답의 ask.js와 내용을 나눈다.
+// 이 파일은 아무 데도 전송하지 않는다. 문서는 app.js가 내놓는 window.moa로만 읽는다. 두 언어를 함께 담으며, 모아글방 문답의 ask.js와 내용을 나눈다.
 const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,A=window.moa,inWide=(()=>{try{return window.frameElement?.id==='wide'}catch{return false}})();
 const el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!==undefined)e.textContent=t;return e};
 const f0=n=>n.toLocaleString(en?'en-US':'ko-KR'),size=s=>new TextEncoder().encode(s).length;
@@ -93,7 +93,7 @@ function labels(st,snd){
 }
 function notice(t){
   const n=$('qcn');ready();if(t)return void(n.textContent=t);if(!ctx)return;const c=f0(chars(ctx.units));
-  n.textContent=T(`${ctx.label}의 글자 ${c}자와 파일 이름, 질문을 담습니다. 모아킷은 전송하지 않지만, 붙여 넣어 보내면 그 AI로 전송됩니다.`,`Includes the text of ${ctx.label} (${c} characters), the file name and your question. MoaKit sends nothing, but what you paste and send goes to that AI.`)
+  n.textContent=T(`${ctx.label}의 글자 ${c}자와 파일 이름, 질문을 담습니다. 모아글방은 전송하지 않지만, 붙여 넣어 보내면 그 AI로 전송됩니다.`,`Includes the text of ${ctx.label} (${c} characters), the file name and your question. MoaReads sends nothing, but what you paste and send goes to that AI.`)
     +(ctx.peek?` “${ctx.peek.slice(0,40)}${ctx.peek.length>40?'…':''}”`:'')+(ctx.long?T(' 길어서 나누었습니다.',' The text is long, so it is split.'):'')+(ctx.cut?T(' 길어서 앞부분만 들어갑니다.',' It is too long, so only the first part is included.'):'')
     +(ctx.wait?T(` 표와 낫표를 되살리는 중입니다${ctx.wait[1]>1?`(${ctx.wait[0]}/${ctx.wait[1]})`:''}. 기다리지 않아도 됩니다.`,` Rebuilding tables and quotation marks${ctx.wait[1]>1?` (${ctx.wait[0]}/${ctx.wait[1]})`:''}. You do not have to wait.`):'')+(ctx.empty?T(` 글자가 없는 ${ctx.empty}쪽은 빠집니다.`,` ${ctx.empty} pages without text are left out.`):'');
 }

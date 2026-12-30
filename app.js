@@ -776,7 +776,7 @@ async function makeFile(){
   if(n&&x==='md')return new File([E.n.text],name,{type:'text/markdown'});const b=n?await Edit.fromMd(E.n.text):await Edit.save(E.d);return new File([b],name,{type:b.type});
 }
 const lockSave=on=>{for(const i of['fkeep','fdown','fshare'])$(i).disabled=on};
-async function act(f){lockSave(true);try{await f(await makeFile())}catch(e){console.error(e);if(e?.name!=='AbortError'&&e?.code!=='declined')$('fmsg').textContent=e?.code==='too_large'?'파일이 200MB보다 커서 이 앱에서는 저장할 수 없습니다. 더 짧게 자르거나 설치형을 쓰세요.':e?.code==='host_unavailable'||e?.code==='unavailable'?'이 화면에서는 폰에 저장할 수 없습니다. "앱에 보관"을 쓰거나, 모아킷을 Chrome에서 여세요.':sv?.only?'저장하지 못했습니다. 다시 시도하세요.':'저장하지 못했습니다. 다시 시도하거나 "앱에 보관"을 쓰세요.'}lockSave(false)}
+async function act(f){lockSave(true);try{await f(await makeFile())}catch(e){console.error(e);if(e?.name!=='AbortError'&&e?.code!=='declined')$('fmsg').textContent=e?.code==='too_large'?'파일이 200MB보다 커서 이 앱에서는 저장할 수 없습니다. 더 짧게 자르거나 설치형을 쓰세요.':e?.code==='host_unavailable'||e?.code==='unavailable'?'이 화면에서는 폰에 저장할 수 없습니다. "앱에 보관"을 쓰거나, 모아글방을 Chrome에서 여세요.':sv?.only?'저장하지 못했습니다. 다시 시도하세요.':'저장하지 못했습니다. 다시 시도하거나 "앱에 보관"을 쓰세요.'}lockSave(false)}
 const doneEd=()=>{if(!sv&&E?.kind==='doc')putDraft(E.id,null).catch(()=>{})};
 $('fdown').addEventListener('click',()=>act(async f=>{
   if(await phone()==='claude'){const d=await window.claude.use('downloads');await d.save({filename:/\.hwpx$/.test(f.name)?f.name+'.zip':f.name,data:f})}
@@ -924,7 +924,7 @@ $('vswap').addEventListener('click',async()=>{const S=swap;swap=[];$('vswap').hi
 $('vout').addEventListener('click',async()=>{
   if(mvBusy)return;mvLock(true);mvSay('내보낼 준비를 하는 중…');
   try{
-    const p=await phone();if(!p)throw new Fail('이 화면에서는 파일로 저장할 수 없습니다. 모아킷을 Chrome(아이폰은 Safari)에서 열어 내보내세요.');
+    const p=await phone();if(!p)throw new Fail('이 화면에서는 파일로 저장할 수 없습니다. 모아글방을 Chrome(아이폰은 Safari)에서 열어 내보내세요.');
     await script(at('move.js'));const D1=$('vdoc').checked?await idb('docs')||[]:[],T1=$('vmed').checked?await idb('tunes')||[]:[];
     if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail('클로드 앱은 200MB까지만 저장합니다. 오디오·동영상을 빼거나, 큰 문서의 보관을 지운 뒤 내보내세요.');
     const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,drafts:await allDrafts(),docs:[],tunes:[],texts:await asrAll()};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
@@ -933,7 +933,7 @@ $('vout').addEventListener('click',async()=>{
     {const w=await window.moaPair?.dump().catch(e=>(console.error(e),null));if(w?.list.length){o.pairs=w.list;files.push(...w.files)}}
     const z=await Move.pack([['moakit.json',new Blob([JSON.stringify(o)],{type:'application/json'})],...files],x=>mvSay(`내보낼 파일을 만드는 중… ${Math.round(x*100)}%`)),t=new Date(),n2=x=>String(x).padStart(2,'0');
     mvSay('');mvLock(false);$('vdlg').close();
-    await offer({blob:z,ext:'zip',only:true},`모아킷_자료_${t.getFullYear()}-${n2(t.getMonth()+1)}-${n2(t.getDate())}`,`${mb(z.size)}입니다. 저장한 뒤 새 폰이나 다른 주소의 모아킷에서 "자료 옮기기" → "가져오기"로 고르세요.${lost?` 사본이 지워진 보관 ${lost}개는 뺐습니다.`:''}`);return;
+    await offer({blob:z,ext:'zip',only:true},`모아글방_자료_${t.getFullYear()}-${n2(t.getMonth()+1)}-${n2(t.getDate())}`,`${mb(z.size)}입니다. 저장한 뒤 새 폰이나 다른 주소의 모아글방에서 "자료 옮기기" → "가져오기"로 고르세요.${lost?` 사본이 지워진 보관 ${lost}개는 뺐습니다.`:''}`);return;
   }catch(e){console.error(e);mvSay(e instanceof Fail||typeof Move!=='undefined'&&e instanceof Move.MoveError?e.message:'내보내지 못했습니다. 다시 시도하세요.')}
   mvLock(false);
 });
@@ -1067,7 +1067,7 @@ async function openLzh(buf){await script(at('lzh.js'));try{return{box:Lzh.parse(
 async function openZip(buf,plain){
   await script(at('lib/jszip.min.js'));
   const zip=await JSZip.loadAsync(buf,{decodeFileName:window.moaZip?.name}).catch(e=>{throw/encrypt/i.test(e?.message)?new Fail('암호가 걸린 압축파일입니다. 파일 앱에서 압축을 푼 뒤 여세요.'):e}),has=r=>Object.keys(zip.files).some(n=>r.test(n));
-  if(has(/^moakit\.json$/))throw new Fail('모아킷에서 내보낸 자료 파일입니다. 첫 화면의 "자료 옮기기"에서 "가져오기"로 여세요.');
+  if(has(/^moakit\.json$/))throw new Fail('모아글방에서 내보낸 자료 파일입니다. 첫 화면의 "자료 옮기기"에서 "가져오기"로 여세요.');
   if(has(/^Contents\/section\d+\.xml$/i))return openHwp(buf);
   if(has(/^META-INF\/container\.xml$/i)||has(/\.opf$/i))return openBook(await Epub.parse(zip));
   if(has(/^ppt\/presentation\.xml$/)){const deck=await Ppt.parse(zip),m=await props(zip);m.pages=0;return{kind:'pptx',deck,meta:m,pages:await Ppt.pages(deck)}}

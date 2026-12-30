@@ -735,7 +735,7 @@ async function makeFile(){
   if(n&&x==='md')return new File([E.n.text],name,{type:'text/markdown'});const b=n?await Edit.fromMd(E.n.text):await Edit.save(E.d);return new File([b],name,{type:b.type});
 }
 const lockSave=on=>{for(const i of['fkeep','fdown','fshare'])$(i).disabled=on};
-async function act(f){lockSave(true);try{await f(await makeFile())}catch(e){console.error(e);if(e?.name!=='AbortError'&&e?.code!=='declined')$('fmsg').textContent=e?.code==='too_large'?"The file is over 200 MB and cannot be saved in this app. Cut a shorter part or use the installed version.":e?.code==='host_unavailable'||e?.code==='unavailable'?"This view cannot save to your phone. Use \"Keep in app\", or open MoaKit in Chrome.":sv?.only?"Could not save. Try again.":"It could not be saved. Try again or use \"Keep in app\"."}lockSave(false)}
+async function act(f){lockSave(true);try{await f(await makeFile())}catch(e){console.error(e);if(e?.name!=='AbortError'&&e?.code!=='declined')$('fmsg').textContent=e?.code==='too_large'?"The file is over 200 MB and cannot be saved in this app. Cut a shorter part or use the installed version.":e?.code==='host_unavailable'||e?.code==='unavailable'?"This view cannot save to your phone. Use \"Keep in app\", or open MoaReads in Chrome.":sv?.only?"Could not save. Try again.":"It could not be saved. Try again or use \"Keep in app\"."}lockSave(false)}
 const doneEd=()=>{if(!sv&&E?.kind==='doc')putDraft(E.id,null).catch(()=>{})};
 $('fdown').addEventListener('click',()=>act(async f=>{
   if(await phone()==='claude'){const d=await window.claude.use('downloads');await d.save({filename:/\.hwpx$/.test(f.name)?f.name+'.zip':f.name,data:f})}
@@ -876,7 +876,7 @@ $('vswap').addEventListener('click',async()=>{const S=swap;swap=[];$('vswap').hi
 $('vout').addEventListener('click',async()=>{
   if(mvBusy)return;mvLock(true);mvSay("Getting ready to export…");
   try{
-    const p=await phone();if(!p)throw new Fail("Files cannot be saved from this screen. Open MoaKit in Chrome (Safari on iPhone) and export there.");
+    const p=await phone();if(!p)throw new Fail("Files cannot be saved from this screen. Open MoaReads in Chrome (Safari on iPhone) and export there.");
     await script(at('en/move.js'));const D1=$('vdoc').checked?await idb('docs')||[]:[],T1=$('vmed').checked?await idb('tunes')||[]:[];
     if(p==='claude'&&[...D1,...T1].reduce((a,x)=>a+x.size,0)>19e7)throw new Fail("The Claude app saves up to 200 MB. Leave out audio and video, or remove large kept documents, then export.");
     const files=[],o={app:'moakit',v:1,made:new Date().toISOString(),marks:lsMarks(),pos:posAll(),dirs:dirs(),set:{},notes:await idb('notes')||[],draft:await idb('draft')||null,drafts:await allDrafts(),docs:[],tunes:[],texts:await asrAll()};let lost=0;for(const k of SETS){const v=store.get(k);if(v!==null)o.set[k]=v}
@@ -885,7 +885,7 @@ $('vout').addEventListener('click',async()=>{
     {const w=await window.moaPair?.dump().catch(e=>(console.error(e),null));if(w?.list.length){o.pairs=w.list;files.push(...w.files)}}
     const z=await Move.pack([['moakit.json',new Blob([JSON.stringify(o)],{type:'application/json'})],...files],x=>mvSay(`Making the export file… ${Math.round(x*100)}%`)),t=new Date(),n2=x=>String(x).padStart(2,'0');
     mvSay('');mvLock(false);$('vdlg').close();
-    await offer({blob:z,ext:'zip',only:true},`MoaKit_data_${t.getFullYear()}-${n2(t.getMonth()+1)}-${n2(t.getDate())}`,`The file is ${mb(z.size)}. Save it, then in MoaKit on the new phone or address press "Move my data" → "Import" and choose it.${lost?` Left out ${lost} kept items whose copy is gone.`:''}`);return;
+    await offer({blob:z,ext:'zip',only:true},`MoaReads_data_${t.getFullYear()}-${n2(t.getMonth()+1)}-${n2(t.getDate())}`,`The file is ${mb(z.size)}. Save it, then in MoaReads on the new phone or address press "Move my data" → "Import" and choose it.${lost?` Left out ${lost} kept items whose copy is gone.`:''}`);return;
   }catch(e){console.error(e);mvSay(e instanceof Fail||typeof Move!=='undefined'&&e instanceof Move.MoveError?e.message:"Could not export. Try again.")}
   mvLock(false);
 });
@@ -1019,7 +1019,7 @@ async function openLzh(buf){await script(at('lzh.js'));try{return{box:Lzh.parse(
 async function openZip(buf,plain){
   await script(at('lib/jszip.min.js'));
   const zip=await JSZip.loadAsync(buf,{decodeFileName:window.moaZip?.name}).catch(e=>{throw/encrypt/i.test(e?.message)?new Fail("This ZIP is password-protected. Extract it with a file app first."):e}),has=r=>Object.keys(zip.files).some(n=>r.test(n));
-  if(has(/^moakit\.json$/))throw new Fail("This is a data file exported from MoaKit. On the home screen, press \"Move my data\", then \"Import\".");
+  if(has(/^moakit\.json$/))throw new Fail("This is a data file exported from MoaReads. On the home screen, press \"Move my data\", then \"Import\".");
   if(has(/^Contents\/section\d+\.xml$/i))return openHwp(buf);
   if(has(/^META-INF\/container\.xml$/i)||has(/\.opf$/i))return openBook(await Epub.parse(zip));
   if(has(/^ppt\/presentation\.xml$/)){const deck=await Ppt.parse(zip),m=await props(zip);m.pages=0;return{kind:'pptx',deck,meta:m,pages:await Ppt.pages(deck)}}

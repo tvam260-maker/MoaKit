@@ -1,15 +1,17 @@
-# MoaKit
+# MoaReads
 
 Read & edit docs, e-books & media on your device
 
-MoaKit opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, HTML, pictures, video and audio in one app. It runs in the browser on phones and computers.
+MoaReads opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown, HTML, pictures, video and audio in one app. It runs in the browser on phones and computers.
 
 - Your files are processed only on your device and are never uploaded. The one exception is **Read aloud** with an online voice that you choose yourself: the sentences being read go to the company that provides the voice.
 - Fonts and some parts are downloaded from other companies while you use the app, and they may keep access records. See **Files downloaded from outside** at the end.
 - No sign-up, no login, no ads.
 - Once installed, it works without internet.
 
-> **본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.** (This product was developed with reference to Hancom's published Hangul document file (.hwp) format.)
+> **Developed with reference to Hancom's published Hangul document file (.hwp) format.** (본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.)
+
+Planned and developed by Jeidong Ryu (류제동). A personal project, not a project or service of any institution. Formerly MoaKit (모아킷). Contact: moareads.help@gmail.com
 > An unofficial preview, not affiliated with Hancom, Microsoft or Adobe. The screen may differ from the original, so check important content against it.
 
 ## Terms of use
@@ -50,7 +52,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Rotate** turns the page sideways. **Full screen** hides the menu: double-tap to bring it back. The Back button of your phone goes back one step at a time, down to the home screen.
 - **Search kept documents**: type a word in **Search kept documents** on the home screen (the left panel on a PC) to search the text of every document you kept. Click a result to go to it. The first search takes longer because each document is read once. Scans, password-protected PDFs and documents you have not kept cannot be searched. The text stays on this device and is deleted with the kept copy.
 - **Search** finds a word. **Copy text** copies the whole text. **Info** shows counts.
-- **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaKit sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
+- **Copy question** puts the text you choose and your question together, ready to paste into an AI chat such as Claude. MoaReads sends nothing, but what you paste and send goes to that AI service. For a transcript, use **Copy a question for AI** in the **Text** window.
 - **Highlight**: swipe sideways over the text. Use ↑ ↓ to go from one highlight to the next.
 - **Highlight notes**: tap a highlight, then **Note**, or use **Note** in the highlight **List**. Highlights with notes are underlined, and notes are included in **Copy list**.
 - **Save as Word comments**: in DOCX and Hangul documents, open the highlight **List** and press this to make a DOCX copy with highlights and your notes as Word comments. The original is unchanged. Hangul documents are converted to Word first, so the layout may differ. Highlights in text boxes, footnotes, headers and images are left out.
@@ -61,7 +63,7 @@ Swipe the menu row sideways to see all buttons. Buttons that do not apply to a f
 - **Home** at the top left returns to the first screen from a document, from **Read aloud** and from a comparison.
 - **Read aloud** speaks the text and shows it in large letters, starting from the first text visible on the screen. When you close it, the screen moves to where it stopped. To start from the beginning, scroll to the top first. Tap the text once to pause or continue, twice for the next sentence, and hold for the previous one. On a computer, use Space, ← and →. **Range** lets you tap the first and last sentence to read. **Settings** has speed, text size and voice, and **Screen off** makes the screen black while reading goes on. Scanned PDFs are recognized page by page and may be misread. The voices on your device are used first, and then nothing leaves the device. Voices marked "(online)" send the text to their provider. If a voice is missing, add it in the text-to-speech settings of your device and reopen the browser. Turning the screen off or switching apps can stop the reading: press **Resume** on the home screen. The button does not appear inside other apps such as KakaoTalk. In Chrome on Windows the Korean voice Heami can close the page, so it is not used by itself.
 
-MoaKit remembers where you were in each file.
+MoaReads remembers where you were in each file.
 
 ## 3. Edit and write
 
@@ -108,15 +110,15 @@ Files split from a password-protected PDF have no password. Digital signatures s
 
 It was tested between Korean and English, Classical Chinese, German and French. Other languages may pair poorly.
 
-This app does not translate. Translation, syntax analysis and explanations by Claude are in a separate app, [MoaKit Ask](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i). A free Claude account is enough: sign in to claude.ai, open the app, press its title at the top, choose **Duplicate**, and use your copy. It uses your own Claude limits, which are small on the free plan.
+This app does not translate. Translation, syntax analysis and explanations by Claude are in a separate app, [MoaReads Ask](https://claude.ai/artifact/RM8PzrdcRXHKSbzr161j8i). A free Claude account is enough: sign in to claude.ai, open the app, press its title at the top, choose **Duplicate**, and use your copy. It uses your own Claude limits, which are small on the free plan.
 
 ## 8. What is stored
 
 **Save to folder** (Chrome and Edge) saves the file you are viewing in a folder named **moa** on your device. The first time, choose a place and allow access; on Android go into a folder such as Documents and tap **Use this folder** (the top of the storage and the Download folder are blocked). After that it does not ask for a place, though Chrome may ask for permission again. A file with the same name is not overwritten: the new one becomes `name (2)`. Highlights and notes are not included. To change the place, open **Move my data** and press **Change the folder**. On iPhone, in Firefox and on claude.ai links, **Save as file** appears instead.
 
-**Keep in app** (**Keep** for audio and video) saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes, scanned text, comparisons and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file. MoaKit asks the browser not to delete this data by itself when space runs low. **Move my data** shows whether the browser agreed; installing the app usually turns this on. If you have not exported for 30 days, the home screen reminds you.
+**Keep in app** (**Keep** for audio and video) saves a copy inside the app so you can open it from the home screen of the app. Highlights, your place in each file, notes, scanned text, comparisons and unsaved edits also stay in this browser on this device. They are not shared with other devices or browsers. Clearing the browser's site data or removing the app deletes them all, so save important work as a file. MoaReads asks the browser not to delete this data by itself when space runs low. **Move my data** shows whether the browser agreed; installing the app usually turns this on. If you have not exported for 30 days, the home screen reminds you.
 
-**Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaKit on the new phone or address. Audio and video are included only if you tick them. Importing never deletes what is already there. If the same comparison was edited on both devices and the imported one is newer, it is added separately with "(imported)" in its name. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
+**Move my data** on the home screen puts all of this in one zip file. Press **Export**, save the file, then press **Import** in MoaReads on the new phone or address. Audio and video are included only if you tick them. Importing never deletes what is already there. If the same comparison was edited on both devices and the imported one is newer, it is added separately with "(imported)" in its name. The file has no password, so do not send it to others. In the Claude app the limit is 200 MB.
 
 ## 9. Install
 
@@ -129,7 +131,7 @@ Open the app once while online and wait for "Ready to use without internet."
 
 ## 10. Language
 
-MoaKit is in Korean if your device is set to Korean, and in English otherwise. Press **한국어** or **English** on the home screen to change it.
+MoaReads is in Korean if your device is set to Korean, and in English otherwise. Press **한국어** or **English** on the home screen to change it.
 
 ## 11. Open-source software
 
@@ -165,4 +167,4 @@ The LGPL parts (libheif, libde265, FFmpeg) are used unmodified and downloaded as
 | jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, text recognition and speech-to-text parts | When you first open or install the app, or first use the feature |
 | Hugging Face | Speech models | When you first use speech-to-text |
 
-Downloading means connecting to that company's server, so it may keep access records such as your IP address, the time and your browser type. The names and contents of the files you open are not part of these requests. The maker of MoaKit does not receive these records.
+Downloading means connecting to that company's server, so it may keep access records such as your IP address, the time and your browser type. The names and contents of the files you open are not part of these requests. The maker of MoaReads does not receive these records.

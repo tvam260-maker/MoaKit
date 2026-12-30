@@ -1,4 +1,4 @@
-// 번역 대조 화면(pair.html)을 모아킷 위에 연다. 보관한 문서와 찍은 글을 넘겨주고, "자료 옮기기"에 대조 작업을 싣는다. 두 언어를 함께 담는다
+// 번역 대조 화면(pair.html)을 모아글방 위에 연다. 보관한 문서와 찍은 글을 넘겨주고, "자료 옮기기"에 대조 작업을 싣는다. 두 언어를 함께 담는다
 const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,el=(n,c,t)=>{const e=document.createElement(n);if(c)e.className=c;if(t!=null)e.textContent=t;return e};
 const inWide=(()=>{try{return window.frameElement?.id==='wide'}catch{return false}})();
 if(!inWide&&window.moaShelf&&$('newnote')){

@@ -119,7 +119,7 @@ async function prepare(){
   const me=++seq,st=A.state(),au=snd(st);ctx=null;labels(st,au);$('askpart').hidden=true;ready();
   if(!st.kind)return;
   if(scope==='loop'||vis(st)&&scope!=='sel')return prepPic(me,st);
-  if(A.aud()&&!au)return notice(T('클로드는 소리를 직접 듣지 못합니다. 받아쓴 글이나 자막 파일이 있어야 물을 수 있습니다. 설치형 모아킷에서 받아쓴 뒤 자막 파일(SRT)로 저장하고, 여기서 ‘텍스트’를 눌러 붙이세요.','Claude cannot listen to sound. You can ask once there is a transcript. Make one in the installed MoaKit, save it as an SRT file, then attach it here from “Text”.'));
+  if(A.aud()&&!au)return notice(T('클로드는 소리를 직접 듣지 못합니다. 받아쓴 글이나 자막 파일이 있어야 물을 수 있습니다. 설치형 모아글방에서 받아쓴 뒤 자막 파일(SRT)로 저장하고, 여기서 ‘텍스트’를 눌러 붙이세요.','Claude cannot listen to sound. You can ask once there is a transcript. Make one in the installed MoaReads, save it as an SRT file, then attach it here from “Text”.'));
   if(scope==='sel'){
     if(!pick)return notice(st.text?T('본문을 길게 눌러 글자를 고르면 그 부분만 보냅니다. 아직 고른 부분이 없습니다.','Press and hold the text to select a part. Nothing is selected yet.'):T('이 문서에는 글자 정보가 없습니다. ‘글자 추출’로 읽은 뒤 ‘이 글자로 묻기’를 누르세요.','This file has no text. Use “Read text”, then press “Ask about this text”.'));
     const u=split([{n:pick.n,t:pick.t}]);ctx={units:u[0],label:pick.ocr?T('추출한 내용','Extracted text'):T('고른 부분','Selection')+(pick.n?` (${A.pn(pick.n)})`:''),ocr:pick.ocr,snd:au,cut:u.length>1,peek:pick.t.replace(/\s+/g,' ')};notice();if(st.kind==='pdf'&&pick.n&&!pick.ocr&&u.length===1)better(me,ctx,true);return;

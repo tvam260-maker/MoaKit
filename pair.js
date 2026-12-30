@@ -1,4 +1,4 @@
-// 번역 대조. 원문과 번역문을 문단별로 짝지어 나란히 보고, 고치고, 메모한다. 모아킷 안의 틀(pairbox.js)에서 열린다. 두 언어를 함께 담는다
+// 번역 대조. 원문과 번역문을 문단별로 짝지어 나란히 보고, 고치고, 메모한다. 모아글방 안의 틀(pairbox.js)에서 열린다. 두 언어를 함께 담는다
 import{readPdf,readDocx,readText,Fail,SCAN}from'./pair-read.js';
 import{align,pairNotes,cuts,fit,hints,langOf,SENT}from'./pair-align.js';
 import{terms as askTerms,translate,syntax,explain,answer,FATAL,why as aiWhy}from'./pair-ai.js';
@@ -46,7 +46,7 @@ async function read(f,alive){
   if(f.data)return f.data;const b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,5));
   if(String.fromCharCode(...h)==='%PDF-')return pdfText(b,alive);
   if(h[0]===0x50&&h[1]===0x4B&&/\.docx?m?$/i.test(f.name))return readDocx(b);
-  // 한글, 전자책, 마크다운 등은 모아킷이 읽은 글을 쓴다. 각주는 따로 나누지 않는다
+  // 한글, 전자책, 마크다운 등은 모아글방이 읽은 글을 쓴다. 각주는 따로 나누지 않는다
   if(HOST&&(h[0]===0xD0&&h[1]===0xCF||h[0]===0x50&&h[1]===0x4B||/\.(md|markdown|html?|xhtml)$/i.test(f.name))){const r=await HOST.moaShelf.text(f).catch(e=>{console.error(e);throw new Fail(e?.message==='cancel'?T('암호가 걸린 문서입니다.','This document is password-protected.'):T(`"${f.name}"을 읽지 못했습니다.`,`Could not read "${f.name}".`))});return{list:r.pages.flatMap(p=>p[2].filter(x=>!x[1]).map(x=>({t:x[0].replace(/\s+/g,' ').trim()}))).filter(x=>x.t),notes:[]}}
   if(h[0]===0x50&&h[1]===0x4B)return readDocx(b);if(h[0]===0xD0&&h[1]===0xCF)throw new Fail(T(`"${f.name}"은 한글이나 옛 Word 문서입니다. DOCX로 저장한 뒤 고르세요.`,`"${f.name}" is an HWP or old Word file. Save it as DOCX first.`));
   let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('euc-kr').decode(b)}return readText(t);
@@ -79,7 +79,7 @@ $('start').addEventListener('click',async()=>{
 let sample=null,ctl=null;
 // 공개 사이트처럼 클로드가 없는 곳에서는 칸을 두지 않고, 클로드 안에서는 처음부터 보이면서 연결 상태를 알려 준다
 const aiSay=t=>{$('aist').textContent=t||'';$('aist').hidden=!t},aiOpen=()=>{$('aigo').disabled=!sample||!(src||$('aitext').value.trim())};
-// 물을 때는 모아킷 본체의 창을 거친다. 답은 글자로만 받아 이 창에서 푼다
+// 물을 때는 모아글방 본체의 창을 거친다. 답은 글자로만 받아 이 창에서 푼다
 async function link(){
   const H=HOST?.moaPair;if(H?.ask){if(!await H.sampler())return null;const go=async(kind,t,o)=>{const on={text:o.onText};const stop=()=>on.stop?.();if(o.signal?.aborted)throw{code:'cancelled'};const p=H.ask(kind,t,{tier:o.tier,fresh:o.fresh},on);o.signal?.addEventListener('abort',stop);try{return JSON.parse(await p)}finally{o.signal?.removeEventListener('abort',stop)}};const f=(t,o={})=>go('text',t,o);f.json=(t,o={})=>go('json',t,o);return f}
   const x=await use('sample');if(!x)return null;const opt=o=>({signal:o.signal,modelTier:o.tier,...(o.fresh?{cache:false}:{}),...(o.onText?{onText:u=>o.onText(u.text)}:{})}),f=(t,o={})=>x(t,opt(o));f.json=(t,o={})=>x.json(t,opt(o));return f;
@@ -316,7 +316,7 @@ $('out').addEventListener('click',async()=>{
     if(!docx)throw new Fail(T('번역문 파일이 이 브라우저에 없습니다. 저장한 작업 파일을 열어 주세요.','The translation file is not in this browser. Open your saved work file.'));
     const A={};let all='';for(const id of P.ord){A[id]=all.length;all+=squeeze(P.S[id].t)}
     const marks=sorted().map(m0=>{const nt=m0.note&&P.notes.find(n=>n.id===m0.note),m=nt?{...m0,...near(nt)}:m0,t=P.S[m.seg].t,x=m.a!=null?t.slice(0,m.a):'',i=A[m.seg]+squeeze(x).length,q=squeeze(m.a!=null?t.slice(m.a,m.b):t),w=P.rows[memoRow(m0)],p=nt?nt.en?.p:w?.e.map(e=>P.S[e].p).find(v=>v!=null);return{id:m.id,q,pre:all.slice(Math.max(0,i-24),i),post:all.slice(i+q.length,i+q.length+24),at:i/(all.length||1),memo:(nt?T(`각주 ${nt.ko.n}: `,`Note ${nt.ko.n}: `):'')+m.t+(p!=null?T(`\n(원문 ${p}쪽)`,`\n(original p. ${p})`):''),plain:m.a==null||!!nt}});
-    const r=await WMemo.make(await docx.arrayBuffer(),marks,T('모아킷 번역 대조','MoaKit Compare'));if(!r.memos)throw new Fail(T('번역문에서 메모의 자리를 찾지 못했습니다.','The places for the notes were not found in the translation.'));
+    const r=await WMemo.make(await docx.arrayBuffer(),marks,T('모아글방 번역 대조','MoaReads Compare'));if(!r.memos)throw new Fail(T('번역문에서 메모의 자리를 찾지 못했습니다.','The places for the notes were not found in the translation.'));
     await give(file(P.name)+T('_대조메모.docx','_notes.docx'),r.blob);toast(T(`메모 ${r.memos}개를 넣었습니다.${r.lost.length?` ${r.lost.length}개는 자리를 찾지 못해 넣지 못했습니다.`:''}`,`${r.memos} notes added.${r.lost.length?` ${r.lost.length} could not be placed.`:''}`));
   }catch(e){if(!(e instanceof Fail))console.error(e);toast(e instanceof Fail?e.message:T('저장하지 않았습니다.','Not saved.'))}finally{b.disabled=!!P?.docx&&!P.memos.length;b.textContent=n}
 });
@@ -333,7 +333,7 @@ async function twoCol(){
   put('[Content_Types].xml',`<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${CT}wordprocessingml.document.main+xml"/>${parts.map(k=>`<Override PartName="/word/${k}.xml" ContentType="${CT}wordprocessingml.${k}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="${CT}extended-properties+xml"/></Types>`);
   put('_rels/.rels',`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OR}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${PK}relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${OR}/extended-properties" Target="docProps/app.xml"/></Relationships>`);
   put('docProps/app.xml','<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application><AppVersion>16.0000</AppVersion></Properties>');
-  put('docProps/core.xml',`<cp:coreProperties xmlns:cp="${PK}metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(P.name)}</dc:title><dc:creator>MoaKit</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
+  put('docProps/core.xml',`<cp:coreProperties xmlns:cp="${PK}metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(P.name)}</dc:title><dc:creator>MoaReads</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
   put('word/_rels/document.xml.rels',`<Relationships xmlns="${PK}relationships">${parts.map((k,i)=>`<Relationship Id="rId${i+1}" Type="${OR}/${k}" Target="${k}.xml"/>`).join('')}</Relationships>`);
   put('word/styles.xml',`<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${F}" w:eastAsia="${F}" w:hAnsi="${F}" w:cs="${F}"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US" w:eastAsia="ko-KR" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr>${B}</w:tblPr></w:style></w:styles>`);
   put('word/settings.xml',`<w:settings ${W}><w:zoom w:percent="100"/><w:defaultTabStop w:val="800"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
@@ -342,18 +342,18 @@ async function twoCol(){
   return z.generateAsync({type:'blob',mimeType:CT+'wordprocessingml.document',compression:'DEFLATE'});
 }
 const b64=async f=>{const u=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<u.length;i+=30000)s+=String.fromCharCode(...u.subarray(i,i+30000));return btoa(s)};
-// 소리로 읽기: 모아킷 본체의 낭독 화면(aloud.js)에 문단을 넘긴다. 보고 있는 문단부터 읽고, 닫으면 읽던 문단으로 온다
+// 소리로 읽기: 모아글방 본체의 낭독 화면(aloud.js)에 문단을 넘긴다. 보고 있는 문단부터 읽고, 닫으면 읽던 문단으로 온다
 $('loud').hidden=!HOST?.moaAloud;$('loud').addEventListener('click',()=>{const h=$('top').offsetHeight,r=[...document.querySelectorAll('.row')].find(x=>x.getBoundingClientRect().bottom>h+40);
   // 긴 문단이면 그 안에서 화면에 보이는 첫 글자부터
   const first=q=>{const N=[],w=document.createTreeWalker(q,NodeFilter.SHOW_TEXT);let n,L=0;while(n=w.nextNode())if(n.parentElement.closest('p')&&!n.parentElement.closest('button,rt,rp')){N.push([n,L]);L+=n.length}if(!L)return'';const box=i=>{const[x,o]=N.findLast(z=>z[1]<=i),g=document.createRange();g.setStart(x,i-o);g.setEnd(x,i-o+1);return g.getBoundingClientRect()};let a=0,b=L-1;while(a<b){const c=a+b>>1,k=box(c);if((k.top+k.bottom)/2>h+4)b=c;else a=c+1}return a&&a<L-1?N.map(x=>x[0].data).join('').slice(a,a+400):''};
   const top=r&&r.getBoundingClientRect().top<h?[...r.querySelectorAll('.tr,.src')].map(first).filter(Boolean):null;
   HOST.moaAloud.open({name:P.name,at:(+r?.dataset.i||0)+1,top,units:P.rows.map((w,i)=>({n:i+1,name:T(`${i+1}번째 문단`,`Passage ${i+1}`),parts:(solo()?['e']:['e','k']).filter(s=>w[s].length).map(s=>({k:s,lang:P.lang[s],t:w[s].map(x=>P.S[x].t).join('\n')}))})),onClose:n=>{if(n&&P&&n!==(+r?.dataset.i||0)+1)at(n-1)}})});
 $('top0').hidden=!HOST?.moaPair?.home;$('top0').addEventListener('click',()=>{$('back').click();HOST.moaPair.home()});
-$('keep').addEventListener('click',async()=>{try{await give(file(P.name)+T('_대조작업.json','_compare.json'),new Blob([JSON.stringify({app:'moa-pair',P,docx:docx?await b64(docx):null})],{type:'application/json'}));toast(T('작업 파일을 저장했습니다. 모아킷 번역 대조의 첫 화면에서 "저장한 작업 파일 열기"로 엽니다. 읽거나 나눌 글은 DOCX로 저장하세요.','Work file saved. Open it with “Open a saved work file” on the first compare screen. Use DOCX for reading or sharing.'),8000)}catch(e){console.error(e);toast(T('저장하지 않았습니다.','Not saved.'))}});
+$('keep').addEventListener('click',async()=>{try{await give(file(P.name)+T('_대조작업.json','_compare.json'),new Blob([JSON.stringify({app:'moa-pair',P,docx:docx?await b64(docx):null})],{type:'application/json'}));toast(T('작업 파일을 저장했습니다. 모아글방 번역 대조의 첫 화면에서 "저장한 작업 파일 열기"로 엽니다. 읽거나 나눌 글은 DOCX로 저장하세요.','Work file saved. Open it with “Open a saved work file” on the first compare screen. Use DOCX for reading or sharing.'),8000)}catch(e){console.error(e);toast(T('저장하지 않았습니다.','Not saved.'))}});
 $('fjson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('err').hidden=true;
   try{const j=JSON.parse(await f.text()),p=j.P;if(j.app!=='moa-pair'||!p?.S||!Array.isArray(p.rows)||!Array.isArray(p.memos)||!Array.isArray(p.ord)||!Array.isArray(p.eord)||!p.off)throw Error('form');P=p;P.id=uid();P.at=Date.now();P.terms??=[];P.lang??={e:'en',k:'ko'};docx=j.docx?new Blob([Uint8Array.from(atob(j.docx),c=>c.charCodeAt(0))]):null;P.docx=!!docx;try{if(docx)await put('d:'+P.id,docx);await put('p:'+P.id,P)}catch(x){console.error(x)}past=[];enter()}catch(x){console.error(x);$('err').textContent=T('번역 대조에서 저장한 작업 파일이 아닙니다.','This is not a saved comparison work file.');$('err').hidden=false}});
 shelf();kept();
-// 모아킷(pairbox.js)이 쓰는 창구
+// 모아글방(pairbox.js)이 쓰는 창구
 $('leave').hidden=!HOST;$('leave').addEventListener('click',()=>HOST.moaPair.close());
 const goBack=()=>{const g=[...document.querySelectorAll('dialog[open]')].at(-1);if(g){g.close();return true}if(P){$('back').click();return true}return false};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&HOST&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!goBack())HOST.moaPair.close()});

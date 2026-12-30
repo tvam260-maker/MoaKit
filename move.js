@@ -19,7 +19,7 @@ const Move=(()=>{
   }
   // 파일 → {data, get(이름, 형식)}. 내용이 상했으면 get이 오류를 낸다
   async function read(f){
-    const bad=()=>new MoveError('모아킷에서 내보낸 자료 파일이 아니거나 파일이 손상되었습니다.'),view=async(a,b)=>new DataView(await f.slice(a,b).arrayBuffer());
+    const bad=()=>new MoveError('모아글방에서 내보낸 자료 파일이 아니거나 파일이 손상되었습니다.'),view=async(a,b)=>new DataView(await f.slice(a,b).arrayBuffer());
     const base=Math.max(0,f.size-65557),t=await view(base,f.size);let p=t.byteLength-22;while(p>=0&&t.getUint32(p,true)!==0x06054b50)p--;if(p<0)throw bad();
     const n=t.getUint16(p+10,true),size=t.getUint32(p+12,true),at=t.getUint32(p+16,true);if(at+size>f.size)throw bad();
     const d=await view(at,at+size),M=new Map();let q=0;
@@ -28,7 +28,7 @@ const Move=(()=>{
     if(!M.has('moakit.json'))throw bad();
     const get=async(name,type='',on)=>{const e=M.get(name);if(!e||e.m!==0||e.o+30>f.size)throw bad();const h=await view(e.o,e.o+30);if(h.getUint32(0,true)!==0x04034b50)throw bad();const s=e.o+30+h.getUint16(26,true)+h.getUint16(28,true),b=f.slice(s,s+e.z,type);if(b.size!==e.z||await crc(b,on)!==e.c)throw bad();return b};
     let data;try{data=JSON.parse(await(await get('moakit.json')).text())}catch{throw bad()}
-    if(data?.app!=='moakit')throw bad();if(!(data.v<=1))throw new MoveError('더 새로운 모아킷에서 만든 파일입니다. 앱을 새 판으로 바꾼 뒤 다시 가져오세요.');
+    if(data?.app!=='moakit')throw bad();if(!(data.v<=1))throw new MoveError('더 새로운 모아글방에서 만든 파일입니다. 앱을 새 판으로 바꾼 뒤 다시 가져오세요.');
     return{data,get,size:name=>M.get(name)?.z||0};
   }
   return{pack,read,safe,MoveError};

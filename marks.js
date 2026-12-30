@@ -35,7 +35,7 @@ if(A&&$('mpop')){
     try{
       await A.load('lib/jszip.min.js');await A.load('wmemo.js');let buf=await f.arrayBuffer();
       if(hwp){await A.load('lib/pako.min.js');await A.load((en?'en/':'')+'conv.js');buf=await(await Conv.docx(await A.parse(buf),A.stem(f.name))).blob.arrayBuffer()}
-      const C=await A.text(),all=C.reduce((n,c)=>n+c.s.length,0)||1,M=L.map(m=>{const x=A.find(C,m);return{...m,at:x?x.i/all:0}}),r=await WMemo.make(buf,M,T('모아킷','MoaKit'));if(key!==A.key)return;
+      const C=await A.text(),all=C.reduce((n,c)=>n+c.s.length,0)||1,M=L.map(m=>{const x=A.find(C,m);return{...m,at:x?x.i/all:0}}),r=await WMemo.make(buf,M,T('모아글방','MoaReads'));if(key!==A.key)return;
       if(!r.put){wb.textContent=T('표시한 자리를 찾지 못했습니다','Could not locate the highlights');return}
       $('mdlg').close();const n=r.lost.length;
       await A.offer({blob:r.blob,ext:'docx',only:true},A.stem(f.name)+T('_메모','_comments'),T(`표시 ${r.put}곳을 형광펜으로, 메모 ${r.memos}개를 Word 메모로 넣은 사본입니다. 원본은 그대로 있습니다.`,`A copy with ${r.put} highlight${r.put>1?'s':''} and ${r.memos} Word comment${r.memos===1?'':'s'}. The original is unchanged.`)+(hwp?T(' 한글 문서는 Word 문서로 바꾸었으므로 모양이 조금 다를 수 있습니다.',' The Hangul document was converted to Word, so its layout may differ.'):'')+(n?T(` ${n}곳은 글상자, 각주, 그림 등에 있어 넣지 못했습니다.`,` ${n} could not be placed (text boxes, footnotes or images).`):''));

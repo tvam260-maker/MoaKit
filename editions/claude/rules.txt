@@ -7,8 +7,8 @@
 ! guide.html lib/guide/*
 
 @ index.html
-- <meta name="description" content="PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 내 기기에서 읽고 고치는 앱, 모아킷(MoaKit)">
-- <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172f38"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="모아킷">
+- <meta name="description" content="PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 내 기기에서 읽고 고치는 앱, 모아글방(MoaReads)">
+- <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172f38"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="모아글방">
 
 -   <button id="install" hidden>앱으로 설치</button><p id="hint" role="status" hidden></p><p id="off" role="status" style="font-weight:600" hidden></p>
 
@@ -30,14 +30,14 @@
 @ README.md
 # 클로드 앱은 뒤로 단추를 먼저 받아 화면을 닫는다(2026-12-29 이용자가 갤럭시에서 확인)
 - 첫 화면에서 한 번 더 누르면 앱이 닫힙니다.
-+ 첫 화면에서 한 번 더 누르면 앱이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아킷이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
++ 첫 화면에서 한 번 더 누르면 앱이 닫힙니다. **클로드 앱에서는 화면 안의 단추를 쓰십시오.** 클로드 앱 안에서 이 링크를 열면 뒤로 가기를 앱이 먼저 받아 모아글방이 통째로 닫힙니다. 왼쪽 위의 **첫 화면** 같은 단추로 돌아가거나 크롬에서 여십시오. 보관한 문서와 표시, 메모는 닫혀도 남습니다.
 
 - 꺼져 있으면 앱으로 설치해 보십시오. 대개 켜집니다.
 + 링크로 여는 이 앱에서는 켜지지 않을 수 있습니다. 그때는 가끔 내보내 두십시오.
 
 @ README.en.md
 - one step at a time, down to the home screen.
-+ one step at a time, down to the home screen. In the Claude app, use the buttons on the screen instead: the app takes the Back button first and closes MoaKit. Opening the link in Chrome also works.
++ one step at a time, down to the home screen. In the Claude app, use the buttons on the screen instead: the app takes the Back button first and closes MoaReads. Opening the link in Chrome also works.
 
 - installing the app usually turns this on.
 + in this linked version it may stay off, so export now and then.
@@ -52,7 +52,7 @@
 + 가끔 파일로 받아 두십시오. 링크로 받으신 분은 자기 계정으로 복제해야 파일로 받을 수 있습니다.
 
 - export a file now and then with Move my data.
-+ export a file now and then with Move my data. People who received this link must copy MoaKit to their own account before they can export.
++ export a file now and then with Move my data. People who received this link must copy MoaReads to their own account before they can export.
 
 @ README.md
 - 링크를 받은 다른 사람의 화면에서는 내보낼 수 없습니다.
@@ -69,7 +69,7 @@
 
 @ en/ui.js
 - 자료가 사라질 수 있으니 원본은 따로 두십시오.":"Files are opened on this device. Data can be lost, so keep your originals."
-+ 자료가 사라질 수 있으니 원본은 따로 두십시오. 링크로 받으신 분은 자기 계정으로 복제해 쓰십시오.":"Files are opened on this device. Data can be lost, so keep your originals. If you received this link, copy MoaKit to your own account first."
++ 자료가 사라질 수 있으니 원본은 따로 두십시오. 링크로 받으신 분은 자기 계정으로 복제해 쓰십시오.":"Files are opened on this device. Data can be lost, so keep your originals. If you received this link, copy MoaReads to your own account first."
 
 # "프리뷰"는 공개판에만 쓰는 이름이다. 클로드에서 여는 판은 "시험판"으로 둔다(2026-12-29 관리자 결정)
 @ index.html wide.html

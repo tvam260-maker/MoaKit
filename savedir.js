@@ -13,8 +13,8 @@ if(!inWide&&A&&S&&K&&$('find')&&$('fdlg')){
   /* ---------- 위치 고르기 ---------- */
   const d=el('dialog');d.id='dirdlg';d.setAttribute('aria-labelledby','dirh');const h=el('h2',T('저장할 위치','Where to save')),t1=el('p'),t2=el('p'),go=btn('dirgo',T('위치 고르기','Choose a location'),'pick'),no=btn('dirno',T('닫기','Close'));h.id='dirh';t2.id='dirmsg';t2.setAttribute('role','status');t2.style.cssText='margin-top:8px;font-weight:600';
   t1.textContent=/Android/i.test(navigator.userAgent)
-    ?T('고른 위치 안에 moa 폴더를 만들고 거기에 저장합니다. Documents 같은 폴더로 들어가 "이 폴더 사용"을 누르고, 묻는 창이 나오면 허용하십시오. 저장공간의 맨 위와 Download 폴더는 안드로이드가 막습니다. 위치는 다음부터 묻지 않습니다.','MoaKit makes a folder named moa in the place you choose and saves there. Go into a folder such as Documents, tap "Use this folder" and allow access. Android blocks the top of the storage and the Download folder. You only choose once.')
-    :T('고른 위치 안에 moa 폴더를 만들고 거기에 저장합니다. 문서 폴더 안의 폴더처럼 찾기 쉬운 곳을 고르고, 묻는 창이 나오면 허용하십시오. 위치는 다음부터 묻지 않습니다.','MoaKit makes a folder named moa in the place you choose and saves there. Pick a place that is easy to find and allow access. You only choose once.');
+    ?T('고른 위치 안에 moa 폴더를 만들고 거기에 저장합니다. Documents 같은 폴더로 들어가 "이 폴더 사용"을 누르고, 묻는 창이 나오면 허용하십시오. 저장공간의 맨 위와 Download 폴더는 안드로이드가 막습니다. 위치는 다음부터 묻지 않습니다.','MoaReads makes a folder named moa in the place you choose and saves there. Go into a folder such as Documents, tap "Use this folder" and allow access. Android blocks the top of the storage and the Download folder. You only choose once.')
+    :T('고른 위치 안에 moa 폴더를 만들고 거기에 저장합니다. 문서 폴더 안의 폴더처럼 찾기 쉬운 곳을 고르고, 묻는 창이 나오면 허용하십시오. 위치는 다음부터 묻지 않습니다.','MoaReads makes a folder named moa in the place you choose and saves there. Pick a place that is easy to find and allow access. You only choose once.');
   d.append(h,t1,t2,go,no);document.body.append(d);let done=null;
   const ask=why=>new Promise(ok=>{done=ok;t2.textContent=why||'';d.showModal()});
   no.addEventListener('click',()=>d.close());d.addEventListener('close',()=>{const f=done;done=null;f?.(null)});

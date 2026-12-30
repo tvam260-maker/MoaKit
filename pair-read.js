@@ -94,7 +94,7 @@ function itemLines(items,H){
 }
 
 // 쪽마다의 줄에서 문단을 되살린다: 머리글·쪽 번호·각주·그림 글자를 빼고, 들여쓰기와 간격으로 나눈다. 길이는 모두 줄 간격(P)을 1로 본다
-// 한글은 낱말 가운데에서도 줄이 바뀐다. 모아킷 본체(app.js의 joiner)가 가진 줄 잇기 규칙을 함께 쓴다
+// 한글은 낱말 가운데에서도 줄이 바뀐다. 모아글방 본체(app.js의 joiner)가 가진 줄 잇기 규칙을 함께 쓴다
 const glue=(()=>{try{return(window.moaShelf||parent.moaShelf)?.joiner||null}catch{return null}})();
 // 한두 쪽뿐이면 그 규칙이 쓸 근거가 모자란다. 줄 끝에 한 글자짜리 조각이 유난히 많으면 낱말 가운데에서 줄을 바꾼 책이다
 function joins(P){

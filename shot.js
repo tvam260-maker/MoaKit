@@ -146,7 +146,7 @@ if(!inWide&&A&&$('newnote')){
   /* ---------- 열기 ---------- */
   async function open(L){await load();if(!d.open)d.showModal();try{await mods()}catch(e){console.error(e);note(T('필요한 부분을 불러오지 못했습니다. 인터넷 연결을 확인하세요.','Could not load. Check your internet connection.'));return}sel.value=S.scan;list();if(L?.length)await add(L);else work()}
   b.addEventListener('click',()=>open());
-  // 모아킷에서 연 그림이나 멈춘 동영상 장면을 보낸다
+  // 모아글방에서 연 그림이나 멈춘 동영상 장면을 보낸다
   const t=btn(T('텍스트로 모으기','Collect as text'),async()=>{const L=await A.shots().catch(e=>(console.error(e),[]));if(L.length)open(L)});t.id='tshot';t.hidden=true;$('ocr').after(t);
   new MutationObserver(()=>{t.hidden=!/^(image|video)$/.test(A.kind)||$('ocr').hidden}).observe($('name'),{childList:true,characterData:true,subtree:true});
   window.moaShot={open,get state(){return S}};
