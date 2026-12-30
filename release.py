@@ -10,7 +10,7 @@ python3 release.py 꺼내기 이름 폴더        그 판의 문답판과 링크
 예전 코드가 새 자료를 읽을 수 있는지 tests/back.py로 먼저 확인한다."""
 import os,sys,re,subprocess,datetime,pathlib,shutil,tempfile
 R=pathlib.Path(__file__).resolve().parent
-KEEP=['release.py','판기록.md','개발기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
+KEEP=['release.py','AGENTS.md','CLAUDE.md','판기록.md','개발기록.md','tests/back.py','.gitignore']  # 되돌려도 지금 것을 쓰는 것
 OLD={'v2026-12-26': '863efa62cc97', 'v2026-12-26.2': '10c27b796e03', 'v2026-12-26.3': '2e2bd4d90a92', 'v2026-12-26.4': '16a0838a900c', 'v2026-12-26.5': '33072f854774', 'v2026-12-26.6': '8cd69473e3d6', 'v2026-12-26.7': 'f6a28f464d1e'}  # 이름표를 붙이기 시작하기 전의 판
 def git(*a,ok=True):
     r=subprocess.run(['git','-c','core.quotepath=off',*a],cwd=R,capture_output=True,text=True)

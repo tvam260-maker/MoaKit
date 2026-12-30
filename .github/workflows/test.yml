@@ -9,7 +9,7 @@ jobs:
   test:
     name: 시험 (${{ matrix.edition }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false  # 한 줄이 실패해도 나머지 결과를 끝까지 본다
       matrix:
@@ -27,10 +27,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # 받은 글꼴과 브라우저를 보관해 다시 쓴다. Ubuntu의 서버가 느려 글꼴 하나에 12분이 걸린 일이 있다(2026-12-30)
+      - name: 이번 달
+        id: d
+        run: echo "m=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/debs
+            ~/.cache/ms-playwright
+          key: prep-${{ runner.os }}-${{ steps.d.outputs.m }}
+          restore-keys: prep-${{ runner.os }}-
       - name: 브라우저 준비
         run: |
+          mkdir -p ~/debs
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep
+          sudo cp -n ~/debs/*.deb /var/cache/apt/archives/ 2>/dev/null || true
           pip install playwright
           playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
+          cp -n /var/cache/apt/archives/*.deb ~/debs/ 2>/dev/null || true
       - name: 시험
+        timeout-minutes: 20
         run: ${{ matrix.run }}
