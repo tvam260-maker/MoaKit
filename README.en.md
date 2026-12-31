@@ -74,7 +74,7 @@ HWP files cannot be edited. Convert them to DOCX first.
 
 ## 4. Convert
 
-- **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
+- **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy. If a PDF has wrong text data (some card statements), choose reading the text: the letters are restored by comparing them with the picture, and the numbers come from the PDF. Check rare letters against the original. If a page has much text drawn as shapes, the app tells you and adds a picture of the page at the end.
 - **Save as PDF** is only in the installed version. In the print window, choose "Save as PDF" as the printer.
 
 Compare the result with the original before you send or print it.

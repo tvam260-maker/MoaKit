@@ -146,7 +146,7 @@ function layout(){
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
 const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
-  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str)i.str=''} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
+  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str){i.raw=i.str;i.str=''}} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
   if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 const signs=new WeakMap();
@@ -765,16 +765,27 @@ $('conv').addEventListener('click',async()=>{
 let pAsk=null;
 $('px2').addEventListener('click',()=>$('pdlg').close());$('pdlg').addEventListener('close',()=>{const f=pAsk;pAsk=null;f?.(null)});
 $('pgo').addEventListener('click',()=>{const f=pAsk;pAsk=null;$('pdlg').close();f?.(document.querySelector('[name=pw2]:checked').value)});
-async function fromPdf(){
+const refix=async({S,M,r})=>{for(const p of S){const t=await p.tc;p.fix={...t,items:t.items.map(i=>i.raw?{...i,str:M.apply(i.raw,r)}:i)}}};
+async function unmix(S,alive){
+  if(!S.length)return;try{const M=await import(at('unmix.js')),r=await M.solve(S.map(p=>({page:p.page,items:p.its,p})),{OPS:(await lib()).OPS,alive,ocr:async(c,l)=>(await recognize(c,l,(m,x)=>alive()&&x===undefined&&say(m,true),alive)).tsv,prog:v=>alive()&&say(`Restoring the letters… ${Math.round(v*100)}%`,true)});
+    if(!alive()||!r.ok)return;const weak=r.weak.map(a=>r.map.get(a)).filter(Boolean),lost=r.weak.filter(a=>!r.map.has(a)&&/[가-힣]/.test(a)).length;
+    D.fx={S,M,r};await refix(D.fx);for(const p of S)p.fixed={n:r.kinds,weak,lost};
+  }catch(e){if(!alive()||e instanceof Fail)throw e;console.error(e)}
+}
+async function fromPdf(again){
   const d=D,f=source[0],alive=()=>D===d;$('conv').disabled=true;
   try{
     say("Checking the pages…",true);let bare=0,odd=0;for(const p of P){await content(p);if(!alive())return;if(p.odd)odd++;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
-    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`${bare} of ${P.length} pages have ${odd?'missing or wrong text data, so copying it would give garbled letters':'no text'}. The app can read the text from the pictures so you can edit it, but some letters will be wrong.${odd?' For tables and amounts, keeping the page as a picture is more accurate.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
+    let how=again||'pic';if(bare&&!again){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`${bare} of ${P.length} pages have ${odd?'missing or wrong text data, so copying it would give garbled letters':'no text'}. The app can read the text from the pictures so you can edit it, but some letters will be wrong.${odd?' For tables and amounts, keeping the page as a picture is more accurate.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
     await script(at('lib/jszip.min.js'));await script(at('en/conv.js'));await script(at('en/p2d.js'));const L=await lib(),t0=Date.now();
     const ocr=how==='ocr'?async(p,n)=>{const v=p.page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(v.width*v.height))),w=p.page.getViewport({scale:s}),[cv]=blank(w.width,w.height);await p.page.render({canvas:cv,viewport:w}).promise;let t='';for(const c of columns(cv)){const o=await recognize(c.cv,LANG[$('plang').value][1],(m,x)=>alive()&&say(`Reading text on page ${n}…${x===undefined?'':' '+Math.round(x*100)+'%'}`,true),alive);t+=o.text.trim()+'\n\n'}return t}:null;
-    const{model,info}=await P2d.model(P,{content,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;
-    const x=[];if(info.tables)x.push(`Tables rebuilt from their lines: ${info.tables}.`);if(info.pics)x.push(`Pictures added: ${info.pics}.`);if(info.notes)x.push(`Footnotes linked: ${info.notes}.`);if(info.dropped)x.push("Repeated headers and page numbers were left out of the text.");if(info.ocr)x.push(`Pages read from pictures: ${info.ocr}. Check them against the original.`);
+    if(ocr&&odd)await unmix(P.filter(p=>p.odd&&!p.fix),alive);const back=ocr?p=>p.fix?Promise.resolve(p.fix):content(p):content;
+    const{model,info}=await P2d.model(P,{content:back,tail:true,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;
+    const x=[];if(info.tables)x.push(`Tables rebuilt from their lines: ${info.tables}.`);if(info.pics)x.push(`Pictures added: ${info.pics}.`);if(info.notes)x.push(`Footnotes linked: ${info.notes}.`);if(info.dropped)x.push("Repeated headers and page numbers were left out of the text.");{const q=ocr&&P.find(p=>p.fixed)?.fixed;if(q)x.push(`Wrong letters were restored by comparing them with the picture. Numbers come from the PDF. Rare letters may still be wrong, so check against the original.${q.weak.length?` Least certain: ${q.weak.slice(0,12).join(' ')}.`:''}${q.lost?` ${q.lost} letters could not be identified and are shown as □.`:''}`)}if(info.ocr)x.push(`Pages read from pictures: ${info.ocr}. Check them against the original.`);
+    if(info.lost?.length)x.push(`Page ${info.lost.slice(0,6).join(', ')}${info.lost.length>6?` and others (${info.lost.length} pages)`:''} has text drawn as shapes that could not be turned into text. A picture of it was added at the end.`);
+    if(info.ai)x.push(`${info.ai} pages are a first draft written by Claude from the picture. Yellow numbers could not be found in the PDF.`);
     say('');await offer({blob:r.blob,ext:'docx'},stem(f.name),`Converted to a Word document. ${x.join(' ')} The layout is guessed from where the letters are, so paragraphs and tables may differ from the original.`);
+    dispatchEvent(new CustomEvent('moafix',{detail:!!ocr&&!!(D.fx||odd)}));
   }catch(e){if(alive()){console.error(e);say(e instanceof Fail?e.message:"This PDF could not be converted to Word.")}}finally{$('conv').disabled=false}
 }
 
@@ -1646,7 +1657,7 @@ async function askRefine(ns,on,alive){
   }
   return out;
 }
-window.moa={refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=askToc(n);x?jump(x.n,x.id):toPage(n)},unfull:()=>setFull(false),
+window.moa={fix:()=>D?.fx,refix,redo:()=>fromPdf('ocr'),odd:()=>P.filter(p=>p.odd),refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=askToc(n);x?jump(x.n,x.id):toPage(n)},unfull:()=>setFull(false),
   state:()=>({kind:D?.kind||'',key:D?mkey.slice(5):'',name:$('name').textContent,pages:P.length+(isE()?D.book.toc.length:0),here:D&&!isV()&&V.length?isE()?P.length+1+ +$('tab').value:here():1,full:isFull(),text:!!D&&!isI()&&!isV()}),
   keepPlace(f){const o=loaded()&&!isV()?posNow():null;f();if(loaded()&&!isV()){if(fit)setZoom(1);if(o)goPos(o)}},
   async page(){

@@ -482,6 +482,41 @@ async def 글자_정보가_잘못된_PDF를_그대로_옮기지_않는다(a):
     r=await p.evaluate("""([w,g])=>{const f=s=>badText([{str:s}]);return[f(w),f(g),f('뷁 똠방각하 펲시콜라 '+g),f('The quick brown fox 123'),f('')]}""",[' '.join(wrong),' '.join(good)]);eq(r,[True,False,False,False,False])
     p=await a.new();await a.open(p,('바른글.pdf',badpdf(good,good)));await p.evaluate("document.getElementById('conv').click()");await p.wait_for_timeout(2500);eq(await p.locator('#pdlg[open]').count(),0,'바른 PDF를 의심했다');eq(p.context.err,[])
 @test
+async def 잘못된_글자를_그림과_견주어_되돌린다(a):
+    if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'건너뜀: 외부 부품을 받을 수 없는 곳'
+    p=await a.new(net=True);await a.open(p,F/'wrong.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#pdlg[open]',timeout=15000);await p.click('#pgo');await p.wait_for_selector('#fdown',timeout=110000)
+    async with p.expect_download()as d:await p.click('#fdown')
+    x=unzip(pathlib.Path(await(await d.value).path()).read_bytes())['word/document.xml'].decode();t=re.sub(r'\s','',re.sub('<[^>]+>','',x))
+    for w in('4,286,517원','3,407,218','18,450,000','9,993,750','-61,270','단기카드대출(현금서비스)','일부결제금액이월약정','이용가맹점','주식회사나래상점','솔빛(솔페이)','신용카드회원약관제47조에따라','포인트로카드이용대금이자동차감될예정입니다'):assert w in t,w
+    assert x.count('<w:drawing')>=3,'도형으로 그린 제목이 빠졌다';assert'메아리페이'in t and'2026.10.04~2026.11.02'in t;assert x.count('<w:tbl>')>=2,'표가 풀어졌다';assert t.count('□')<=4,t.count('□');assert'604호'in t and'연휴·명절'in t,t[:300];eq(p.context.err,[])
+@test
+async def 선_없는_거래_내역을_줄마다_표로_옮긴다(a):
+    p=await a.new();await a.open(p,F/'ledger.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#fdown',timeout=20000)
+    msg=await p.inner_text('#fmsg')
+    async with p.expect_download()as d:await p.click('#fdown')
+    x=unzip(pathlib.Path(await(await d.value).path()).read_bytes())['word/document.xml'].decode();rows=[[re.sub('<[^>]+>','',c).strip()for c in re.findall(r'<w:tc>.*?</w:tc>',r,re.S)]for r in re.findall(r'<w:tr[ >].*?</w:tr>',x,re.S)];rows=[[c for c in r if c]for r in rows]
+    for w in(['26.10.19','본인305','주식회사 나래상점','27,480','27,480'],['26.11.02','본인305','솔빛(솔페이)','3,275','3,275'],['장기카드대출 합계','768,750','21,384','9,993,750'],['단기카드대출 한도발생일','2026.11.18']):assert w in rows,(w,rows)
+    eq(re.sub('<[^>]+>','',x).count('316,400'),1,'겹쳐 찍은 글');eq(p.context.err,[])
+    # 칸 구조가 다른 두 표를 묶지 않고, 값만 늘어선 쪽을 두 단으로 가르지 않으며, 바코드 글꼴은 글로 옮기지 않는다
+    for w in(['본인','메아리페이','****-****-****-417*','1건','789,634원'],['할부/해외이용','카드이용 한도내','단기카드대출','5,518,362'],['26.10.08','본인62*','앱카드현금서비스','4,700,000','4,700,000','61,273']):assert w in rows,(w,rows)
+    assert'LJJIBKKIAL'not in x and'<w:drawing'in x,'바코드'
+    # 옮기지 못한 글이 있으면 알리고 그 쪽의 그림을 끝에 붙인다
+    assert'글로 옮기지 못한 내용이 있습니다'in msg and'다 옮기지 못한 쪽의 그림'in x,'말없이 빠뜨렸다'
+    # 보통 글은 표로 바꾸지도, 빠졌다고 하지도 않는다
+    p=await a.new();await a.open(p,F/'long.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#fdown',timeout=30000)
+    async with p.expect_download()as d:await p.click('#fdown')
+    x=unzip(pathlib.Path(await(await d.value).path()).read_bytes())['word/document.xml'].decode();eq(['<w:tbl>'in x,'다 옮기지 못한 쪽'in x,p.context.err],[False,False,[]])
+@test
+async def 클로드에게_글자와_쪽을_확인받는다(a):
+    if ED!='ask':
+        p=await a.new();eq(await p.locator('#faib').count(),0,'문답판에만 있다');return
+    if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'건너뜀: 외부 부품을 받을 수 없는 곳'
+    p=await a.new(net=True,init=["window.SENT=[];const S=async(m,o)=>{const q=m[0].content;SENT.push([q,o.images.length]);return{truncated:false,text:q.includes('JSON')?'{\"1\":\"\"}':'## 이용내역\\n| 날짜 | 가맹점 | 금액 |\\n|---|---|---|\\n| 26.10.19 | 주식회사 나래상점 | 27,480 |\\n| 25.03.14 | 든든론 플러스(거치식환) | 768,751 |'}};S.limits=async()=>({images:true});window.claude={use:async n=>n==='sample'?S:null}"])
+    await a.open(p,F/'wrong.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#pdlg[open]',timeout=15000);await p.click('#pgo');await p.wait_for_selector('#faib',state='visible',timeout=110000);await p.click('#faib')
+    await p.wait_for_selector('#fxg button canvas');eq(await p.evaluate('SENT.length'),0,'누르기 전에 보냈다');await p.click('#fxgo');await p.wait_for_function("SENT.length===1&&document.getElementById('fxm').textContent.length>10")
+    await p.click('#fxdlg .fxt button >> nth=1');await p.wait_for_function("document.getElementById('fxgo')&&!document.getElementById('fxgo').disabled");eq(await p.evaluate('SENT.length'),1);await p.click('#fxgo');await p.wait_for_selector('#fxr')
+    t=await p.inner_text('#fxr');assert'든든론 플러스(거치식상환)'in t,t;eq(await p.evaluate("[...document.querySelectorAll('#fxr mark')].map(x=>x.textContent)"),['768,751'],'PDF에 없는 숫자');await p.click('#fxb .pick');await p.wait_for_selector('#fdlg[open]',timeout=60000);assert'초벌'in await p.inner_text('#fmsg');eq(p.context.err,[])
+@test
 async def 그림으로_된_쪽을_빠뜨리지_않는다(a):
     import base64
     net=online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json')is not None;p=await a.new(net=net)

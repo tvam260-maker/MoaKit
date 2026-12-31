@@ -1,7 +1,7 @@
 # 문답판: 공개판에 "묻기"와 클로드 번역, 클로드 음성을 넣는다
 & claude
 
-# 묻기가 질문 복사를 대신한다. ask.js와 ask.css는 files/에 있다
+# 묻기가 질문 복사를 대신한다. ask.js, ask.css, 클로드에게 확인받기(fixai.js)는 files/에 있다
 ! qcopy.js
 
 @ load.js
@@ -10,13 +10,13 @@
 + (()=>{const en=window.UILANG==='en',d=
 
 - M=['app.js','qcopy.js'
-+ M=['app.js','ask.js'
++ M=['app.js','ask.js','fixai.js'
 
 - src="${(/^(qcopy|
-+ src="${(/^(ask|
++ src="${(/^(ask|fixai|
 
 - e.src=(/^(qcopy|
-+ e.src=(/^(ask|
++ e.src=(/^(ask|fixai|
 
 # 그림, 동그라미, 동영상 장면을 잘라 주는 부분
 @ app.js en/app.js
@@ -376,9 +376,9 @@
 - The button does not appear inside other apps such as KakaoTalk
 + In your own copy of this app you can also choose the Claude voice, which sends the text being read to Claude. The Claude phone app may have no sound: copy the address it shows and open it in Chrome
 
-- - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
+- - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy. If a PDF has wrong text data (some card statements), choose reading the text: the letters are restored by comparing them with the picture, and the numbers come from the PDF. Check rare letters against the original. If a page has much text drawn as shapes, the app tells you and adds a picture of the page at the end.
 - - **Save as PDF** is only in the installed version. In the print window, choose "Save as PDF" as the printer.
-+ - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy.
++ - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy. If a PDF has wrong text data (some card statements), choose reading the text: the letters are restored by comparing them with the picture, and the numbers come from the PDF. Check rare letters against the original. If a page has much text drawn as shapes, the app tells you and adds a picture of the page at the end. For such PDFs the save window also shows **Check with Claude**: send only the uncertain letters, or a whole page (black out anything private first). You see exactly what will be sent, and nothing is sent until you press the button.
 
 - turns speech into text, in the installed version only.
 + shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaReads (tvam260-maker.github.io/MoaKit), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
@@ -411,3 +411,14 @@
 + 모아글방과 저장 공간이 다릅니다. 모아글방에 보관한 문서는 아래의 **자료 옮기기**로 가져오십시오.
 + 
 + **저장 보호**: 저장한 자료가 있으면
+
+# 클로드에게 확인받기
+@ README.md
+- HWPX가 필요하면 바꾼 DOCX를 한글에서
++ **클로드에게 확인받기**: 글자 정보가 잘못된 PDF를 바꾸면 저장 창에 이 단추가 나옵니다.
++ 
++ - **확실하지 않은 글자만**: 보낼 글자 그림을 먼저 보여 줍니다. 빼거나 더할 수 있고, 돌아온 답 가운데 고른 것만 문서에 넣습니다.
++ - **쪽을 통째로**: 그 쪽의 그림 전체가 클로드로 전송됩니다. 이름, 주소, 금액처럼 보내기 싫은 곳은 **가릴 곳 그리기**로 먼저 가리십시오. 클로드가 적은 글은 초벌입니다. PDF에서 확인하지 못한 숫자는 노랗게 표시합니다.
++ 
++ HWPX가 필요하면 바꾼 DOCX를 한글에서
+

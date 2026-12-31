@@ -156,7 +156,7 @@ function layout(){
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
 const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
-  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str)i.str=''} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
+  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str){i.raw=i.str;i.str=''}} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
   if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 // 글자 정보가 없는 기호(『』 등)가 있는 PDF: 처음 몇 쪽에서 생김새를 익힌 뒤 나머지 쪽은 앞뒤 글자를 보고 바꾼다
@@ -809,16 +809,28 @@ $('conv').addEventListener('click',async()=>{
 let pAsk=null;
 $('px2').addEventListener('click',()=>$('pdlg').close());$('pdlg').addEventListener('close',()=>{const f=pAsk;pAsk=null;f?.(null)});
 $('pgo').addEventListener('click',()=>{const f=pAsk;pAsk=null;$('pdlg').close();f?.(document.querySelector('[name=pw2]:checked').value)});
-async function fromPdf(){
+// 글자 정보가 잘못된 쪽: 그림에서 읽은 글자와 견주어 한글만 되돌린다(unmix.js). 되돌리지 못하면 스캔한 쪽처럼 통째로 읽는다
+const refix=async({S,M,r})=>{for(const p of S){const t=await p.tc;p.fix={...t,items:t.items.map(i=>i.raw?{...i,str:M.apply(i.raw,r)}:i)}}};
+async function unmix(S,alive){
+  if(!S.length)return;try{const M=await import(at('unmix.js')),r=await M.solve(S.map(p=>({page:p.page,items:p.its,p})),{OPS:(await lib()).OPS,alive,ocr:async(c,l)=>(await recognize(c,l,(m,x)=>alive()&&x===undefined&&say(m,true),alive)).tsv,prog:v=>alive()&&say(`글자를 견주어 되돌리는 중… ${Math.round(v*100)}%`,true)});
+    if(!alive()||!r.ok)return;const weak=r.weak.map(a=>r.map.get(a)).filter(Boolean),lost=r.weak.filter(a=>!r.map.has(a)&&/[가-힣]/.test(a)).length;
+    D.fx={S,M,r};await refix(D.fx);for(const p of S)p.fixed={n:r.kinds,weak,lost};
+  }catch(e){if(!alive()||e instanceof Fail)throw e;console.error(e)}
+}
+async function fromPdf(again){
   const d=D,f=source[0],alive=()=>D===d;$('conv').disabled=true;
   try{
     say('쪽을 살펴보는 중…',true);let bare=0,odd=0;for(const p of P){await content(p);if(!alive())return;if(p.odd)odd++;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
-    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽${odd?'은 글자 정보가 없거나 잘못되어, 그대로 옮기면 글자가 깨집니다':'에 글자 정보가 없습니다'}. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.${odd?' 표나 금액이 많은 문서는 그림 그대로 넣기가 정확합니다.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
+    let how=again||'pic';if(bare&&!again){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽${odd?'은 글자 정보가 없거나 잘못되어, 그대로 옮기면 글자가 깨집니다':'에 글자 정보가 없습니다'}. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.${odd?' 표나 금액이 많은 문서는 그림 그대로 넣기가 정확합니다.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
     await script(at('lib/jszip.min.js'));await script(at('conv.js'));await script(at('p2d.js'));const L=await lib(),t0=Date.now();
     const ocr=how==='ocr'?async(p,n)=>{const v=p.page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(v.width*v.height))),w=p.page.getViewport({scale:s}),[cv]=blank(w.width,w.height);await p.page.render({canvas:cv,viewport:w}).promise;let t='';for(const c of columns(cv)){const o=await recognize(c.cv,LANG[$('plang').value][1],(m,x)=>alive()&&say(`${n}쪽의 글자를 읽는 중…${x===undefined?'':' '+Math.round(x*100)+'%'}`,true),alive);t+=o.text.trim()+'\n\n'}return t}:null;
-    const{model,info}=await P2d.model(P,{content,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;
-    const x=[];if(info.tables)x.push(`표 ${info.tables}개는 선을 보고 되살렸습니다.`);if(info.pics)x.push(`그림 ${info.pics}개를 넣었습니다.`);if(info.notes)x.push(`각주 ${info.notes}개를 연결했습니다.`);if(info.dropped)x.push('되풀이되는 머리말과 쪽 번호는 본문에서 뺐습니다.');if(info.ocr)x.push(`${info.ocr}쪽은 그림에서 글자를 읽었으니 원본과 대조하세요.`);
+    if(ocr&&odd)await unmix(P.filter(p=>p.odd&&!p.fix),alive);const back=ocr?p=>p.fix?Promise.resolve(p.fix):content(p):content;
+    const{model,info}=await P2d.model(P,{content:back,tail:true,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;
+    const x=[];if(info.tables)x.push(`표 ${info.tables}개는 선을 보고 되살렸습니다.`);if(info.pics)x.push(`그림 ${info.pics}개를 넣었습니다.`);if(info.notes)x.push(`각주 ${info.notes}개를 연결했습니다.`);if(info.dropped)x.push('되풀이되는 머리말과 쪽 번호는 본문에서 뺐습니다.');{const q=ocr&&P.find(p=>p.fixed)?.fixed;if(q)x.push(`잘못된 글자 정보를 그림과 견주어 되돌렸습니다. 숫자는 PDF의 것입니다. 드문 글자는 틀릴 수 있으니 원본과 대조하세요.${q.weak.length?` 특히 확실하지 않은 글자: ${q.weak.slice(0,12).join(' ')}.`:''}${q.lost?` 알아내지 못한 글자 ${q.lost}종은 □로 두었습니다.`:''}`)}if(info.ocr)x.push(`${info.ocr}쪽은 그림에서 글자를 읽었으니 원본과 대조하세요.`);
+    if(info.lost?.length)x.push(`${info.lost.slice(0,6).join(', ')}쪽${info.lost.length>6?` 등 ${info.lost.length}쪽`:''}에는 글자가 도형으로 그려져 글로 옮기지 못한 내용이 있습니다. 그 쪽의 그림을 문서 끝에 붙였습니다.`);
+    if(info.ai)x.push(`${info.ai}쪽은 클로드가 그림을 보고 적은 초벌입니다. 노란 숫자는 PDF에서 확인하지 못한 것입니다.`);
     say('');await offer({blob:r.blob,ext:'docx'},stem(f.name),`Word 문서로 바꾸었습니다. ${x.join(' ')} 글자의 자리를 보고 짐작한 것이라 문단과 표가 원본과 다를 수 있습니다.`);
+    dispatchEvent(new CustomEvent('moafix',{detail:!!ocr&&!!(D.fx||odd)}));
   }catch(e){if(alive()){console.error(e);say(e instanceof Fail?e.message:'이 PDF는 Word 문서로 바꾸지 못했습니다.')}}finally{$('conv').disabled=false}
 }
 
@@ -1714,7 +1726,7 @@ async function askRefine(ns,on,alive){
   }
   return out;
 }
-window.moa={refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=askToc(n);x?jump(x.n,x.id):toPage(n)},unfull:()=>setFull(false),
+window.moa={fix:()=>D?.fx,refix,redo:()=>fromPdf('ocr'),odd:()=>P.filter(p=>p.odd),refine:askRefine,pn:n=>P[n-1]?pn(n):askToc(n)?.t||'',go:n=>{const x=askToc(n);x?jump(x.n,x.id):toPage(n)},unfull:()=>setFull(false),
   state:()=>({kind:D?.kind||'',key:D?mkey.slice(5):'',name:$('name').textContent,pages:P.length+(isE()?D.book.toc.length:0),here:D&&!isV()&&V.length?isE()?P.length+1+ +$('tab').value:here():1,full:isFull(),text:!!D&&!isI()&&!isV()}),
   keepPlace(f){const o=loaded()&&!isV()?posNow():null;f();if(loaded()&&!isV()){if(fit)setZoom(1);if(o)goPos(o)}},
   async page(){
