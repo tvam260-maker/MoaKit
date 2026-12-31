@@ -275,7 +275,10 @@ const P2d=(()=>{
       const words=()=>{if(!run.length)return;for(const p of paras(run,box,false,{form:1})){const n=p.ls.length,h=p.h,lh=n>1?Math.max(1.12,(p.ls[n-1].y-p.ls[0].y)/(n-1)/h):1.2,at=p.y0-(lh-1.12)*h/2;const s={...p.s,lh,ex:1,after:0,before:Math.max(0,Math.round((at-y)*2)/2),num:0};y=Math.max(y,at)+n*lh*h;out.push({ps:pid(s),items:p.items})}run=[]};
       // 그림이나 진짜 표 하나
       const thing=async e=>{words();const gap=Math.max(0,e.y0-y),w=e.x1-e.x0,l=e.x0-box.x0,r=box.x1-e.x1,al=Math.abs(l-r)<6?'center':r<3&&l>6?'right':'left',s={...blank,...(e.tbl?{}:{pic:1}),align:al,left:al==='left'&&l>2?Math.round(l*2)/2:0,ex:al==='left'?1:0,before:Math.round(gap*2)/2};
-        if(e.tbl){const t=await tableP(g,e);if(gap>4){const z=out.at(-1);if(z&&!z.items[0]?.table)z.ps=pid({...M.paras[z.ps],after:gap});else out.push({ps:pid({...blank,pic:1,lh:1,ex:1,before:Math.max(0,gap-2)}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]})}out.push({...t,ps:pid({...s,before:0})})}
+        if(e.tbl){const t=await tableP(g,e);
+          // 왼쪽에서 띄운 표: 표의 들여쓰기를 지나치는 프로그램이 있어(docx-preview) 선 없는 빈 열로 띄운다
+          if(s.left>0){const T=t.items[0].table,f=fid({l:'',r:'',t:'',b:'',bg:''}),z=[{ps:pid({...blank,pic:1,lh:1,ex:1}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]}];for(const c of T.cells)c.c++;for(let r=0;r<T.rows;r++)T.cells.push({c:0,r,cs:1,rs:1,w:s.left,h:0,fill:f,va:'top',ps:z});T.cols++;T.w+=s.left;s.left=0}
+          if(gap>4){const z=out.at(-1);if(z&&!z.items[0]?.table)z.ps=pid({...M.paras[z.ps],after:gap});else out.push({ps:pid({...blank,pic:1,lh:1,ex:1,before:Math.max(0,gap-2)}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]})}out.push({...t,ps:pid({...s,before:0})})}
         else{const p=await picP(g,e,'left');if(!p.items.length)return;out.push({...p,ps:pid(s)})}y=Math.max(y,e.y0)+e.y1-e.y0};
       // 프로그램마다 줄 높이가 조금씩 다르므로, 쪽 끝까지 찬 쪽은 넓은 빈자리를 조금 줄여 다음 쪽으로 넘치지 않게 한다
       const hole=i=>{const h=i?B[i].y0-B[i-1].y1:B[0].y0-top;return h>14?h:0},holes=cut>0?B.reduce((s,_,i)=>s+hole(i),0):0;
