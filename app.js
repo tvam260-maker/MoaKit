@@ -1121,7 +1121,7 @@ function leading(body,css){
   for(const p of body.querySelectorAll('p.docx_tiny,p.docx_break,p[style*="line-height: 1pt"]')){p.style.fontSize='1pt';p.style.minHeight='0';if(!p.textContent.trim())p.style.lineHeight='1pt'}
   // 줄 간격이 고정 값이라 큰 글자가 들어가지 못하는 문단은 글자에 맞춰 넓힌다
   const box=el('div'),wide=[];box.style.cssText='position:absolute;visibility:hidden;left:-99999px;top:0;contain:strict;width:800px;height:10px';box.append(css,body);document.body.append(box);
-  try{for(const p of body.querySelectorAll('p')){const h=parseFloat(getComputedStyle(p).lineHeight);if(!h)continue;let f=0;for(const x of p.querySelectorAll('span'))if(x.firstChild?.nodeType===3&&x.textContent.trim())f=Math.max(f,parseFloat(getComputedStyle(x).fontSize));if(f&&h<f*1.08)wide.push(p)}
+  try{for(const p of body.querySelectorAll('p')){const h=parseFloat(getComputedStyle(p).lineHeight);if(!h)continue;let f=0;for(const x of p.querySelectorAll('span'))if(x.firstChild?.nodeType===3&&x.textContent.trim())f=Math.max(f,parseFloat(getComputedStyle(x).fontSize));if(f&&h<f*1.08)wide.push(p);else if(f&&/^[\d.]+pt$/.test(p.style.lineHeight))p.style.fontSize=f+'px'} // 고정 줄 높이에서 문단과 글자의 크기가 다르면 줄이 그만큼 벌어진다
     for(const p of wide)p.style.lineHeight=K}finally{box.remove();css.remove();body.remove()}
 }
 async function docxPrint(d){
