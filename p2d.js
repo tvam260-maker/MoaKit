@@ -110,6 +110,10 @@ const P2d=(()=>{
   // 선 없이 날짜와 금액이 줄마다 늘어선 표(거래 내역 등): 날짜와 금액이 함께 든 줄이 셋 넘게 이어지고, 그 줄들을 세로로 가르는 틈이 같다
   const VAL=/^[-+△▲(]?\d[\d,.\/:-]*만?[)%원건회]*$/;
   const DAY=/^\d{2,4}[.\/-]\d\d?[.\/-]\d\d?(?![\d,])/;
+  // 폭이 좁은 글꼴은 다른 글꼴로 바뀌면 자리를 넘치므로 그만큼 작게 한다
+  const est=i=>[...i.s].reduce((a,c)=>a+(/[가-힣]/.test(c)?.92:/[\d*]/.test(c)?i.f.b?.59:.555:/[.,:; ]/.test(c)?.28:/[※☞【】→]/.test(c)?1:.55),0)*i.h,slim=i=>{const w=est(i);if(w>i.w*1.04)i.h*=Math.max(.75,i.w/w)};
+  // 세로로 늘어선 것들이 왼쪽, 오른쪽, 가운데 가운데 어디에 맞추어 있나. E: [[왼쪽 끝, 오른쪽 끝]]
+  const side=E=>{if(E.length<2)return'';const sp=f=>{const v=E.map(f).sort((a,b)=>a-b),m=v[v.length>>1];return v.reduce((s,x)=>s+Math.min(8,Math.abs(x-m)),0)/v.length},l=sp(e=>e[0]),r=sp(e=>e[1]),c=sp(e=>(e[0]+e[1])/2);return l<=r+.2&&l<=c+.2?'left':r<=c+.2?'right':'center'};
   function ledger(pg,T){
     const L=lines(pg.items.filter(i=>i.s.trim()&&!T.some(t=>inside(t,i.x+i.w/2,i.y-i.h*.3)))),segs=l=>{const S=[];for(const i of l.its){const s=S.at(-1);if(s&&i.x-s.r<l.h*.6){s.t+=i.s;s.r=Math.max(s.r,i.x+i.w)}else S.push({t:i.s,x:i.x,r:i.x+i.w})}return S};
     // day: 날짜로 시작하는 줄, core: 표의 줄로 볼 만한 줄
@@ -120,11 +124,13 @@ const P2d=(()=>{
       const C=I.slice(from,e+1).filter(r=>day?r.day:r.core),h=med(C.map(r=>r.l.h)),iv=C.flatMap(r=>r.l.its.map(i=>[i.x,i.x+i.w])).sort((a,b)=>a[0]-b[0]),cols=[];for(const[x,y]of iv){const c=cols.at(-1);if(c&&x<c[1]+h*.15)c[1]=Math.max(c[1],y);else cols.push([x,y])}
       const m=cols.length;if(m<3||m>20||C.reduce((s,r)=>s+r.l.t.length,0)/C.length>160)continue;let a=from,b=e;for(let q=0;q<2&&a>used&&I[a-1].n>=3&&near(a-1,a);q++)a--;while(b+1<I.length&&(I[b+1].n>=2&&I[b+1].v)&&!(I[b+1].day&&!day)&&near(b,b+1))b++;
       const R=I.slice(a,b+1).map(r=>r.l),n=R.length,x0=Math.min(...R.map(l=>l.x0))-2,x1=Math.max(...R.map(l=>l.x1))+2,xs=[x0,...cols.slice(1).map((c,i)=>(cols[i][1]+c[0])/2),x1],ys=[R[0].y0-1,...R.slice(1).map((l,i)=>(R[i].y+R[i].h*.25+l.y-l.h*.85)/2),R[n-1].y1+1],cells=[];
-      R.forEach((l,r)=>{const S=[];for(const i of l.its){let c0=0,c1=0,z=-1;for(let c=0;c<m;c++){const o=Math.min(xs[c+1],i.x+i.w)-Math.max(xs[c],i.x);if(o>l.h*.3||o>i.w*.5){if(z<0)c0=c;c1=c;z=c}}const s=S.at(-1);if(s&&c0<=s[1])s[1]=Math.max(s[1],c1);else S.push([c0,c1])}
-        for(let c=0;c<m;){const s=S.find(s=>s[0]===c)||[c,c];cells.push({r,c,rs:1,cs:s[1]-c+1,x0:xs[c],x1:xs[s[1]+1],y0:ys[r],y1:ys[r+1],e:{l:0,r:0,t:0,b:0}});c=s[1]+1}
-        // 폭이 좁은 글꼴은 다른 글꼴로 바뀌면 칸에서 넘치므로 그만큼 작게 한다
-        for(const i of l.its){const w=[...i.s].reduce((a,c)=>a+(/[가-힣]/.test(c)?.92:/[\d*]/.test(c)?.55:/[.,:; ]/.test(c)?.28:.55),0)*i.h;if(w>i.w*1.04)i.h*=Math.max(.75,i.w/w)}});
-      out.push({x0,x1,y0:ys[0],y1:ys[n],n,m,cells,tbl:1,rules:[],len:R.reduce((s,l)=>s+l.t.trim().length,0)});used=i=Math.max(i,b+1)}
+      R.forEach((l,r)=>{const S=[];for(const i of l.its){slim(i);let c0=0,c1=0,z=-1;for(let c=0;c<m;c++){const o=Math.min(xs[c+1],i.x+i.w)-Math.max(xs[c],i.x);if(o>l.h*.3||o>i.w*.5){if(z<0)c0=c;c1=c;z=c}}const s=S.at(-1);if(s&&c0<=s[1]){s[1]=Math.max(s[1],c1);s[2]+=i.s;s[3]=i.x+est(i)}else S.push([c0,c1,i.s,i.x+est(i)])}
+        // 글이 칸을 넘으면 비어 있는 다음 칸까지 쓴다
+        for(const s of S)while(!VAL.test(s[2].trim())&&s[3]>xs[s[1]+1]-3&&s[1]+1<m&&!S.some(q=>q[0]===s[1]+1))s[1]++;
+        for(let c=0;c<m;){const s=S.find(s=>s[0]===c)||[c,c];cells.push({r,c,rs:1,cs:s[1]-c+1,num:VAL.test((s[2]||'').trim()),x0:xs[c],x1:xs[s[1]+1],y0:ys[r],y1:ys[r+1],e:{l:0,r:0,t:0,b:0}});c=s[1]+1}
+});
+      for(let c=0;c<m;c++){const at=L=>L.map(l=>l.its.filter(i=>i.x+i.w/2>xs[c]&&i.x+i.w/2<xs[c+1])).filter(a=>a.length),I0=at(C.map(r=>r.l)),I1=I0.length>1?I0:at(R),E=I1.map(a=>[a[0].x,a.at(-1).x+a.at(-1).w]),al=side(E)||(I0[0]&&VAL.test(I0[0].at(-1).s.trim())?'right':'');for(const q of cells)if(q.cs===1?q.c===c:q.num?q.c+q.cs-1===c:q.c===c&&al!=='right')q.al=al}
+      out.push({x0,x1,y0:ys[0],y1:ys[n],n,m,cells,tbl:1,led:1,rules:[],len:R.reduce((s,l)=>s+l.t.trim().length,0)});used=i=Math.max(i,b+1)}
     return out;
   }
 
@@ -174,17 +180,25 @@ const P2d=(()=>{
       const T=tables(g);g.txt=g.items.reduce((s,i)=>s+i.s.trim().length,0);const len=b=>g.items.reduce((s,i)=>s+(inside(b,i.x+i.w/2,i.y-i.h*.3)?i.s.trim().length:0),0);
       for(const t of T)t.len=len(t);const real=T.filter(t=>t.len&&!(t.cells.length>1&&t.cells.filter(c=>len(c)).length<t.cells.length*.12)),dead=T.filter(t=>!real.includes(t)&&t.cells.length>1);real.push(...ledger(g,real));
       const loose=g.vec.length&&g.rules.length<1500?g.rules.filter(r=>!real.some(t=>t.rules.includes(r))).map(r=>r.h?{x0:r.a,x1:r.b,y0:r.p,y1:r.p,n:1,v:0}:{x0:r.p,x1:r.p,y0:r.a,y1:r.b,n:1,v:0}):[],vec=g.vec.length>3000?[]:merge([...g.vec.map(v=>({...v,v:v.n})),...dead.map(t=>({x0:t.x0,y0:t.y0,x1:t.x1,y1:t.y1,n:6,v:2})),...loose],11).filter(v=>v.n>=5&&v.v>=2&&v.x1-v.x0>50&&v.y1-v.y0>35);
-      g.imgs=g.imgs.length>1500?[]:merge(g.imgs,2);const scanned=p.odd&&!(O.ocr&&p.fix)||g.txt<8&&g.imgs.some(b=>(b.x1-b.x0)*(b.y1-b.y0)>area*.4);if(scanned){g.scan=true;info.scan++}
+      g.imgs=g.imgs.length>1500?[]:merge(g.imgs,2);const scanned=p.odd&&!(O.ocr&&p.fix)||g.txt<8&&g.imgs.some(b=>(b.x1-b.x0)*(b.y1-b.y0)>area*.4);if(scanned){g.scan=true;info.scan++}g.form=isForm(g,real,scanned);
       // 그림 자리의 글이 바깥의 글과 한 줄로 이어지면, 글 위에 놓인 투명한 그림이나 바탕 무늬이지 따로 떼어 낼 그림이 아니다
       const T0=g.items.filter(i=>i.s.trim()),torn=b=>{const I=T0.filter(i=>inside(b,i.x+i.w/2,i.y-i.h*.3));if(!I.length)return false;let c=0,n=0;for(const i of I){const k=i.s.trim().length;n+=k;if(i.x<b.x0-i.h*.6||i.x+i.w>b.x1+i.h*.6){c+=k;continue}
           const R=I.filter(o=>Math.abs(o.y-i.y)<i.h*.3),a=Math.min(...R.map(o=>o.x)),z=Math.max(...R.map(o=>o.x+o.w));if(T0.some(o=>!I.includes(o)&&Math.abs(o.y-i.y)<i.h*.3&&(Math.abs(o.x-z)<i.h*.9||Math.abs(a-o.x-o.w)<i.h*.9)))c+=k}return c>n*.3};
       g.figs=merge([...g.imgs.filter(b=>b.x1-b.x0>=16&&b.y1-b.y0>=12),...vec],3).filter(b=>{const n=len(b),a=(b.x1-b.x0)*(b.y1-b.y0)/area;return!scanned&&!(n&&torn(b))&&!(a>.8&&g.txt>40)&&!(b.ras?n>80:n>400&&a>.4)&&!real.some(t=>t.x0>=b.x0-2&&t.x1<=b.x1+2&&t.y0>=b.y0-2&&t.y1<=b.y1+2&&t.len>40)});
       // 글자를 도형으로 그려 넣은 제목은 꺼낼 글이 없다. 글자 정보가 잘못된 쪽(명세서 등)에서는 한 줄씩 그림으로 옮긴다
-      if(p.odd&&g.ink.length<4000){const H=[];for(const v of merge(g.ink,6).filter(v=>v.y1-v.y0>=6&&v.y1-v.y0<36&&v.x1-v.x0>=24&&(v.n||1)>=3&&!len(v)&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2))&&!real.some(t=>inside(t,(v.x0+v.x1)/2,(v.y0+v.y1)/2))).sort((a,b)=>a.y0-b.y0)){const h=H.find(h=>Math.abs((h.y0+h.y1-v.y0-v.y1)/2)<(h.y1-h.y0)*.5);if(h)Object.assign(h,join(h,v));else H.push({...v,ras:1})}g.figs.push(...H.filter(h=>!len(h)).map(h=>({...h,x0:h.x0-1,x1:h.x1+1,y0:h.y0-1,y1:h.y1+1})))}
+      if((p.odd||g.form)&&g.ink.length<4000){const H=[];for(const v of merge(g.ink,6).filter(v=>v.y1-v.y0>=6&&v.y1-v.y0<36&&v.x1-v.x0>=24&&(v.n||1)>=3&&!len(v)&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2))&&!real.some(t=>inside(t,(v.x0+v.x1)/2,(v.y0+v.y1)/2))).sort((a,b)=>a.y0-b.y0)){const h=H.find(h=>Math.abs((h.y0+h.y1-v.y0-v.y1)/2)<(h.y1-h.y0)*.5);if(h)Object.assign(h,join(h,v));else H.push({...v,ras:1})}g.figs.push(...H.filter(h=>!len(h)).map(h=>({...h,x0:h.x0-1,x1:h.x1+1,y0:h.y0-1,y1:h.y1+1})));
+        // 큰 숫자 바로 뒤에 도형으로 그린 단위(원, P)
+        for(const v of merge(g.ink,2.5).filter(v=>{const w=v.x1-v.x0,h=v.y1-v.y0;return w>=5&&w<30&&h>=7&&h<30&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2))&&!real.some(t=>inside(t,(v.x0+v.x1)/2,(v.y0+v.y1)/2))&&g.items.some(i=>/\d\s*$/.test(i.s)&&v.x0-i.x-i.w>-1&&v.x0-i.x-i.w<i.h&&v.y1>i.y-i.h*.5&&v.y1<i.y+i.h*.35&&i.h>=h*.8)}))g.figs.push({...v,x0:v.x0-1,x1:v.x1+1,y0:v.y0-1,y1:v.y1+1,ras:1})}
       // 글자를 도형으로 그린 것 가운데 어디에도 옮기지 못한 것이 많으면 그 쪽을 알린다. 점선이나 네모 칸은 세지 않는다
-      if(O.tail&&!scanned&&!(p.ai&&O.ocr)){let n=0;for(const v of g.ink)if(v.y1-v.y0>=2.4&&v.x1-v.x0>=1.2&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2)))n++;if(n>=(p.odd?40:150))g.lost=n}
+      if(O.tail&&!scanned&&!(p.ai&&O.ocr)){let n=0;for(const v of g.ink)if(v.y1-v.y0>=2.4&&v.x1-v.x0>=1.2&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2)))n++;if(n>=(p.odd||g.form?40:150))g.lost=n}
+      // 자리를 맞추어 옮기는 쪽에서는 남은 도형 글자도 덩어리로 묶어 제자리에 그림으로 넣는다
+      if(g.form&&g.ink.length<4000){
+        const cell=v=>{const x=(v.x0+v.x1)/2,y=(v.y0+v.y1)/2,t=real.find(t=>inside(t,x,y));return t?t.cells.find(c=>inside(c,x,y,.5))||t:null},free=v=>!g.figs.some(f=>near(f,v,-.5)),txt=T0.map(i=>({x0:i.x,x1:i.x+i.w,y0:i.y-i.h*.75,y1:i.y+i.h*.15})),clear=v=>!txt.some(i=>near(i,v,-.5)),beside=v=>txt.some(i=>i.y0<v.y1&&i.y1>v.y0&&Math.max(i.x0-v.x1,v.x0-i.x1)<120);
+        let K=merge(g.ink.filter(v=>v.y1-v.y0>=1&&v.x1-v.x0>=.4&&!g.figs.some(f=>inside(f,(v.x0+v.x1)/2,(v.y0+v.y1)/2))),2.6).filter(clear).map(v=>({...v,cell:cell(v)}));
+        for(let ch=true;ch;){ch=false;for(let i=0;i<K.length;i++)for(let j=i+1;j<K.length;j++){const a=K[i],b=K[j];if(a.cell!==b.cell||!near(a,b,7))continue;const u=join(a,b);if((b.y0>a.y1||a.y0>b.y1)&&(beside(a)||beside(b)))continue;if(!clear(u)||!free(u)||!a.cell&&real.some(t=>near(t,u,-.5)))continue;K[i]={...u,cell:a.cell};K.splice(j--,1);ch=true}}
+        g.figs.push(...K.filter(v=>v.x1-v.x0>=8&&v.y1-v.y0>=4&&free(v)).map(v=>({x0:v.x0-.6,x1:v.x1+.6,y0:v.y0-.6,y1:v.y1+.6,ras:1,ink:1})))}
       for(const b of g.figs)if(!b.ras){const near2=g.items.filter(i=>!real.some(t=>inside(t,i.x+i.w/2,i.y-i.h*.3))&&i.s.trim()&&i.s.trim().length<=6&&!inside(b,i.x+i.w/2,i.y-i.h*.3,0)&&inside(b,i.x+i.w/2,i.y-i.h*.3,13)&&!g.items.some(o=>o!==i&&o.s.trim()&&Math.abs(o.y-i.y)<2&&Math.min(Math.abs(o.x-i.x-i.w),Math.abs(i.x-o.x-o.w))<i.h*.8));for(const i of near2)Object.assign(b,join(b,{x0:i.x-1,x1:i.x+i.w+1,y0:i.y-i.h*.85,y1:i.y+i.h*.25}))}
-      g.items=g.items.filter(i=>!g.figs.some(b=>inside(b,i.x+i.w/2,i.y-i.h*.3,0)));g.T=real.filter(t=>!g.figs.some(b=>t.x0>=b.x0-3&&t.x1<=b.x1+3&&t.y0>=b.y0-3&&t.y1<=b.y1+3)).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0));
+      g.items=g.items.filter(i=>!g.figs.some(b=>inside(b,i.x+i.w/2,i.y-i.h*.3,0)));g.T=real.filter(t=>!(t.led&&g.figs.some(b=>b.ink&&inside(t,(b.x0+b.x1)/2,(b.y0+b.y1)/2)))&&!g.figs.some(b=>t.x0>=b.x0-3&&t.x1<=b.x1+3&&t.y0>=b.y0-3&&t.y1<=b.y1+3)).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0));
       // 글자와 그림을 가장 안쪽 칸에 넣는다
       for(const t of g.T)for(const c of t.cells){c.items=[];c.B=[]}const cellAt=(x,y,not)=>{for(const t of g.T)if(t!==not&&inside(t,x,y,0)&&(!not||(t.x1-t.x0)*(t.y1-t.y0)>(not.x1-not.x0)*(not.y1-not.y0)))return t.cells.find(c=>inside(c,x,y,.5));return null};
       g.free=[];for(const i of g.items){const c=cellAt(i.x+Math.min(i.w/2,i.h),i.y-i.h*.3);(c?c.items:g.free).push(i)}g.B=[];for(const b of[...g.figs,...g.T]){const c=cellAt((b.x0+b.x1)/2,(b.y0+b.y1)/2,b.tbl?b:null);(c?c.B:g.B).push(b)}
@@ -207,20 +221,21 @@ const P2d=(()=>{
     function paras(L,box,cell,opt={}){
       const out=[];let a=null,cur=null;const G=[];for(let i=1;i<L.length;i++){const d=L[i].y-L[i-1].y;if(d>0)G.push(d)}const mid=med(G);
       L.forEach((b,k)=>{let j=false;if(a){const g=b.y-a.y,h=Math.max(a.h,b.h);let right=cell?box.x1-2:a.x1;if(!cell)for(let z=Math.max(0,k-9);z<Math.min(L.length,k+8);z++)if(Math.abs(L[z].x0-a.x0)<h*4)right=Math.max(right,L[z].x1);
-          const cen=!cell&&Math.abs((a.x0+a.x1)-(box.x0+box.x1))<h&&a.x0-box.x0>h*3&&!(Math.abs(b.x0-a.x0)<h*.6||cur.ls.length>1);const ww=(b.x1-b.x0)*Math.min(1,(b.t.trim().split(/\s/)[0].length+.6)/Math.max(1,b.t.trim().length)),fit=right-a.x1>h*(cell?1.6:2)&&(right-a.x1>ww+h*.2||/[.?!。]\s*$/.test(a.t)||right-a.x1>h*7),hang=cur.ls.length===1&&O.head.test(a.t)&&b.x0<a.x0+h*3.2;run=!cell&&a.x1>right-h*.7&&(/\bp{1,2}\.\s*$/.test(a.t)||!/[.?!。:;]['"”’)\]]*\s*$/.test(a.t))&&/^\s*([가-하][.)]|[①-⑳]|\d{1,3}[.)])/.test(b.t)&&(cur.ls.length>1?Math.abs(b.x0-cur.ls.at(-1).x0)<h*.5:b.x0<=a.x0+2)&&(cur.ls.length>1||!O.head.test(a.t)),j=!fit&&!cen&&(run||!O.head.test(b.t))&&!/\t/.test(a.t+b.t)&&Math.abs(a.h-b.h)<h*.15&&(b.x0<a.x0+h*.8||hang)&&g<Math.max(mid*1.35,h*1.2)&&g<h*3&&!(!cell&&g>h*2.35&&/[.?!。]\s*$/.test(a.t))}
+          const cen=!cell&&Math.abs((a.x0+a.x1)-(box.x0+box.x1))<h&&a.x0-box.x0>h*3&&!(Math.abs(b.x0-a.x0)<h*.6||cur.ls.length>1);const ww=(b.x1-b.x0)*Math.min(1,(b.t.trim().split(/\s/)[0].length+.6)/Math.max(1,b.t.trim().length)),fit=right-a.x1>h*(cell?1.6:2)&&(right-a.x1>ww+h*.2||/[.?!。]\s*$/.test(a.t)||right-a.x1>h*7),hang=cur.ls.length===1&&O.head.test(a.t)&&b.x0<a.x0+h*3.2;run=!cell&&a.x1>right-h*.7&&(/\bp{1,2}\.\s*$/.test(a.t)||!/[.?!。:;]['"”’)\]]*\s*$/.test(a.t))&&/^\s*([가-하][.)]|[①-⑳]|\d{1,3}[.)])/.test(b.t)&&(cur.ls.length>1?Math.abs(b.x0-cur.ls.at(-1).x0)<h*.5:b.x0<=a.x0+2)&&(cur.ls.length>1||!O.head.test(a.t)),j=!fit&&!cen&&(run||!O.head.test(b.t))&&!/\t/.test(a.t+b.t)&&Math.abs(a.h-b.h)<h*.15&&(b.x0<a.x0+h*.8||hang)&&g<Math.max(mid*1.35,h*1.2)&&g<h*3&&!(!cell&&g>h*2.35&&/[.?!。]\s*$/.test(a.t));if(j&&opt.form&&!cell&&(Math.abs(b.x0-a.x0)>h*.8&&!hang||g>h*2.1||a.x1-a.x0<h*12))j=false}
         if(j)cur.ls.push(b);else out.push(cur={ls:[b],gap:a?b.y-a.y:0});a=b});
       return out.map((p,i)=>{const l=p.ls,f=l[0],h=f.h,rest=l.slice(1),lm=f.x0-box.x0,rm=box.x1-f.x1,o={y0:f.y0,y1:l.at(-1).y1,full:l.at(-1).x1>box.x1-h*2,x0:f.x0,h,ls:l,head:O.head.test(f.t)};
         const pitch=l.length>1?med(l.slice(1).map((x,i)=>x.y-l[i].y)):0,s={align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:cell?1.3:pitch?Math.round(Math.min(2.4,Math.max(1.1,pitch/h))*20)/20:Math.round(LH*20)/20};
         const cen=l.every(x=>Math.abs((x.x0-box.x0)-(box.x1-x.x1))<Math.max(cell?3:h*.8,2))&&lm>(cell?3:h*1.5)&&!(l.length>1&&!cell&&l.slice(1).every((x,i)=>!i||Math.abs(x.x0-l[1].x0)<h*.5)&&(l.length>2||Math.abs(l[1].x0-f.x0)<h*.5));
         if(cen)s.align='center';else if(lm>h*3&&rm<(cell?6:h*.6)&&l.length===1)s.align='right';
         else{if(l.length>1&&!cell)s.align='justify';const r=rest.length?Math.min(...rest.map(x=>x.x0)):f.x0,d=f.x0-r;if(rest.length){s.left=Math.max(0,r-box.x0);if(d>h*.4){s.indent=d}else if(d<-h*.4)s.indent=d;if(d<-h*.4)s.left=Math.max(0,f.x0-box.x0)}else if(lm>h*.4&&!cell)if(lm<h*2.6)s.indent=lm;else s.left=lm;for(const k of['left','indent'])s[k]=Math.abs(s[k])<2?0:Math.round(s[k]*2)/2}
-        if(!cell&&!cen&&s.align!=='right'&&l.length>1){const r=box.x1-Math.max(...l.map(x=>x.x1));if(r>h*1.8)s.right=Math.round(r)}
+        if(!cell&&!cen&&s.align!=='right'&&l.length>1){const r=box.x1-Math.max(...l.map(x=>x.x1));if(r>h*1.8)s.right=Math.round(opt.form?Math.max(0,r-(box.x1-box.x0-r)*.06):r)}
         if(!cell){const x=p.gap-Math.max(mid&&mid<h*2.6?mid:h*LH,h*s.lh);if(p.gap&&x>h*.35)s.before=Math.round(Math.min(30,x));const n=l.reduce((a,x)=>a+x.t.length,0),k=sizes.findIndex(z=>Math.abs(z-Math.round(h*2)/2)<.3);if(k>=0&&n<=90&&l.length<=3&&!opt.nohead){s.head='OUTLINE';s.level=Math.min(2,k)}}
+        if(opt.al){s.align=opt.al;s.left=s.indent=s.right=0}if(opt.form&&cell){s.ex=1;s.lh=1.2;if(l.length===1){s.indent=0;if(s.align==='left')s.left=Math.max(0,Math.round(lm*2)/2);if(s.align==='right')s.right=Math.max(0,Math.round(rm*2)/2)}}
         const items=[];l.forEach((x,i)=>{const it=mk(x,opt);if(i&&items.length){const z=items.at(-1);if(/[a-z]-\s*$/.test(z.t)&&/^[a-z]/.test(x.t))z.t=z.t.replace(/-\s*$/,'');else if(/[「『(\[‘“]\s*$/.test(z.t)||/^[」』]/.test(x.t))z.t=z.t.trimEnd();else if(!/\s$/.test(z.t)&&!/^\s/.test(x.t)&&!glue(l[i-1].t,x.t))z.t+=' '}items.push(...it)});
         const m=[];for(const x of items){const z=m.at(-1);if(z&&z.cs===x.cs)z.t+=x.t;else m.push(x)}if(m.length){m[0].t=m[0].t.trimStart();m.at(-1).t=m.at(-1).t.trimEnd()}for(const x of m)x.t=x.t.replace(/ {2,}/g,' ');
         o.s=s;o.items=m.filter(x=>x.t);return o});
     }
-    let cv=null,cvp=null;const crop=async(g,b)=>{if(cvp!==g){if(cv)cv.width=cv.height=0;const s=Math.min(O.scale||2.6,2600/Math.max(g.W,g.H)),vp=g.p.page.getViewport({scale:s,rotation:g.rot});cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);await g.p.page.render({canvas:cv,viewport:vp}).promise;cvp=g;cv.k=s}
+    let cv=null,cvp=null;const crop=async(g,b)=>{if(cvp!==g){if(cv)cv.width=cv.height=0;const s=Math.min(O.scale||(g.form?3.4:2.6),(g.form?3000:2600)/Math.max(g.W,g.H)),vp=g.p.page.getViewport({scale:s,rotation:g.rot});cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);await g.p.page.render({canvas:cv,viewport:vp}).promise;cvp=g;cv.k=s}
       const k=cv.k,x=Math.max(0,Math.floor(b.x0*k)),y=Math.max(0,Math.floor(b.y0*k)),w=Math.min(cv.width-x,Math.ceil((b.x1-b.x0)*k)+1),h=Math.min(cv.height-y,Math.ceil((b.y1-b.y0)*k)+1),c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);const X=c.getContext('2d');X.fillStyle='#fff';X.fillRect(0,0,w,h);X.drawImage(cv,x,y,w,h,0,0,w,h);
       {const t=document.createElement('canvas');t.width=t.height=48;const Y=t.getContext('2d');Y.drawImage(c,0,0,48,48);if(Y.getImageData(0,0,48,48).data.every(v=>v>252)){c.width=c.height=0;return-1}} // 아무것도 없는 그림
       const u=await new Promise(r=>c.toBlob(r,b.ras?'image/jpeg':'image/png',.9));c.width=c.height=0;info.pics++;return pics.push(new Uint8Array(await u.arrayBuffer()))-1};
@@ -234,20 +249,76 @@ const P2d=(()=>{
           out.push({o:{ps:ps(),items:[{table:{rows:R.length,cols:m,w:W,cells:R.flatMap((r,y)=>len.map((w,c)=>({c,r:y,cs:1,rs:1,w:W*w/sum,h:14,fill:f,va:'middle',ps:[{ps:ps({align:num(r[c]||'')?'right':'left',after:0,lh:1.2}),items:bits(r[c]||'',{size})}]})))}}]}});continue}
         const h=/^(#{1,6})\s+(.*)/.exec(s);if(h)s=h[2];out.push({o:{ps:ps(h?{before:6}:{}),items:bits(s,h?{b:true,size:h[1].length<2?14:11.5}:{})}})}
       return out}
-    async function tableP(g,t,bx){info.tables++;const cells=[],av=g.W-sec.page.l-sec.page.r,K=bx?Math.max(1,Math.min(1.15,av/(t.x1-t.x0))):1;
+    /* ---------- 자리를 맞추어 옮기는 쪽 ----------
+       명세서처럼 글과 그림이 여기저기 놓인 쪽은 차례대로 이어 붙이면 자리가 쏠린다. 가로 띠로 나누고, 띠 안에 나란히 놓인 것은 선 없는 표의 칸에 넣는다. 세로 자리는 문단 앞의 간격으로 맞춘다 */
+    function isForm(g,T,scanned){
+      if(!O.tail||scanned||g.p.ai&&O.ocr)return false;if(g.p.odd)return!!(O.ocr&&g.p.fix);
+      // 글자가 바른 PDF: 낱말과 금액이 떨어져 놓인 줄이 많고, 두 단으로 적은 글이 아닐 때만
+      const L=lines(g.items.filter(i=>i.s.trim()&&!T.some(t=>inside(t,i.x+i.w/2,i.y-i.h*.3)))),R=L.map(l=>segs(l).map(a=>a.map(i=>i.s).join('').trim())).filter(r=>r.length>1),led=T.filter(t=>t.led).reduce((s,t)=>s+t.n,0),n=R.length+led,val=R.filter(r=>r.some(t=>VAL.test(t))).length+led;
+      return n>=6&&n>=(L.length+led)*.3&&val>=n*.5&&!gutter(L)}
+    // 한 줄을 넓은 틈에서 나눈다
+    function segs(l,slimmed){const G=[];let r=0;for(const i of l.its){if(G.length&&i.x-r<l.h*1.3)G.at(-1).push(i);else G.push([i]);r=Math.max(r,i.x+i.w)}if(!slimmed)return G;
+      return G.flatMap(a=>{const x0=a[0].x,x1=Math.max(...a.map(i=>i.x+i.w)),dot=/^•/.test(l.t)&&a[0]===l.its[0]&&!/^\s*•/.test(a[0].s);const L=lines([...a,...(l.sp||[]).filter(s=>s.x>=x0-1&&s.x<=x1+1)]);if(dot&&L[0]?.R[0]){L[0].R[0].t='• '+L[0].R[0].t;L[0].t='• '+L[0].t;L[0].x0=l.x0}return L})}
+    const span=E=>E.reduce((a,b)=>join(a,b),E[0]);
+    // 옆으로 겹치는 것끼리 모아 열로 나눈다
+    function columns(E){const C=[];for(const e of[...E].sort((a,b)=>a.x0-b.x0)){const c=C.at(-1);if(c&&e.x0<c.x1-1){c.E.push(e);c.x1=Math.max(c.x1,e.x1)}else C.push({x0:e.x0,x1:e.x1,E:[e]})}return C}
+    function strips(E){
+      const B=[];for(const e of[...E].sort((a,b)=>a.y0-b.y0)){const b=B.at(-1);if(b&&e.y0<b.y1-Math.min(e.y1-e.y0,b.lo)*.25){b.E.push(e);b.y1=Math.max(b.y1,e.y1);b.lo=Math.min(b.lo,e.y1-e.y0)}else B.push({y0:e.y0,y1:e.y1,lo:e.y1-e.y0,E:[e]})}
+      // 두 단으로 적은 글: 같은 틈이 이어지고 양쪽이 모두 문장이면 줄마다 나누지 않고 단으로 나눈다
+      const out=[],free=b=>{const C=columns(b.E);return C.slice(1).map((c,i)=>[C[i].x1,c.x0]).filter(([a,z])=>z-a>7)};
+      for(let i=0;i<B.length;){let best=0;for(const f of free(B[i])){let[a,z]=f,j=i+1;for(;j<B.length&&B[j].y0-B[j-1].y1<26;j++){const F=free(B[j]).map(([x,y])=>[Math.max(a,x),Math.min(z,y)]).find(([x,y])=>y-x>7),one=columns(B[j].E),w=one.length===1&&(one[0].x1<=z-7?[Math.max(a,one[0].x1),z]:one[0].x0>=a+7?[a,Math.min(z,one[0].x0)]:null),n=F||w;if(!n)break;[a,z]=n}
+          const E=B.slice(i,j).flatMap(b=>b.E),ok=s=>{const T=E.filter(e=>e.its&&(s?e.x0>=z-1:e.x1<=a+1));return T.length>=3&&T.reduce((n,e)=>n+e.t.trim().length,0)/T.length>=13};if(j-i>best&&j-i>=3&&ok(0)&&ok(1))best=j-i}
+        if(best){const S=B.slice(i,i+best);out.push({y0:S[0].y0,y1:Math.max(...S.map(b=>b.y1)),E:S.flatMap(b=>b.E)});i+=best}else out.push(B[i++])}
+      return out}
+    // E를 box 안에 놓는다. top: 지금까지 쓴 세로 자리. → {out: 문단들, y: 끝난 자리}
+    async function flow(g,E,box,top,cut=0){
+      const out=[],blank={align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:0,num:0},B=strips(E);let y=top,run=[];
+      const words=()=>{if(!run.length)return;for(const p of paras(run,box,false,{form:1})){const n=p.ls.length,h=p.h,lh=n>1?Math.max(1.12,(p.ls[n-1].y-p.ls[0].y)/(n-1)/h):1.2,at=p.y0-(lh-1.12)*h/2;const s={...p.s,lh,ex:1,after:0,before:Math.max(0,Math.round((at-y)*2)/2),num:0};y=Math.max(y,at)+n*lh*h;out.push({ps:pid(s),items:p.items})}run=[]};
+      // 그림이나 진짜 표 하나
+      const thing=async e=>{words();const gap=Math.max(0,e.y0-y),w=e.x1-e.x0,l=e.x0-box.x0,r=box.x1-e.x1,al=Math.abs(l-r)<6?'center':r<3&&l>6?'right':'left',s={...blank,...(e.tbl?{}:{pic:1}),align:al,left:al==='left'&&l>2?Math.round(l*2)/2:0,ex:al==='left'?1:0,before:Math.round(gap*2)/2};
+        if(e.tbl){const t=await tableP(g,e);if(gap>4){const z=out.at(-1);if(z&&!z.items[0]?.table)z.ps=pid({...M.paras[z.ps],after:gap});else out.push({ps:pid({...blank,pic:1,lh:1,ex:1,before:Math.max(0,gap-2)}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]})}out.push({...t,ps:pid({...s,before:0})})}
+        else{const p=await picP(g,e,'left');if(!p.items.length)return;out.push({...p,ps:pid(s)})}y=Math.max(y,e.y0)+e.y1-e.y0};
+      // 프로그램마다 줄 높이가 조금씩 다르므로, 쪽 끝까지 찬 쪽은 넓은 빈자리를 조금 줄여 다음 쪽으로 넘치지 않게 한다
+      const hole=i=>{const h=i?B[i].y0-B[i-1].y1:B[0].y0-top;return h>14?h:0},holes=cut>0?B.reduce((s,_,i)=>s+hole(i),0):0;
+      for(let i=0;i<B.length;i++){const b=B[i],C=columns(b.E);if(holes&&hole(i)){words();y+=Math.min(.6,cut/holes)*hole(i)}
+        if(C.length===1){if(b.E.length===1){if(b.E[0].its)run.push(b.E[0]);else await thing(b.E[0])}
+          else if(B.length>1){words();const r=await flow(g,b.E,box,y);out.push(...r.out);y=r.y}
+          else for(const e of[...b.E].sort((a,b)=>a.y0-b.y0))if(e.its)run.push(e);else await thing(e);continue}
+        // 나란히 놓인 띠: 열이 맞는 다음 띠까지 한 표로 만든다
+        words();if(out.at(-1)?.items[0]?.table)y+=1;let U=C.map(c=>({x0:c.x0,x1:c.x1})),R=[C],k=i+1;
+        for(;k<B.length&&B[k].y0-B[k-1].y1<16;k++){const D=columns(B[k].E);if(D.length<2)break;const V=columns([...U,...D].map(c=>({x0:c.x0,x1:c.x1}))),on=(v,L)=>L.filter(c=>c.x0<v.x1-.5&&c.x1>v.x0+.5).length;if(V.length>Math.max(U.length,D.length)||V.some(v=>on(v,U)>1||on(v,D)>1))break;U=V.map(v=>({x0:v.x0,x1:v.x1}));R.push(D)}
+        const n=U.length;U.forEach((u,c)=>{const L=R.map(D=>D.find(d=>d.x0>=u.x0-1&&d.x1<=u.x1+1)).filter(Boolean);u.one=L.every(d=>d.E.length===1&&d.E[0].its);
+          u.al=L.length>1?side(L.map(d=>[d.x0,d.x1])):u.one&&VAL.test(L[0].E[0].t.trim())&&(c===n-1||L[0].E[0].t.trim().length>2)||c===n-1&&box.x1-u.x1<4?'right':'left';if(!u.one)u.al='left'});
+        const xs=[box.x0],E0=[];for(let c=0;c<n;c++){const a=U[c],z=U[c+1],w=!z?box.x1:a.al==='right'?Math.min(a.x1+1,(a.x1+z.x0)/2):z.al==='right'?a.al==='center'?(a.x1+z.x0)/2:a.x1+(z.x0-a.x1)*.4:Math.max(z.x0-1,(a.x1+z.x0)/2);xs.push(w)}
+        // 오른쪽에 맞춘 마지막 열은 글의 끝에서 칸도 끝난다
+        const tail=U[n-1].al==='right'&&box.x1-U[n-1].x1>2;if(tail)xs[n]=U[n-1].x1;const m=n+(tail?1:0);if(tail)xs.push(box.x1);const f=fid({l:'',r:'',t:'',b:'',bg:''}),cells=[];
+        for(const[r,D]of R.entries()){const b=B[i+r],y0=y;let end=Math.max(y0,b.y1);
+          for(let c=0;c<m;c++){const u=U[c],d=u&&D.find(d=>d.x0>=u.x0-1&&d.x1<=u.x1+1);let ps=[];if(d){const q=await flow(g,d.E,{x0:xs[c],x1:xs[c+1]},y0);ps=q.out;end=Math.max(end,q.y);
+              if(u.one&&ps.length===1){const s=M.paras[ps[0].ps],l=u.al==='left'?Math.max(0,d.x0-xs[c]):0,mv=u.al==='center'?(u.x0+u.x1)-(xs[c]+xs[c+1]):0;ps[0]={...ps[0],ps:pid({...s,align:u.al,left:Math.round(Math.max(l,mv)*2)/2,right:Math.round(Math.max(0,-mv,u.al==='right'?xs[c+1]-u.x1:0)*2)/2,indent:0})}}}
+            if(!ps.length)ps.push({ps:pid({...blank,pic:1,lh:1,ex:1}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]});
+            cells.push({r,c,rs:1,cs:1,w:xs[c+1]-xs[c],h:0,fill:f,va:'top',ps,row:r})}
+          for(const q of cells)if(q.row===r)q.h=Math.max(1,end-y0);y=end}
+        out.push({ps:pid({...blank}),items:[{table:{rows:R.length,cols:m,w:box.x1-box.x0,cells,lay:1}}]});i=k-1}
+      words();return{out,y}}
+    async function form(g){
+      const H={},key=i=>Math.round(i.h*2)+i.f.font+i.f.b,I=g.L.flatMap(l=>l.its);for(const i of I)if(i.s.trim().length>3)(H[key(i)]??=[]).push(i.w/est(i));for(const k in H)H[k]=Math.min(1,Math.max(.75,q(H[k],.2)*1.02));
+      for(const l of g.L)for(const a of segs(l)){const own=a.reduce((s,i)=>s+i.w,0)/a.reduce((s,i)=>s+est(i),0),k=Math.min(...a.map(i=>H[key(i)]??1)),z=own<k*.93?Math.max(.7,own):k;for(const i of a)i.h*=z}
+      const E=[...g.L.flatMap(l=>segs(l,true)),...g.B];if(!E.length)return[];const r=await flow(g,E,{x0:sec.page.l,x1:g.W-sec.page.r},sec.page.t,Math.max(...E.map(e=>e.y1))+10-(g.H-sec.page.b));return r.out.map(o=>({o}))}
+    async function tableP(g,t,bx){info.tables++;const cells=[],av=g.W-sec.page.l-sec.page.r,K=bx&&!g.form?Math.max(1,Math.min(1.15,av/(t.x1-t.x0))):1;
       for(const c of t.cells){const x=(c.x0+c.x1)/2,y=(c.y0+c.y1)/2,f=g.fills.filter(f=>f.c&&inside(f,x,y,0)&&!(t.cells.length>2&&f.x0<=t.x0+3&&f.x1>=t.x1-3&&f.y0<=t.y0+3&&f.y1>=t.y1-3)&&f.x1-f.x0>=(c.x1-c.x0)*.8&&f.y1-f.y0>=(c.y1-c.y0)*.6).at(-1)?.c||'',lum=f?[1,3,5].reduce((s,i,k)=>s+parseInt(f.substr(i,2),16)*[.3,.59,.11][k],0):255,white=lum<110;
-        const L0=lines(c.items),L=g.bul?.(L0)||L0,ps=[],box={x0:c.x0+1,x1:c.x1-1},P=paras(L,box,true,{white}),E=[...P.map(p=>({y:p.y0,p})),...c.B.map(b=>({y:b.y0,b}))].sort((a,b)=>a.y-b.y);for(const e of E)ps.push(e.p?out(e.p):e.b.tbl?await tableP(g,e.b):await picP(g,e.b,'center'));if(!ps.length)ps.push({ps:pid({align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:1.3,num:0}),items:[]});
+        const L0=lines(c.items),L=g.bul?.(L0)||L0,ps=[],box={x0:c.x0+1,x1:c.x1-1},P=paras(L,box,true,{white,al:c.al,form:g.form}),E=[...P.map(p=>({y:p.y0,p})),...c.B.map(b=>({y:b.y0,b}))].sort((a,b)=>a.y-b.y);for(const e of E)ps.push(e.p?out(e.p):e.b.tbl?await tableP(g,e.b):await picP(g,e.b,'center'));if(!ps.length)ps.push(g.form?{ps:pid({align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:1,ex:1,pic:1,num:0}),items:[{t:' ',cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:1})}]}:{ps:pid({align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:1.3,num:0}),items:[]});
         const top=L.length?L[0].y0-c.y0:0,bot=L.length?c.y1-L.at(-1).y1:0,k='0.7px solid #000000';cells.push({c:c.c,r:c.r,cs:c.cs,rs:c.rs,w:(c.x1-c.x0)*K,h:c.y1-c.y0,fill:fid({l:c.e.l?k:'',r:c.e.r?k:'',t:c.e.t?k:'',b:c.e.b?k:'',bg:f}),va:top>bot*1.6&&top>8?'bottom':bot>top*1.8&&bot>8?'top':'middle',ps})}
-      const mid=(t.x0+t.x1)/2;return{ps:pid({align:Math.abs(mid-(bx?(bx.x0+bx.x1)/2:g.W/2))<14?'center':'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:0,num:0}),items:[{table:{rows:t.n,cols:t.m,w:(t.x1-t.x0)*K,cells}}]}}
+      const mid=(t.x0+t.x1)/2;return{ps:pid({align:Math.abs(mid-(bx?(bx.x0+bx.x1)/2:g.W/2))<14?'center':'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:0,lh:0,num:0}),items:[{table:{rows:t.n,cols:t.m,w:(t.x1-t.x0)*K,cells,...(g.form?{tight:1}:{})}}]}}
     // 쪽을 차례로 이어 붙인다. 쪽 끝에서 끊긴 문단은 다음 쪽 첫 문단과 합친다
     let sec=null,last=null,wait=[],short=false;const flush=()=>{for(const w of wait)sec.paras.push(w);wait=[]};
     for(const g of PG){if(!O.alive())throw Error('stale');O.prog(`문서를 만드는 중… ${g.n}/${P.length}`);
       if(!sec||Math.abs(sec.W-g.W)>4||Math.abs(sec.H-g.H)>4){if(sec)flush();const S=PG.filter(x=>Math.abs(x.W-g.W)<4&&Math.abs(x.H-g.H)<4),xs=S.flatMap(x=>[...x.L.map(l=>l.x0),...x.T.map(t=>t.x0)]),xe=S.flatMap(x=>[...x.L.map(l=>l.x1),...x.T.map(t=>t.x1)]),yt=S.map(x=>Math.min(...x.L.map(l=>l.y0),...x.B.map(t=>t.y0))).filter(isFinite),yb=S.map(x=>Math.max(...x.L.map(l=>l.y1),...x.B.map(t=>t.y1))).filter(isFinite),cl=(v,d)=>Math.min(140,Math.max(28,v??d));
-        const l=cl(xs.length?q(xs,.03):undefined,72),r=cl(xe.length?g.W-q(xe,.97):undefined,72),t=cl(yt.length?q(yt,.1):undefined,72),b=cl(yb.length?g.H-q(yb,.9)-4:undefined,72);sec={W:g.W,H:g.H,outline:0,paras:[],page:{w:g.W,h:g.H,l,r,t,b,hd:Math.min(28,t),ft:Math.min(28,b)}};if(nums>=Math.max(1,PG.length*.4))sec.pn={top:false,at:'center',l:'',r:''};M.sections.push(sec);last=null;short=false}
+        let l=cl(xs.length?q(xs,.03):undefined,72),r=cl(xe.length?g.W-q(xe,.97):undefined,72),t=cl(yt.length?q(yt,.1):undefined,72),b=cl(yb.length?g.H-q(yb,.9)-4:undefined,72);if(S.some(x=>x.form)){const e=S.filter(x=>x.form).flatMap(x=>[...x.L,...x.B]),lo=k=>Math.min(...e.map(o=>o[k])),hi=k=>Math.max(...e.map(o=>o[k]));l=Math.max(18,Math.min(l,lo('x0')));r=Math.max(18,Math.min(r,g.W-hi('x1')-2));t=Math.max(18,Math.min(t,lo('y0')));b=Math.max(5,Math.min(b,g.H-hi('y1')-8))};sec={W:g.W,H:g.H,outline:0,paras:[],page:{w:g.W,h:g.H,l,r,t,b,hd:Math.min(28,t),ft:Math.min(28,b)}};if(nums>=Math.max(1,PG.length*.4))sec.pn={top:false,at:'center',l:'',r:''};M.sections.push(sec);last=null;short=false}
       const FN=/^\s*(\d{1,3}|\*{1,3})\s*[).]?\s*/,foot=[],box0={x0:sec.page.l,x1:g.W-sec.page.r},N=[];
       if(g.p.ai&&O.ocr){info.ai=(info.ai||0)+1;N.push(...drawn(g));if(N.length)N[0].o.brk=1}
       else if(g.scan){const b={x0:0,y0:0,x1:g.W,y1:g.H,ras:1};let done=false;if(O.ocr){const t=await O.ocr(g.p,g.n);if(!O.alive())throw Error('stale');if(t?.trim()){info.ocr++;done=true;for(const blk of t.split(/\n{2,}/)){const l=blk.split('\n').filter(x=>x.trim());let s='';const P2=[];l.forEach((x,i)=>{x=x.trim();if(i&&O.head.test(x)){P2.push(s);s=x}else s+=(i&&s?glue(l[i-1],x)?'':' ':'')+x});P2.push(s);for(const x of P2)if(x)N.push({o:{ps:pid({align:'left',head:'',level:0,left:0,right:0,indent:0,before:0,after:4,lh:1.6,num:0}),items:[{t:x,cs:cid({font:'맑은 고딕',latin:'맑은 고딕',size:10})}]}})}if(N.length)N[0].o.brk=1}}
         if(!done)N.push({o:{...await picP(g,g.p.odd&&!(O.ocr&&g.p.fix)?b:g.imgs.reduce((a,x)=>join(a,x),g.imgs[0]),'center'),brk:1}})}
+      else if(g.form){N.push(...await form(g));if(N.length)N[0].o.brk=1}
       else for(const r of g.RG){let kk=r.L.length;const bar=g.rules.filter(x=>x.h&&x.b-x.a>30&&x.b-x.a<g.W*.42&&x.p>g.H*.4&&!g.T.some(t=>t.y0<x.p+3&&t.y1>x.p-3)).map(x=>x.p).sort((a,b)=>b-a)[0];while(kk>0&&(r.L[kk-1].h<body*.95||bar&&r.L[kk-1].y0>bar-2))kk--;while(kk<r.L.length&&!FN.test(r.L[kk].t))kk++;const ft=r.L.slice(kk);if(ft.length&&(ft[0].y>g.H*.5)&&!r.B.some(b=>b.y0>ft[0].y)){r.L=r.L.slice(0,kk);const bf={x0:Math.min(...ft.map(l=>l.x0)),x1:Math.max(...ft.map(l=>l.x1))};for(const p of paras(ft,bf,false,{nohead:1}))foot.push({p})}if(!r.L.length&&!r.B.length)continue;
         const bx=r.col&&r.L.length?{x0:Math.min(...r.L.map(l=>l.x0)),x1:Math.max(...r.L.map(l=>l.x1))}:r.L.length?{x0:Math.min(box0.x0,...r.L.map(l=>l.x0)),x1:Math.max(q(r.L.map(l=>l.x1),1),box0.x1)}:box0,seg=[];let cur=[];for(const o of[...r.L,...r.B].sort((a,b)=>(a.its?a.y:a.y0)-(b.its?b.y:b.y0)))if(o.its)cur.push(o);else{if(cur.length)seg.push(cur);seg.push(o);cur=[]}if(cur.length)seg.push(cur);
         for(const s of seg)if(Array.isArray(s))for(const p of paras(s,bx,false))N.push({p,edge:bx});else N.push({o:s.tbl?await tableP(g,s,bx):await picP(g,s,'center')})}
@@ -256,7 +327,7 @@ const P2d=(()=>{
       for(const f of foot){const m=FN.exec(f.p.items.map(i=>i.t).join(''));if(m&&f.p.items.length)left.push(nt={n:m[1],cut:m[0].length,ps:[f.p]});else if(nt)nt.ps.push(f.p)}
       for(const f of left){let hit=null;for(const x of N){if(!x.p)continue;hit=x.p.items.find(i=>i.t&&M.chars[i.cs].sup&&i.t.replace(/[)\s]/g,'')===f.n);if(hit){const at=x.p.items.indexOf(hit),ps=f.ps.map((p,i)=>{if(!i){let c=f.cut;for(const t of p.items){const d=Math.min(c,t.t.length);t.t=t.t.slice(d);c-=d}p.items=p.items.filter(t=>t.t).map(t=>M.chars[t.cs].sup?{...t,cs:cid({...M.chars[t.cs],sup:undefined})}:t)}return out({...p,s:{...p.s,before:0,left:0,indent:0}})});if(/\s$/.test(hit.t)&&x.p.items[at+1]?.t&&!/^\s/.test(x.p.items[at+1].t))x.p.items[at+1].t=' '+x.p.items[at+1].t;x.p.items.splice(at,1,{note:ps,num:f.n});info.notes++;break}}if(!hit)f.keep=true}
       // 앞쪽과 잇기
-      const first=N[0]?.p;if(last&&first&&!first.head&&!first.s.head&&first.s.align!=='center'&&last.full&&Math.abs(first.h-last.h)<last.h*.12&&!/[.?!。:]["'”’)\]]*\s*$/.test(last.ls.at(-1).t)&&first.x0<N[0].edge.x0+first.h*.8){const z=last.o.items.at(-1);if(z?.t&&!/\s$/.test(z.t)&&!glue(last.ls.at(-1).t,first.ls[0].t))z.t+=' ';last.o.items.push(...first.items);const f=N.shift();last.ls=f.p.ls;last.full=f.p.full;if(f.p.s.lh&&last.ls.length>1&&last.o.items.length)last.o.ps=pid({...M.paras[last.o.ps],align:'justify'})}else if(N.length&&(short||g.W>g.H*1.2)&&sec.paras.length)N[0].brk=1;
+      const first=N[0]?.p;if(last&&first&&!first.head&&!first.s.head&&first.s.align!=='center'&&last.full&&Math.abs(first.h-last.h)<last.h*.12&&!/[.?!。:]["'”’)\]]*\s*$/.test(last.ls.at(-1).t)&&first.x0<N[0].edge.x0+first.h*.8){const z=last.o.items.at(-1);if(z?.t&&!/\s$/.test(z.t)&&!glue(last.ls.at(-1).t,first.ls[0].t))z.t+=' ';last.o.items.push(...first.items);const f=N.shift();last.ls=f.p.ls;last.full=f.p.full;if(f.p.s.lh&&last.ls.length>1&&last.o.items.length)last.o.ps=pid({...M.paras[last.o.ps],align:'justify'})}else if(N.length&&(short||g.W>g.H*1.2||PG[PG.indexOf(g)-1]?.form)&&sec.paras.length)N[0].brk=1;
       flush();for(const x of N){if(x.p&&last&&last.col&&0)continue;const o=x.o||out(x.p);o.n=g.n;if(x.brk)o.brk=1;
         // 같은 쪽 안에서 단이 바뀌며 끊긴 문단
         const pr=sec.paras.at(-1);if(x.p&&last&&last.o===pr&&x.edge!==last.edge&&!x.brk&&last.full&&!x.p.head&&!x.p.s.head&&Math.abs(x.p.h-last.h)<last.h*.12&&!/[.?!。:]["'”’)\]]*\s*$/.test(last.ls.at(-1).t)&&x.p.x0<x.edge.x0+x.p.h*.8&&x.p.s.align!=='center'){const z=pr.items.at(-1);if(z?.t&&!/\s$/.test(z.t)&&!glue(last.ls.at(-1).t,x.p.ls[0].t))z.t+=' ';pr.items.push(...o.items);last={...x.p,o:pr,edge:x.edge};continue}

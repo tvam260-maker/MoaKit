@@ -490,6 +490,33 @@ async def 잘못된_글자를_그림과_견주어_되돌린다(a):
     for w in('4,286,517원','3,407,218','18,450,000','9,993,750','61,273','단기카드대출(현금서비스)','일부결제금액이월약정','이용가맹점','주식회사나래상점','솔빛(솔페이)','신용카드회원약관제47조에따라','포인트로카드이용대금이자동차감될예정입니다'):assert w in t,w
     assert x.count('<w:drawing')>=3,'도형으로 그린 제목이 빠졌다';assert'메아리페이'in t and'2026.10.04~2026.11.02'in t;assert x.count('<w:tbl>')>=2,'표가 풀어졌다';assert t.count('□')<=4,t.count('□');assert'604호'in t and'연휴·명절'in t,t[:300];eq(p.context.err,[])
 @test
+async def 명세서의_글과_그림을_제자리에_놓는다(a):
+    # 지어낸 두 쪽짜리 명세서(place.pdf). 선 없는 표의 칸과 들여쓰기로 셈한 글의 왼쪽이나 오른쪽 끝이 PDF의 자리와 맞아야 한다
+    p=await a.new();await a.open(p,F/'place.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#fdown',timeout=40000)
+    async with p.expect_download()as d:await p.click('#fdown')
+    x=unzip(pathlib.Path(await(await d.value).path()).read_bytes())['word/document.xml'].decode();pg=re.search(r'<w:pgMar[^>]*w:right="(\d+)"[^>]*w:left="(\d+)"',x);L=int(pg[2])/20;at={};pics=[]
+    def num(r,s):m=re.search(r,s);return int(m[1])/20 if m else 0
+    for t in re.findall(r'<w:tbl>.*?</w:tbl>',x,re.S):
+        for r in re.findall(r'<w:tr>.*?</w:tr>',t,re.S):
+            q=L+num(r'<w:tblInd w:w="(\d+)"',t)
+            for c in re.findall(r'<w:tc>.*?</w:tc>',r,re.S):
+                w=num(r'<w:tcW w:w="(\d+)"',c);s=re.sub('<[^>]+>','',c).strip();at.setdefault(s,[]).append((q+num(r'<w:ind w:left="(\d+)"',c),q+w-num(r'<w:ind [^>]*w:right="(\d+)"',c),'w:jc w:val="right"'in c));q+=w
+    # 글: (맞춘 쪽, PDF에서의 자리). 큰 숫자 셋은 저마다 제 칸의 오른쪽 끝에 있다
+    for s,r,v in(('6,935',1,182),('4,208',1,357),('61,270',1,531),('대출금',0,338),('2,300만원',1,274),('3,407,218',1,553),('일부결제금액이월약정',0,338),('00001234',1,93),('72,430',1,318)):
+        assert any(k==bool(r)and abs((hi if r else lo)-v)<5 for lo,hi,k in at.get(s,[])),(s,v,at.get(s))
+    # 큰 숫자 셋은 한 줄에 나란히 있고, 두 쪽은 쪽을 나누어 시작하며, 받는 이의 이름과 우편번호는 이어 붙이지 않는다
+    assert any(all(n in r for n in('4,208','61,270','6,935'))for r in re.findall(r'<w:tr>.*?</w:tr>',x,re.S));assert'pageBreakBefore'in x,'쪽 나눔';assert not[1 for q in re.findall(r'<w:p>.*?</w:p>',x,re.S)if re.search(r'홍길동.*0 1',re.sub('<[^>]+>','',q))],'이름과 우편번호'
+    eq(p.context.err,[])
+    # 앱에서 연 DOCX에서도 같은 자리에 보이는지 잰다
+    if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'DOCX 화면은 건너뜀'
+    p=await a.new();await a.open(p,('자리.docx',pathlib.Path(await(await d.value).path()).read_bytes()));await p.wait_for_function("moa.state().kind==='docx'",timeout=30000);await p.wait_for_timeout(800)
+    r=await p.evaluate("""()=>{const S=[...document.querySelectorAll('#pages section.docx')],o={n:S.length,h:S.map(s=>Math.round(s.scrollHeight/s.offsetWidth*595))};S.slice(0,2).forEach((s,i)=>{const b=s.getBoundingClientRect(),k=595/b.width,w=document.createTreeWalker(s,4);for(let n;n=w.nextNode();){const t=n.textContent.trim();if(t.length<3)continue;const g=document.createRange();g.selectNodeContents(n);const q=g.getBoundingClientRect();(o[i+t]??=[]).push([q.left-b.left,q.right-b.left,(q.top+q.bottom)/2-b.top].map(v=>Math.round(v*k)))}});return o}""")
+    bad=[]
+    for i,s,v,right,y in((0,'4,208',357,1,574),(0,'61,270',531,1,574),(0,'대출금',338,0,354),(0,'3,407,218',553,1,354),(0,'※명세서는',50,0,262),(0,'*고객님의',42,0,736),(1,'5,541,180',318,1,250),(1,'246,730',458,1,368)):
+        L=[q for k,l in r.items()if k.startswith(str(i)+s)for q in l]
+        if not any(abs(q[1 if right else 0]-v)<9 and abs(q[2]-y)<26 for q in L):bad.append((s,v,y,L))
+    assert not bad,(bad,r['n'],r['h']);return str((r['n'],r['h']))
+@test
 async def 선_없는_거래_내역을_줄마다_표로_옮긴다(a):
     p=await a.new();await a.open(p,F/'ledger.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#fdown',timeout=20000)
     msg=await p.inner_text('#fmsg')
@@ -513,7 +540,7 @@ async def 클로드에게_글자와_쪽을_확인받는다(a):
     if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'건너뜀: 외부 부품을 받을 수 없는 곳'
     p=await a.new(net=True,init=["window.SENT=[];const S=async(m,o)=>{const q=m[0].content;SENT.push([q,o.images.length]);return{truncated:false,text:q.includes('JSON')?'{\"1\":\"\"}':'## 이용내역\\n| 날짜 | 가맹점 | 금액 |\\n|---|---|---|\\n| 26.10.19 | 주식회사 나래상점 | 27,480 |\\n| 25.03.14 | 든든론 플러스(거치식환) | 768,751 |'}};S.limits=async()=>({images:true});window.claude={use:async n=>n==='sample'?S:null}"])
     await a.open(p,F/'wrong.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#pdlg[open]',timeout=15000);await p.click('#pgo');await p.wait_for_selector('#faib',state='visible',timeout=110000);await p.click('#faib')
-    await p.wait_for_selector('#fxg button canvas');eq(await p.evaluate('SENT.length'),0,'누르기 전에 보냈다');await p.click('#fxgo');await p.wait_for_function("SENT.length===1&&document.getElementById('fxm').textContent.length>10")
+    await p.wait_for_selector('#fxg button img');eq(await p.evaluate('SENT.length'),0,'누르기 전에 보냈다');await p.click('#fxgo');await p.wait_for_function("SENT.length===1&&document.getElementById('fxm').textContent.length>10")
     await p.click('#fxdlg .fxt button >> nth=1');await p.wait_for_function("document.getElementById('fxgo')&&!document.getElementById('fxgo').disabled");eq(await p.evaluate('SENT.length'),1);await p.click('#fxgo');await p.wait_for_selector('#fxr')
     t=await p.inner_text('#fxr');assert'든든론 플러스(거치식상환)'in t,t;eq(await p.evaluate("[...document.querySelectorAll('#fxr mark')].map(x=>x.textContent)"),['768,751'],'PDF에 없는 숫자');await p.click('#fxb .pick');await p.wait_for_selector('#fdlg[open]',timeout=60000);assert'초벌'in await p.inner_text('#fmsg');eq(p.context.err,[])
 @test
