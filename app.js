@@ -156,6 +156,7 @@ function layout(){
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
 const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
+  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str)i.str=''} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
   if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 // 글자 정보가 없는 기호(『』 등)가 있는 PDF: 처음 몇 쪽에서 생김새를 익힌 뒤 나머지 쪽은 앞뒤 글자를 보고 바꾼다
@@ -811,8 +812,8 @@ $('pgo').addEventListener('click',()=>{const f=pAsk;pAsk=null;$('pdlg').close();
 async function fromPdf(){
   const d=D,f=source[0],alive=()=>D===d;$('conv').disabled=true;
   try{
-    say('쪽을 살펴보는 중…',true);let bare=0;for(const p of P){await content(p);if(!alive())return;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
-    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽에 글자 정보가 없습니다. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
+    say('쪽을 살펴보는 중…',true);let bare=0,odd=0;for(const p of P){await content(p);if(!alive())return;if(p.odd)odd++;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
+    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽${odd?'은 글자 정보가 없거나 잘못되어, 그대로 옮기면 글자가 깨집니다':'에 글자 정보가 없습니다'}. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.${odd?' 표나 금액이 많은 문서는 그림 그대로 넣기가 정확합니다.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
     await script(at('lib/jszip.min.js'));await script(at('conv.js'));await script(at('p2d.js'));const L=await lib(),t0=Date.now();
     const ocr=how==='ocr'?async(p,n)=>{const v=p.page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(v.width*v.height))),w=p.page.getViewport({scale:s}),[cv]=blank(w.width,w.height);await p.page.render({canvas:cv,viewport:w}).promise;let t='';for(const c of columns(cv)){const o=await recognize(c.cv,LANG[$('plang').value][1],(m,x)=>alive()&&say(`${n}쪽의 글자를 읽는 중…${x===undefined?'':' '+Math.round(x*100)+'%'}`,true),alive);t+=o.text.trim()+'\n\n'}return t}:null;
     const{model,info}=await P2d.model(P,{content,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;

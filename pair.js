@@ -32,7 +32,7 @@ function kept(){const L=[...HOST?.moaShelf?.docs||[]].sort((a,b)=>b.t-a.t);for(c
 $('scan').replaceChildren(...Object.entries(SCAN).map(([k,v])=>{const o=el('option','',v[0]);o.value=k;return o}));try{$('scan').value=localStorage.getItem('pairscan')||'en'}catch{}if(!$('scan').value)$('scan').value='en';$('scan').addEventListener('change',()=>{try{localStorage.setItem('pairscan',$('scan').value)}catch{}});
 const tell=(t,v)=>{$('pmsg').textContent=t;$('pbar').value=v??0};
 // PDF에서 꺼낸 글자는 이 브라우저에 남겨 두고 다시 쓴다. 파일 내용의 지문으로 찾으므로 이름이 달라도 된다. pair-read.js의 읽는 방식을 바꾸면 READV를 올린다
-const READV=2,KEEPT=8;
+const READV=3,KEEPT=8;
 async function pdfText(b,alive){
   const scan=$('scan').value;let id='';try{id=`t:${READV}:`+[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}catch{}
   if(id)try{for(const k of[id,id+':'+scan]){const c=await get(k);if(c){put(k,{...c,at:Date.now()}).catch(()=>{});return{...JSON.parse(c.j),key:k}}}}catch(e){console.error(e)}

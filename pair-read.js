@@ -158,14 +158,14 @@ export async function readPdf(buf,tell,alive,scan='en'){
   const L=await lib().catch(()=>{throw new Fail(T('PDF 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요.','Could not load the PDF module. Check your internet connection.'))}),task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false,cMapUrl:at('lib/'),cMapPacked:true,standardFontDataUrl:at('lib/'),wasmUrl:at('lib/'),BinaryDataFactory:Data,useWorkerFetch:false});
   task.onPassword=()=>{task.destroy()};let doc;try{doc=await task.promise}catch(e){console.error(e);throw new Fail(T('PDF를 열 수 없습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.','This PDF cannot be opened. It may be password-protected or damaged.'))}
   try{
-    const N=doc.numPages,pages=[],n0=[];
-    for(let i=1;i<=N;i++){tell(T(`글자를 꺼내는 중… ${i}/${N}쪽`,`Reading text… page ${i} of ${N}`),i/N);const p=await doc.getPage(i),v=p.getViewport({scale:1}),t=await p.getTextContent();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));n0.push(t.items.reduce((n,x)=>n+(x.str||'').trim().length,0));pages.push(itemLines(t.items,v.height));p.cleanup()}
+    const N=doc.numPages,pages=[],n0=[],odd=new Set();
+    for(let i=1;i<=N;i++){tell(T(`글자를 꺼내는 중… ${i}/${N}쪽`,`Reading text… page ${i} of ${N}`),i/N);const p=await doc.getPage(i),v=p.getViewport({scale:1}),t=await p.getTextContent();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));if(badText(t.items)){odd.add(i);t.items=[]}n0.push(t.items.reduce((n,x)=>n+(x.str||'').trim().length,0));pages.push(itemLines(t.items,v.height));p.cleanup()}
     const seen=async(i,scan)=>{
       const p=await doc.getPage(i),b=p.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(b.width*b.height))),v=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
       const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvas:c,viewport:v}).promise;if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));const l=await readLines(c,scan,scan==='en'?'3':'4',scan==='en'?70:45);c.width=c.height=0;p.cleanup();if(!alive())throw new Fail(T('취소했습니다.','Cancelled.'));return{l,s}};
     if(n0.reduce((a,b)=>a+b,0)/N>=100){
       // 글자가 있는 PDF에 그림으로만 된 쪽이 섞여 있으면 그 쪽은 글자를 읽어 넣는다. 글이 적게 읽히면 삽화로 보고 그대로 둔다
-      const bare=[],read=[],lack=[];for(let i=1;i<=N;i++)if(n0[i-1]<40&&await pictured(L,doc,i))bare.push(i);
+      const bare=[],read=[],lack=[];for(let i=1;i<=N;i++)if(n0[i-1]<40&&(odd.has(i)||await pictured(L,doc,i)))bare.push(i);
       const all=pages.flat().map(l=>l.t).join(''),k=(all.match(/[가-힣]/g)||[]).length>all.length*.25&&scan==='en'?'ke':scan;
       for(const[q,i]of bare.entries()){tell(T(`그림으로 된 쪽의 글자를 읽는 중… ${q+1}/${bare.length}`,`Recognizing scanned pages… ${q+1} of ${bare.length}`),q/bare.length);
         try{const{l,s}=await seen(i,k);if(l.reduce((n,x)=>n+x.t.replace(/\s/g,'').length,0)>=80){pages[i-1]=l.map(o=>({...o,x:o.x/s,r:o.r/s,y:o.y/s}));read.push(i)}}catch(e){if(!alive()||e instanceof Fail&&bare.length===q)throw e;console.error(e);lack.push(...bare.slice(q));break}}

@@ -458,6 +458,29 @@ def pdf(pages):  # pages: 글(줄 목록)이거나 JPEG
     n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
 WORDS='The study of religion begins with the people who live it and the words they use to describe it each day'.split()
 def lines(k,n=12):return[' '.join(WORDS[(i*3+j+k)%len(WORDS)]for j in range(10))+'.'for i in range(n)]
+def badpdf(good,wrong):  # good을 적었는데 유니코드 표가 wrong으로 읽게 하는 PDF. 글꼴을 넣지 않아 pdf.js는 화면에도 wrong을 그린다
+    cs=sorted({c for l in good for c in l});M={}
+    for g,w in zip(good,wrong):M.update(zip(g,w))
+    tu=('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange %d beginbfchar\n'%len(cs)+'\n'.join(f'<{ord(c):04X}> <{ord(M[c]):04X}>'for c in cs)+'\nendbfchar endcmap end end').encode()
+    c=b'BT /F 12 Tf 16 TL 70 770 Td '+b' '.join(b'<%s> Tj T*'%l.encode('utf-16-be').hex().encode()for l in good)+b' ET';st=lambda b:b'<</Length %d>>stream\n'%len(b)+b+b'\nendstream'
+    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'<</Type/Pages/Kids[3 0 R]/Count 1>>',b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>',st(c),b'<</Type/Font/Subtype/Type0/BaseFont/HYSMyeongJo-Medium/Encoding/UniKS-UCS2-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>',b'<</Type/Font/Subtype/CIDFontType0/BaseFont/HYSMyeongJo-Medium/CIDSystemInfo<</Registry(Adobe)/Ordering(Korea1)/Supplement 1>>/DW 1000/FontDescriptor 8 0 R>>',st(tu),b'<</Type/FontDescriptor/FontName/HYSMyeongJo-Medium/Flags 6/FontBBox[0 -148 1001 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 880/StemV 80>>']
+    o=b'%PDF-1.4\n';X=[]
+    for i,x in enumerate(O,1):X.append(len(o));o+=b'%d 0 obj'%i+x+b'endobj\n'
+    n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
+@test
+async def 글자_정보가_잘못된_PDF를_그대로_옮기지_않는다(a):
+    good=['단기카드대출 이용금액과 결제일을 안내합니다','청구 금액 4,286,517원 결제 예정일 확인'];cs=sorted({c for l in good for c in l if'가'<=c<='힣'})
+    odd=[chr(c)for c in range(0xac00,0xd7a4)if len(chr(c).encode('euc-kr','ignore'))!=2];m={c:odd[i*97%len(odd)]for i,c in enumerate(cs)};wrong=[''.join(m.get(c,c)for c in l)for l in good]
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await a.open(p,('명세서.pdf',badpdf(good,wrong)));await p.evaluate("document.getElementById('conv').click()")
+        await p.wait_for_selector('#pdlg[open]',timeout=15000);t=await p.inner_text('#pmsg2');assert('잘못'if l=='ko-KR'else'wrong')in t,t
+        await p.check('[name=pw2][value=pic]');await p.click('#pgo');await p.wait_for_selector('#fdown',timeout=15000)
+        async with p.expect_download()as d:await p.click('#fdown')
+        z=unzip(pathlib.Path(await(await d.value).path()).read_bytes());x=z['word/document.xml'].decode();assert not any(w in x for w in set(m.values())),'깨진 글자가 들어갔다';assert'<w:drawing'in x,'쪽의 그림이 없다'
+        eq(p.context.err,[])
+    # 읽기, 전체 검색, 번역 대조에도 깨진 글자를 주지 않는다. 바른 글은 그대로 둔다
+    r=await p.evaluate("""([w,g])=>{const f=s=>badText([{str:s}]);return[f(w),f(g),f('뷁 똠방각하 펲시콜라 '+g),f('The quick brown fox 123'),f('')]}""",[' '.join(wrong),' '.join(good)]);eq(r,[True,False,False,False,False])
+    p=await a.new();await a.open(p,('바른글.pdf',badpdf(good,good)));await p.evaluate("document.getElementById('conv').click()");await p.wait_for_timeout(2500);eq(await p.locator('#pdlg[open]').count(),0,'바른 PDF를 의심했다');eq(p.context.err,[])
 @test
 async def 그림으로_된_쪽을_빠뜨리지_않는다(a):
     import base64

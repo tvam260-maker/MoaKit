@@ -146,6 +146,7 @@ function layout(){
 
 /* ---------- 글자 추출과 문단 복원 ---------- */
 const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
+  if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str)i.str=''} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
   if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 const signs=new WeakMap();
@@ -767,8 +768,8 @@ $('pgo').addEventListener('click',()=>{const f=pAsk;pAsk=null;$('pdlg').close();
 async function fromPdf(){
   const d=D,f=source[0],alive=()=>D===d;$('conv').disabled=true;
   try{
-    say("Checking the pages…",true);let bare=0;for(const p of P){await content(p);if(!alive())return;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
-    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`${bare} of ${P.length} pages have no text. The app can read the text from the pictures so you can edit it, but some letters will be wrong.`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
+    say("Checking the pages…",true);let bare=0,odd=0;for(const p of P){await content(p);if(!alive())return;if(p.odd)odd++;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
+    let how='pic';if(bare){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`${bare} of ${P.length} pages have ${odd?'missing or wrong text data, so copying it would give garbled letters':'no text'}. The app can read the text from the pictures so you can edit it, but some letters will be wrong.${odd?' For tables and amounts, keeping the page as a picture is more accurate.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
     await script(at('lib/jszip.min.js'));await script(at('en/conv.js'));await script(at('en/p2d.js'));const L=await lib(),t0=Date.now();
     const ocr=how==='ocr'?async(p,n)=>{const v=p.page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(v.width*v.height))),w=p.page.getViewport({scale:s}),[cv]=blank(w.width,w.height);await p.page.render({canvas:cv,viewport:w}).promise;let t='';for(const c of columns(cv)){const o=await recognize(c.cv,LANG[$('plang').value][1],(m,x)=>alive()&&say(`Reading text on page ${n}…${x===undefined?'':' '+Math.round(x*100)+'%'}`,true),alive);t+=o.text.trim()+'\n\n'}return t}:null;
     const{model,info}=await P2d.model(P,{content,joiner,head:HEAD,ocr,OPS:L.OPS,alive,prog:t=>{if(Date.now()-t0>500)say(t,true)}});if(ocr)endOcr();const r=await Conv.docx(model,d.meta?.title||stem(f.name));if(!alive())return;
