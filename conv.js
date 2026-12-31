@@ -4,7 +4,7 @@ const Conv=(()=>{
   const esc=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),tw=pt=>Math.round(pt*20),hex=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c.slice(1).toUpperCase():'';
   const TINY='<w:p><w:pPr>%<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>',tiny=(a='')=>TINY.replace('%',a),serif=n=>/바탕|명조|궁서|순명|신문|batang|myeongjo|times|serif/i.test(n);
   async function docx(m,title=''){
-    const count={},media={},fonts=new Set(),notes=[],lost={eq:0,pic:0},parts=[];let pid=0;
+    const count={},media={},fonts=new Set(),notes=[],lost={eq:0,pic:0},parts=[];let pid=0,tinySt=false,brkSt=false;
     const newPart=(name,type)=>{const p={name,type,rels:[],x:''};parts.push(p);return p},doc=newPart('document'),fnp=newPart('footnotes','footnotes');
     const rel=(part,type,target)=>{let r=part.rels.find(x=>x.target===target);if(!r)part.rels.push(r={id:'rId'+(part.rels.length+1),type,target});return r.id};
     const rPr=(c,x='')=>{
@@ -32,11 +32,13 @@ const Conv=(()=>{
     async function para(p,ctx,out){
       const s=m.paras[p.ps],sec=ctx.sec;let R='',first=true,brk=p.brk&&ctx.top&&out.has;const size=Math.max(0,...p.items.map(i=>'t'in i?m.chars[i.cs]?.size||0:0))||m.chars[p.items.find(i=>i.cs!=null)?.cs]?.size||10;
       const put=x=>{out.push(x);out.tbl=false;if(out.has!==undefined)out.has=true},ppr=()=>{
-        let o='';if(brk){o+='<w:pageBreakBefore/>';brk=false}if(s){const hang=s.indent<0?-s.indent:0,L=Math.min(s.left+hang,ctx.w*.6);
-          o+=`<w:spacing w:before="${first?tw(Math.max(0,s.before)):0}" w:after="${tw(Math.max(0,s.after))}"${s.lh?` w:line="${tw(Math.max(1,s.lh)*size)}" w:lineRule="atLeast"`:''}/>`;
+        let o=s?.pic?'<w:pStyle w:val="Tiny"/>':'';if(s?.pic)tinySt=true;if(brk){o+='<w:pageBreakBefore/>';brk=false}if(s){const hang=s.indent<0?-s.indent:0,L=Math.min(s.left+hang,ctx.w*(s.ex?.97:.6));
+          o+=`<w:spacing w:before="${first?tw(Math.max(0,s.before)):0}" w:after="${tw(Math.max(0,s.after))}"${s.lh?` w:line="${tw(Math.max(1,s.lh)*size)}" w:lineRule="${s.ex?'exact':'atLeast'}"`:''}/>`;
           if(L>0||s.right>0||s.indent)o+=`<w:ind w:left="${tw(Math.max(0,L))}" w:right="${tw(Math.max(0,s.right))}"${first&&hang?` w:hanging="${tw(Math.min(hang,L))}"`:first&&s.indent>0?` w:firstLine="${tw(s.indent)}"`:''}/>`;
           o+=`<w:jc w:val="${{justify:'both',center:'center',right:'right'}[s.align]||'left'}"/>`;if(s.head==='OUTLINE'&&first)o+=`<w:outlineLvl w:val="${Math.min(8,s.level)}"/>`}return o},
-      flush=(force)=>{if(!R&&!force)return;const e=!R&&m.chars[p.items.find(i=>i.cs!=null)?.cs];put(`<w:p><w:pPr>${ppr()}${e?rPr(e):''}</w:pPr>${R}</w:p>`);R='';first=false};
+      flush=(force)=>{if(!R&&!force)return;const e=!R&&m.chars[p.items.find(i=>i.cs!=null)?.cs];put(`<w:p><w:pPr>${ppr()}${s?.pic?'<w:rPr><w:sz w:val="2"/></w:rPr>':e?rPr(e):''}</w:pPr>${R}</w:p>`);R='';first=false};
+      // 'st': 쪽 나눔을 문단 모양(Break)으로 넣는다. 앱의 DOCX 보기(docx-preview)는 문단에 바로 적은 쪽 나눔을 지나친다
+      if(brk&&p.brk==='st'){put(tiny('<w:pStyle w:val="Break"/>'));brk=false;brkSt=true}
       if(p.col&&ctx.top&&ctx.top.n>1&&out.has)R+='<w:r><w:br w:type="column"/></w:r>';
       const h=head(s,sec);if(h)R+=run(h+' ',m.chars[p.items.find(i=>i.t)?.cs]);if(ctx.lead){R+=ctx.lead;ctx.lead=''}
       const solid=async x=>{flush();if(brk){put(tiny('<w:pageBreakBefore/>'));brk=false}if(out.tbl)put(tiny());out.push(x);out.tbl=true;if(out.has!==undefined)out.has=true;first=false};
@@ -46,29 +48,30 @@ const Conv=(()=>{
         else if(it.pno)R+=PAGE(m.chars[it.cs]);
         else if(it.eq!==undefined){lost.eq++;R+=run(`[수식: ${it.eq.replace(/\s+/g,' ').trim()}]`,{...m.chars[0],color:'#7A4B00'})}
         else if(it.note){if(ctx.part!==doc)continue;const n=notes.length+2;notes.push(1);const c={part:fnp,sec,w:ctx.pw,h:ctx.h,lead:'<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>'};fnp.x+=`<w:footnote w:id="${n}">${await blocks(it.note,c)}</w:footnote>`;R+=`<w:r>${rPr({size:m.chars[0]?.size},'<w:vertAlign w:val="superscript"/>')}<w:footnoteReference w:id="${n}"/></w:r>`}
-        else if('img'in it){if(it.inl)R+=await image(it,ctx);else{flush();R+=await image(it,ctx);flush()}}
+        else if('img'in it){if(it.inl){const x=await image(it,ctx);R+=s?.pic?x.replace('<w:r>','<w:r><w:rPr><w:sz w:val="2"/></w:rPr>'):x}else{flush();R+=await image(it,ctx);flush()}}
         else if(it.box){if(!it.box.length)continue;if(it.cap){flush();for(const q of it.box)await para(q,{...ctx,top:null},out);first=false}else{const w=tw(ctx.w);await solid(`<w:tbl><w:tblPr><w:tblW w:w="${w}" w:type="dxa"/>${bord()}<w:tblLayout w:type="fixed"/>${mar}</w:tblPr><w:tblGrid><w:gridCol w:w="${w}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${await blocks(it.box,{...ctx,top:null,w:ctx.w-10})}</w:tc></w:tr></w:tbl>`)}}
-        else if(it.table)await solid(await table(it.table,ctx,s?.align));
+        else if(it.table)await solid(await table(it.table,ctx,s?.align,s?.ex?s.left:0));
       }
       if(R||!any)flush(true);
     }
     const bord=()=>`<w:tblBorders>${['top','left','bottom','right'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="555555"/>`).join('')}</w:tblBorders>`,mar='<w:tblCellMar><w:top w:w="28" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="28" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar>';
     async function blocks(ps,ctx){const o=newOut();for(const p of ps)await para(p,ctx,o);if(!o.length||o.tbl)o.push(o.length?tiny():'<w:p/>');return o.join('')}
     const edge=(k,v)=>{const x=/^([\d.]+)px (\w+) ?(#\w{6})?/.exec(v||'');return x?`<w:${k} w:val="${{solid:'single',double:'double',dotted:'dotted',dashed:'dashed'}[x[2]]||'single'}" w:sz="${Math.max(2,Math.min(48,Math.round(+x[1]*.75*8)))}" w:space="0" w:color="${hex(x[3])||'000000'}"/>`:`<w:${k} w:val="nil"/>`};
-    async function table(t,ctx,al){
+    // t.lay: 자리를 맞추려고 쓰는 선 없는 표(칸 안쪽 여백 없음), t.tight: 위아래 여백이 없는 표, ind: 왼쪽에서 띄우는 거리
+    async function table(t,ctx,al,ind=0){
       // Word의 표는 63열까지이다. 넘는 표는 열을 잘라 버리지 않고 63열씩 나누어 이어 놓는다
       const wide=Math.min(t.cols||1,Math.max(...t.cells.map(c=>c.c+c.cs)));
-      if(wide>63){lost.wide=(lost.wide||0)+1;const o=[];for(let s=0;s<wide;s+=63){const L=t.cells.filter(c=>c.c<s+63&&c.c+c.cs>s).map(c=>{const a=Math.max(c.c,s),b=Math.min(c.c+c.cs,s+63);return{...c,c:a-s,cs:b-a,w:c.w&&c.w*(b-a)/c.cs,ps:c.c>=s?c.ps:[]}});if(L.length)o.push(await table({...t,cols:Math.min(63,wide-s),cells:L,w:0},ctx,al))}return o.join('<w:p/>')}
+      if(wide>63){lost.wide=(lost.wide||0)+1;const o=[];for(let s=0;s<wide;s+=63){const L=t.cells.filter(c=>c.c<s+63&&c.c+c.cs>s).map(c=>{const a=Math.max(c.c,s),b=Math.min(c.c+c.cs,s+63);return{...c,c:a-s,cs:b-a,w:c.w&&c.w*(b-a)/c.cs,ps:c.c>=s?c.ps:[]}});if(L.length)o.push(await table({...t,cols:Math.min(63,wide-s),cells:L,w:0},ctx,al,ind))}return o.join('<w:p/>')}
       const C=Math.max(1,Math.min(63,t.cols||1,Math.max(...t.cells.map(c=>c.c+c.cs)))),cells=t.cells.filter(c=>c.c<C),rows=Math.min(20000,Math.max(1,t.rows||1,...cells.map(c=>c.r+1))),cw=Array(C).fill(0);
       for(const c of cells)if(c.cs===1&&c.w)cw[c.c]=Math.max(cw[c.c],c.w);
       for(const c of[...cells].sort((a,b)=>a.cs-b.cs)){if(c.cs<2||!c.w)continue;const z=[];let sum=0;for(let i=c.c;i<Math.min(C,c.c+c.cs);i++){sum+=cw[i];if(!cw[i])z.push(i)}for(const i of z)cw[i]=Math.max(8,(c.w-sum)/z.length)}
       const tot0=cw.reduce((a,b)=>a+b,0),fill=tot0?Math.max(10,((t.w||ctx.w)-tot0)/Math.max(1,cw.filter(x=>!x).length)):(t.w||ctx.w)/C;for(let i=0;i<C;i++)cw[i]||=fill;let tot=cw.reduce((a,b)=>a+b,0);const k=Math.min(1,ctx.w/tot);for(let i=0;i<C;i++)cw[i]*=k;tot*=k;
       const at=Array.from({length:rows},()=>Array(C).fill(null));for(const c of cells)for(let r=c.r;r<Math.min(rows,c.r+c.rs);r++)for(let i=c.c;i<Math.min(C,c.c+c.cs);i++)at[r][i]??=c;
-      const sw=(a,n)=>{let x=0;for(let i=a;i<Math.min(C,a+n);i++)x+=cw[i];return x};let o=`<w:tbl><w:tblPr><w:tblW w:w="${tw(tot)}" w:type="dxa"/>${al==='center'||al==='right'?`<w:jc w:val="${al}"/>`:''}<w:tblLayout w:type="fixed"/>${mar}</w:tblPr><w:tblGrid>${cw.map(x=>`<w:gridCol w:w="${tw(x)}"/>`).join('')}</w:tblGrid>`;
+      const sw=(a,n)=>{let x=0;for(let i=a;i<Math.min(C,a+n);i++)x+=cw[i];return x};let o=`<w:tbl><w:tblPr><w:tblW w:w="${tw(tot)}" w:type="dxa"/>${al==='center'||al==='right'?`<w:jc w:val="${al}"/>`:ind>0?`<w:tblInd w:w="${tw(ind)}" w:type="dxa"/>`:''}<w:tblLayout w:type="fixed"/>${t.lay?mar.replace(/w:w="\d+"/g,'w:w="0"'):t.tight?mar.replace(/w:w="28"/g,'w:w="0"').replace(/w:w="100"/g,'w:w="20"'):mar}</w:tblPr><w:tblGrid>${cw.map(x=>`<w:gridCol w:w="${tw(x)}"/>`).join('')}</w:tblGrid>`;
       for(let r=0;r<rows;r++){const hs=cells.filter(c=>c.r===r&&c.rs===1&&c.h).map(c=>c.h),hh=hs.length?Math.max(...hs):0;o+=`<w:tr>${hh?`<w:trPr><w:trHeight w:val="${tw(Math.min(hh,ctx.h*.9))}" w:hRule="atLeast"/></w:trPr>`:''}`;
         for(let i=0;i<C;){const c=at[r][i];if(!c){o+=`<w:tc><w:tcPr><w:tcW w:w="${tw(cw[i])}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`;i++;continue}
           let n=1;while(i+n<C&&at[r][i+n]===c)n++;const f=m.fills[c.fill],w=sw(i,n),bg=hex(f?.bg),own=c.r===r&&c.c===i;
-          o+=`<w:tc><w:tcPr><w:tcW w:w="${tw(w)}" w:type="dxa"/>${n>1?`<w:gridSpan w:val="${n}"/>`:''}${c.rs>1?`<w:vMerge${own?' w:val="restart"':''}/>`:''}${f?`<w:tcBorders>${edge('top',f.t)}${edge('left',f.l)}${edge('bottom',f.b)}${edge('right',f.r)}</w:tcBorders>`:''}${bg&&bg!=='FFFFFF'?`<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`:''}<w:vAlign w:val="${{middle:'center',bottom:'bottom'}[c.va]||'top'}"/></w:tcPr>${own?await blocks(c.ps,{...ctx,top:null,w:Math.max(20,w-10)}):'<w:p/>'}</w:tc>`;i+=n}
+          o+=`<w:tc><w:tcPr><w:tcW w:w="${tw(w)}" w:type="dxa"/>${n>1?`<w:gridSpan w:val="${n}"/>`:''}${c.rs>1?`<w:vMerge${own?' w:val="restart"':''}/>`:''}${f?`<w:tcBorders>${edge('top',f.t)}${edge('left',f.l)}${edge('bottom',f.b)}${edge('right',f.r)}</w:tcBorders>`:''}${bg&&bg!=='FFFFFF'?`<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`:''}<w:vAlign w:val="${{middle:'center',bottom:'bottom'}[c.va]||'top'}"/></w:tcPr>${own?await blocks(c.ps,{...ctx,top:null,w:Math.max(20,w-(t.lay?0:t.tight?2:10))}):'<w:p/>'}</w:tc>`;i+=n}
         o+='</w:tr>'}
       return o+'</w:tbl>'}
     const body=newOut();body.has=false;let final='',hn=0;
@@ -78,7 +81,7 @@ const Conv=(()=>{
       await band('head','header');await band('foot','footer');refs.sort();
       const S={n:1,gap:0,type:'nextPage'},sect=()=>`<w:sectPr>${refs.sort((a,b)=>b.includes('headerRef')-a.includes('headerRef')).join('')}<w:type w:val="${S.type}"/><w:pgSz w:w="${tw(g.w)}" w:h="${tw(g.h)}"${g.w>g.h?' w:orient="landscape"':''}/><w:pgMar w:top="${tw(g.t)}" w:right="${tw(g.r)}" w:bottom="${tw(g.b)}" w:left="${tw(g.l)}" w:header="${tw(g.hd??g.t/2)}" w:footer="${tw(g.ft??g.b/2)}" w:gutter="0"/><w:cols${S.n>1?` w:num="${S.n}"`:''} w:space="${tw(S.gap||20)}"/></w:sectPr>`;
       S.close=()=>{body.push(tiny().replace('<w:rPr><w:sz w:val="2"/></w:rPr>','<w:rPr><w:sz w:val="2"/></w:rPr>'+sect()));body.tbl=false;body.has=false;S.type='continuous'};
-      body.has=false;let q=0;for(const p of sec.paras){const cold=p.items.find(i=>i.cold)?.cold,n=cold?.n??S.n;await para(p,{part:doc,sec,w:Math.max(40,(pw-(n-1)*(cold?.gap??S.gap))/n),pw,h:ph,top:S},body);if(++q%200===0)await new Promise(r=>setTimeout(r))}
+      body.has=false;let q=0;for(const p of sec.paras){const cold=p.items.find(i=>i.cold)?.cold,n=cold?.n??S.n;await para(p,{part:doc,sec,w:Math.max(40,(pw-(n-1)*(cold?.gap??S.gap))/n),pw,h:ph,top:S},body);if(++q%200===0)await moaStay.rest()}
       if(si<m.sections.length-1)S.close();else{if(body.tbl||!body.length)body.push(tiny());final=sect()}
     }
     doc.x=body.join('')+final;
@@ -91,7 +94,7 @@ const Conv=(()=>{
     z.file('docProps/core.xml',H+`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(title)}</dc:title></cp:coreProperties>`);
     const ROOT={document:['w:document','w:body'],footnotes:['w:footnotes'],header:['w:hdr'],footer:['w:ftr']};
     for(const p of use){const[a,b]=ROOT[p.type||'document'];z.file(`word/${p.name}.xml`,H+`<${a} ${NS}>${b?`<${b}>`:''}${p.x}${b?`</${b}>`:''}</${a}>`);if(p.rels.length)z.file(`word/_rels/${p.name}.xml.rels`,H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${p.rels.map(r=>`<Relationship Id="${r.id}" Type="${RT}/${r.type}" Target="${r.target}"/>`).join('')}</Relationships>`)}
-    z.file('word/styles.xml',H+`<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr>${bf}<w:sz w:val="${Math.round((base?.size||10)*2)}"/><w:szCs w:val="${Math.round((base?.size||10)*2)}"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`);
+    z.file('word/styles.xml',H+`<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr>${bf}<w:sz w:val="${Math.round((base?.size||10)*2)}"/><w:szCs w:val="${Math.round((base?.size||10)*2)}"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${tinySt?'<w:style w:type="paragraph" w:customStyle="1" w:styleId="Tiny"><w:name w:val="Tiny"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:style>':''}${brkSt?'<w:style w:type="paragraph" w:customStyle="1" w:styleId="Break"><w:name w:val="Break"/><w:basedOn w:val="Normal"/><w:pPr><w:pageBreakBefore/></w:pPr><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:style>':''}</w:styles>`);
     z.file('word/settings.xml',H+`<w:settings xmlns:w="${W}">${notes.length?'<w:footnotePr><w:footnote w:id="0"/><w:footnote w:id="1"/></w:footnotePr>':''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
     z.file('word/fontTable.xml',H+`<w:fonts xmlns:w="${W}">${[...fonts].filter(Boolean).map(n=>`<w:font w:name="${esc(n)}">${/^(바탕|맑은 고딕|굴림|돋움|궁서|batang|malgun gothic)$/i.test(n)?'':`<w:altName w:val="${serif(n)?'바탕':'맑은 고딕'}"/>`}<w:family w:val="${serif(n)?'roman':'swiss'}"/></w:font>`).join('')}</w:fonts>`);
     for(const p of pics)z.file('word/'+p.name,p.data,{compression:/png|jpeg|gif/.test(p.ext)?'STORE':'DEFLATE'});

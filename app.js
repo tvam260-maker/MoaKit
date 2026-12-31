@@ -818,10 +818,10 @@ async function unmix(S,alive){
   }catch(e){if(!alive()||e instanceof Fail)throw e;console.error(e)}
 }
 async function fromPdf(again){
-  const d=D,f=source[0],alive=()=>D===d;$('conv').disabled=true;
+  const d=D,f=source[0],alive=()=>D===d,stay=moaStay.begin();$('conv').disabled=true;
   try{
     say('쪽을 살펴보는 중…',true);let bare=0,odd=0;for(const p of P){await content(p);if(!alive())return;if(p.odd)odd++;if(p.its.reduce((s,i)=>s+i.str.trim().length,0)<8)bare++}
-    let how=again||'pic';if(bare&&!again){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽${odd?'은 글자 정보가 없거나 잘못되어, 그대로 옮기면 글자가 깨집니다':'에 글자 정보가 없습니다'}. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.${odd?' 표나 금액이 많은 문서는 그림 그대로 넣기가 정확합니다.':''}`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
+    let how=again||'pic';if(bare&&!again){say('');$('plang').replaceChildren(...[...$('olang').options].map(o=>o.cloneNode(true)));$('plang').value=$('olang').value;$('pmsg2').textContent=`전체 ${P.length}쪽 가운데 ${bare}쪽${odd?'은 글자 정보가 없거나 잘못되어, 그대로 옮기면 글자가 깨집니다':'에 글자 정보가 없습니다'}. 글자를 읽어 넣으면 고칠 수 있지만 틀린 글자가 섞입니다.${odd?' 표나 금액이 많은 문서는 그림 그대로 넣기가 정확합니다.':''} 다른 앱을 쓰면 느려지거나 멈출 수 있습니다. 갤럭시에서는 분할 화면이나 팝업 화면으로 함께 띄워 두세요.`;$('pdlg').showModal();how=await new Promise(k=>pAsk=k);if(!how||!alive())return}
     await script(at('lib/jszip.min.js'));await script(at('conv.js'));await script(at('p2d.js'));const L=await lib(),t0=Date.now();
     const ocr=how==='ocr'?async(p,n)=>{const v=p.page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12e6/(v.width*v.height))),w=p.page.getViewport({scale:s}),[cv]=blank(w.width,w.height);await p.page.render({canvas:cv,viewport:w}).promise;let t='';for(const c of columns(cv)){const o=await recognize(c.cv,LANG[$('plang').value][1],(m,x)=>alive()&&say(`${n}쪽의 글자를 읽는 중…${x===undefined?'':' '+Math.round(x*100)+'%'}`,true),alive);t+=o.text.trim()+'\n\n'}return t}:null;
     if(ocr&&odd)await unmix(P.filter(p=>p.odd&&!p.fix),alive);const back=ocr?p=>p.fix?Promise.resolve(p.fix):content(p):content;
@@ -831,7 +831,7 @@ async function fromPdf(again){
     if(info.ai)x.push(`${info.ai}쪽은 클로드가 그림을 보고 적은 초벌입니다. 노란 숫자는 PDF에서 확인하지 못한 것입니다.`);
     say('');await offer({blob:r.blob,ext:'docx'},stem(f.name),`Word 문서로 바꾸었습니다. ${x.join(' ')} 글자의 자리를 보고 짐작한 것이라 문단과 표가 원본과 다를 수 있습니다.`);
     dispatchEvent(new CustomEvent('moafix',{detail:!!ocr&&!!(D.fx||odd)}));
-  }catch(e){if(alive()){console.error(e);say(e instanceof Fail?e.message:'이 PDF는 Word 문서로 바꾸지 못했습니다.')}}finally{$('conv').disabled=false}
+  }catch(e){if(alive()){console.error(e);say(e instanceof Fail?e.message:'이 PDF는 Word 문서로 바꾸지 못했습니다.')}}finally{stay();$('conv').disabled=false}
 }
 
 // 한글·Word 문서를 PDF로 저장하기: 원본 화면을 그대로 인쇄 기능에 넘긴다(설치형에서만)
@@ -1117,9 +1117,11 @@ function leading(body,css){
   const K=/[\uAC00-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(body.textContent)?1.3:1.17,fix=v=>{v=v.trim();if(/^\d*\.?\d+$/.test(v))return +(v*K).toFixed(3)+'';const m=/^calc\(\s*100%\s*\+\s*([\d.]+)(pt|px)\s*\)$/.exec(v);return m?`max(${K}em, ${m[1]}${m[2]})`:v};
   for(const t of css.querySelectorAll('style'))t.textContent=t.textContent.replace(/(line-height\s*:)([^;}]+)/g,(_,a,v)=>a+' '+fix(v));
   for(const e of body.querySelectorAll('[style*="line-height"]')){const v=e.style.lineHeight;if(v)e.style.lineHeight=fix(v)}
+  // 그림만 든 문단과 사이를 띄우는 1pt 문단: docx-preview는 문단에 글자 크기를 주지 않아 빈 줄 하나만큼 벌어진다
+  for(const p of body.querySelectorAll('p.docx_tiny,p.docx_break,p[style*="line-height: 1pt"]')){p.style.fontSize='1pt';p.style.minHeight='0';if(!p.textContent.trim())p.style.lineHeight='1pt'}
   // 줄 간격이 고정 값이라 큰 글자가 들어가지 못하는 문단은 글자에 맞춰 넓힌다
   const box=el('div'),wide=[];box.style.cssText='position:absolute;visibility:hidden;left:-99999px;top:0;contain:strict;width:800px;height:10px';box.append(css,body);document.body.append(box);
-  try{for(const p of body.querySelectorAll('p')){const h=parseFloat(getComputedStyle(p).lineHeight);if(!h)continue;let f=0;for(const x of p.querySelectorAll('span'))if(x.firstChild?.nodeType===3&&x.textContent.trim())f=Math.max(f,parseFloat(getComputedStyle(x).fontSize));if(f&&h<f*1.08)wide.push(p)}
+  try{for(const p of body.querySelectorAll('p')){const h=parseFloat(getComputedStyle(p).lineHeight);if(!h)continue;let f=0;for(const x of p.querySelectorAll('span'))if(x.firstChild?.nodeType===3&&x.textContent.trim())f=Math.max(f,parseFloat(getComputedStyle(x).fontSize));if(f&&h<f*1.08)wide.push(p);else if(f&&/^[\d.]+pt$/.test(p.style.lineHeight))p.style.fontSize=f+'px'} // 고정 줄 높이에서 문단과 글자의 크기가 다르면 줄이 그만큼 벌어진다
     for(const p of wide)p.style.lineHeight=K}finally{box.remove();css.remove();body.remove()}
 }
 async function docxPrint(d){
@@ -1502,11 +1504,11 @@ async function recognize(cv,langs,tell,alive){
   const img=await(await new Promise(k=>cv.toBlob(k,'image/png'))).arrayBuffer();
   if(!alive())throw new Fail('취소했습니다.');
   if(!ow){for(const l of langs)if(!data.some(d=>d[0]===l))data.push([l,await tdata[l]]);if(!alive())throw new Fail('취소했습니다.');const u=URL.createObjectURL(new Blob([PARTW,OCRW],{type:'text/javascript'}));ow=new Worker(u);setTimeout(()=>URL.revokeObjectURL(u),5000)}
-  const w=ow;return new Promise((ok,no)=>{
+  const w=ow,stay=moaStay.begin();return new Promise((ok,no)=>{
     w.onmessage=({data:[k,v]})=>{if(k==='step')tell(v);else if(k==='pct')tell('글자를 읽는 중…',v);else if(k==='done'){langs.forEach(l=>owHas.add(l));ok(v)}else{console.error('ocr',v);endOcr();no(new Fail(/part changed/.test(v)?'받은 부품이 확인해 둔 것과 달라 쓰지 않았습니다. 새 판이 있는지 확인하고 다시 해 보세요.':/import|network|load/i.test(v)?'인식 엔진을 받지 못했습니다. 인터넷 연결을 확인하세요.':'이 브라우저에서 글자 인식을 실행하지 못했습니다.'))}};
     w.onerror=e=>{console.error(e.message);endOcr();no(new Fail('이 브라우저에서 글자 인식을 실행하지 못했습니다.'))};
     w.postMessage({core:CORE,sum:Object.fromEntries(['lstm.wasm.js','simd-lstm.wasm.js'].map(x=>'tesseract-core-'+x).map(x=>[x,partHash(CORE+x)])),strict:!!document.querySelector('[data-pwa],[data-rec]'),langs:langs.join('+'),data,img});
-  });
+  }).finally(stay);
 }
 // 두 면·두 단이면 가운데 빈 띠에서 나눈다
 function columns(cv){

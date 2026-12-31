@@ -24,4 +24,13 @@ g.PARTW='const partIn='+(async(u,h,strict)=>{let r;try{r=await fetch(u)}catch(x)
 if(typeof document!=='undefined'&&document.currentScript&&HTMLScriptElement.supports?.('importmap')){const s=document.createElement('script');s.type='importmap';s.textContent=JSON.stringify({imports:{},integrity:Object.fromEntries(Object.entries(H).filter(([k])=>k.startsWith('@audio')).map(([k,v])=>[N+k,'sha256-'+v]))});document.currentScript.after(s)}
 // 꺼낸 글자가 화면의 글자와 다른 PDF를 가린다. 글꼴의 유니코드 표가 잘못되면 '서울'이 '벧쀨'처럼 나온다. 우리말 글은 거의 모두 상용 한글 2,350자(KS X 1001)로 적으므로, 그 밖의 글자가 넷에 하나를 넘으면 믿지 않는다
 let KS;g.badText=items=>{let n=0,r=0;for(const i of items)for(const c of i.str||'')if(c>='가'&&c<='힣'){n++;if(!KS){const b=[];for(let a=0xb0;a<0xc9;a++)for(let z=0xa1;z<0xff;z++)b.push(a,z);KS=new Set(new TextDecoder('euc-kr').decode(new Uint8Array(b)))}if(!KS.has(c))r++}return r>=8&&r>n*.25};
+// 오래 걸리는 일을 하는 동안 화면을 떠나도 멈추지 않게 한다. moaStay.begin() → 끝낼 때 부를 함수, moaStay.rest() → 잠깐 쉬기
+// 화면이 가려지면 브라우저는 requestAnimationFrame을 부르지 않아 pdf.js의 쪽 그리기가 멈추고, setTimeout은 1초나 1분에 한 번으로 늦어진다. 일하는 동안만 그 둘을 메시지로 대신한다
+// 폰이 앱을 재우거나 끄는 것은 막지 못한다
+if(typeof document!=='undefined')g.moaStay=(()=>{
+  const ch=new MessageChannel,Q=[],W=new Map(),raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),soon=f=>{Q.push(f);ch.port2.postMessage(0)};let n=0,id=1e9,free=null,wake=null,on=false;ch.port1.onmessage=()=>Q.shift()?.();
+  const light=()=>{if(n&&!document.hidden)navigator.wakeLock?.request('screen').then(l=>{if(!n||wake&&!wake.released)l.release();else wake=l}).catch(()=>{})};
+  const set=()=>{on=true;window.requestAnimationFrame=f=>{if(!n)return raf(f);const k=++id,run=t=>{const w=W.get(k);if(!w)return;W.delete(k);caf(w.r);f(t??performance.now())};W.set(k,{run,r:raf(run)});if(document.hidden)soon(run);return k};window.cancelAnimationFrame=k=>{const w=W.get(k);w?(W.delete(k),caf(w.r)):caf(k)};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const w of[...W.values()])soon(w.run);else light()})};
+  return{busy:()=>n,rest:()=>new Promise(soon),begin(){if(!on)set();if(!n++){light();navigator.locks?.request('moakit-work',{mode:'shared'},()=>n?new Promise(r=>free=r):0).catch(()=>{})}let done=false;return()=>{if(done)return;done=true;if(!--n){free?.();free=null;wake?.release().catch(()=>{});wake=null}}}}})();
 })();
