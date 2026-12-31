@@ -509,7 +509,7 @@ async def 명세서의_글과_그림을_제자리에_놓는다(a):
     eq(p.context.err,[])
     # 앱에서 연 DOCX에서도 같은 자리에 보이는지 잰다
     if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'DOCX 화면은 건너뜀'
-    p=await a.new();await a.open(p,('자리.docx',pathlib.Path(await(await d.value).path()).read_bytes()));await p.wait_for_function("moa.state().kind==='docx'",timeout=30000);await p.wait_for_timeout(800)
+    p=await a.new(net=True);await a.open(p,('자리.docx',pathlib.Path(await(await d.value).path()).read_bytes()));await p.wait_for_function("moa.state().kind==='docx'",timeout=30000);await p.wait_for_timeout(800)
     r=await p.evaluate("""()=>{const S=[...document.querySelectorAll('#pages section.docx')],o={n:S.length,h:S.map(s=>Math.round(s.scrollHeight/s.offsetWidth*595))};S.slice(0,2).forEach((s,i)=>{const b=s.getBoundingClientRect(),k=595/b.width,w=document.createTreeWalker(s,4);for(let n;n=w.nextNode();){const t=n.textContent.trim();if(t.length<3)continue;const g=document.createRange();g.selectNodeContents(n);const q=g.getBoundingClientRect();(o[i+t]??=[]).push([q.left-b.left,q.right-b.left,(q.top+q.bottom)/2-b.top].map(v=>Math.round(v*k)))}});return o}""")
     bad=[]
     for i,s,v,right,y in((0,'4,208',357,1,574),(0,'61,270',531,1,574),(0,'대출금',338,0,354),(0,'3,407,218',553,1,354),(0,'※명세서는',50,0,262),(0,'*고객님의',42,0,736),(1,'5,541,180',318,1,250),(1,'246,730',458,1,368)):
