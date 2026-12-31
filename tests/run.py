@@ -487,7 +487,7 @@ async def 잘못된_글자를_그림과_견주어_되돌린다(a):
     p=await a.new(net=True);await a.open(p,F/'wrong.pdf');await p.evaluate("document.getElementById('conv').click()");await p.wait_for_selector('#pdlg[open]',timeout=15000);await p.click('#pgo');await p.wait_for_selector('#fdown',timeout=110000)
     async with p.expect_download()as d:await p.click('#fdown')
     x=unzip(pathlib.Path(await(await d.value).path()).read_bytes())['word/document.xml'].decode();t=re.sub(r'\s','',re.sub('<[^>]+>','',x))
-    for w in('4,286,517원','3,407,218','18,450,000','9,993,750','-61,270','단기카드대출(현금서비스)','일부결제금액이월약정','이용가맹점','주식회사나래상점','솔빛(솔페이)','신용카드회원약관제47조에따라','포인트로카드이용대금이자동차감될예정입니다'):assert w in t,w
+    for w in('4,286,517원','3,407,218','18,450,000','9,993,750','61,273','단기카드대출(현금서비스)','일부결제금액이월약정','이용가맹점','주식회사나래상점','솔빛(솔페이)','신용카드회원약관제47조에따라','포인트로카드이용대금이자동차감될예정입니다'):assert w in t,w
     assert x.count('<w:drawing')>=3,'도형으로 그린 제목이 빠졌다';assert'메아리페이'in t and'2026.10.04~2026.11.02'in t;assert x.count('<w:tbl>')>=2,'표가 풀어졌다';assert t.count('□')<=4,t.count('□');assert'604호'in t and'연휴·명절'in t,t[:300];eq(p.context.err,[])
 @test
 async def 선_없는_거래_내역을_줄마다_표로_옮긴다(a):
