@@ -505,13 +505,13 @@ async def 명세서의_글과_그림을_제자리에_놓는다(a):
     for s,r,v in(('6,935',1,182),('4,208',1,357),('61,270',1,531),('대출금',0,338),('2,300만원',1,274),('3,407,218',1,553),('일부결제금액이월약정',0,338),('00001234',1,93),('72,430',1,318)):
         assert any(k==bool(r)and abs((hi if r else lo)-v)<5 for lo,hi,k in at.get(s,[])),(s,v,at.get(s))
     # 큰 숫자 셋은 한 줄에 나란히 있고, 두 쪽은 쪽을 나누어 시작하며, 받는 이의 이름과 우편번호는 이어 붙이지 않는다
-    assert any(all(n in r for n in('4,208','61,270','6,935'))for r in re.findall(r'<w:tr>.*?</w:tr>',x,re.S));assert'pageBreakBefore'in x,'쪽 나눔';assert not[1 for q in re.findall(r'<w:p>.*?</w:p>',x,re.S)if re.search(r'홍길동.*0 1',re.sub('<[^>]+>','',q))],'이름과 우편번호'
+    assert any(all(n in r for n in('4,208','61,270','6,935'))for r in re.findall(r'<w:tr>.*?</w:tr>',x,re.S));assert'w:val="Break"'in x,'쪽 나눔';assert not[1 for q in re.findall(r'<w:p>.*?</w:p>',x,re.S)if re.search(r'홍길동.*0 1',re.sub('<[^>]+>','',q))],'이름과 우편번호'
     eq(p.context.err,[])
     # 앱에서 연 DOCX에서도 같은 자리에 보이는지 잰다
     if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'DOCX 화면은 건너뜀'
     p=await a.new(net=True);await a.open(p,('자리.docx',pathlib.Path(await(await d.value).path()).read_bytes()));await p.wait_for_function("moa.state().kind==='docx'",timeout=30000);await p.wait_for_timeout(800)
     r=await p.evaluate("""()=>{const S=[...document.querySelectorAll('#pages section.docx')],o={n:S.length,h:S.map(s=>Math.round(s.scrollHeight/s.offsetWidth*595))};S.slice(0,2).forEach((s,i)=>{const b=s.getBoundingClientRect(),k=595/b.width,w=document.createTreeWalker(s,4);for(let n;n=w.nextNode();){const t=n.textContent.trim();if(t.length<3)continue;const g=document.createRange();g.selectNodeContents(n);const q=g.getBoundingClientRect();(o[i+t]??=[]).push([q.left-b.left,q.right-b.left,(q.top+q.bottom)/2-b.top].map(v=>Math.round(v*k)))}});return o}""")
-    bad=[]
+    eq(r['n'],3,'쪽 수');bad=[]
     for i,s,v,right,y in((0,'4,208',357,1,574),(0,'61,270',531,1,574),(0,'대출금',338,0,354),(0,'3,407,218',553,1,354),(0,'※명세서는',50,0,262),(0,'*고객님의',42,0,736),(1,'5,541,180',318,1,250),(1,'246,730',458,1,368)):
         L=[q for k,l in r.items()if k.startswith(str(i)+s)for q in l]
         if not any(abs(q[1 if right else 0]-v)<9 and abs(q[2]-y)<26 for q in L):bad.append((s,v,y,L))
