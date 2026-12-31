@@ -1066,6 +1066,8 @@ function leading(body,css){
   const K=/[\uAC00-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(body.textContent)?1.3:1.17,fix=v=>{v=v.trim();if(/^\d*\.?\d+$/.test(v))return +(v*K).toFixed(3)+'';const m=/^calc\(\s*100%\s*\+\s*([\d.]+)(pt|px)\s*\)$/.exec(v);return m?`max(${K}em, ${m[1]}${m[2]})`:v};
   for(const t of css.querySelectorAll('style'))t.textContent=t.textContent.replace(/(line-height\s*:)([^;}]+)/g,(_,a,v)=>a+' '+fix(v));
   for(const e of body.querySelectorAll('[style*="line-height"]')){const v=e.style.lineHeight;if(v)e.style.lineHeight=fix(v)}
+  // 그림만 든 문단과 사이를 띄우는 1pt 문단: docx-preview는 문단에 글자 크기를 주지 않아 빈 줄 하나만큼 벌어진다
+  for(const p of body.querySelectorAll('p.docx_tiny,p.docx_break,p[style*="line-height: 1pt"]')){p.style.fontSize='1pt';p.style.minHeight='0';if(!p.textContent.trim())p.style.lineHeight='1pt'}
   // 줄 간격이 고정 값이라 큰 글자가 들어가지 못하는 문단은 글자에 맞춰 넓힌다
   const box=el('div'),wide=[];box.style.cssText='position:absolute;visibility:hidden;left:-99999px;top:0;contain:strict;width:800px;height:10px';box.append(css,body);document.body.append(box);
   try{for(const p of body.querySelectorAll('p')){const h=parseFloat(getComputedStyle(p).lineHeight);if(!h)continue;let f=0;for(const x of p.querySelectorAll('span'))if(x.firstChild?.nodeType===3&&x.textContent.trim())f=Math.max(f,parseFloat(getComputedStyle(x).fontSize));if(f&&h<f*1.08)wide.push(p)}
