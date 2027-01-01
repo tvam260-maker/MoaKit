@@ -210,7 +210,7 @@ async def 주소가_바뀐_것을_알린다(a):
     for l,W in(('ko-KR',('moareads.com','저절로 옮겨지지 않습니다','내보내기','가져오기','지우지 마십시오')),('en-US',('moareads.com','does not move by itself','Export','Import','Do not remove'))):
         p=await a.new(l)
         if ED:await p.wait_for_timeout(1500);eq(await p.locator('#mvd').count(),0,'클로드에서 여는 판에는 없다');continue
-        await p.wait_for_selector('#mvt');assert'moareads.com'in await p.inner_text('#mvt');eq(await p.locator('#mvd .mvb').is_visible(),False,'처음에는 한 줄만');await p.click('#mvt');t=await p.inner_text('#mvd')
+        await p.wait_for_selector('#mvt');assert('옛 주소'if l[0]=='k'else'old address')in await p.inner_text('#stage'),'새 앱과 가릴 표시';assert'moareads.com'in await p.inner_text('#mvt');eq(await p.locator('#mvd .mvb').is_visible(),False,'처음에는 한 줄만');await p.click('#mvt');t=await p.inner_text('#mvd')
         for w in W:assert w in t,f'"{w}"이 없다: {t}'
         eq(await p.get_attribute('#mvd a','href'),'https://moareads.com/');eq(await p.evaluate('document.documentElement.scrollWidth<=innerWidth'),True,'가로로 넘친다')
         await p.click('#mvout');assert await p.locator('#vdlg').evaluate('d=>d.open'),'자료 옮기기 창';await p.click('#vx')
