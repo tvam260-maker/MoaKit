@@ -27,6 +27,20 @@ if(!sw)ask.hidden=true;else{
   });
 }
 
+// 주소 이전 안내: 이 앱(옛 주소)에는 새 판이 더 나오지 않고, 자료는 저절로 넘어가지 않는다. 첫 화면이 한 화면에 들어가야 하므로(설계 44) 한 줄만 보이고, 누르면 옮기는 방법을 편다
+const NEW='https://moareads.com/',home=$('empty')?.querySelector('.tag');
+if(home){
+  css.textContent+=`#empty>#mvd{grid-column:1/-1;order:0;margin:0;text-align:start;border-radius:12px;background:var(--bar);border:1px solid var(--sky);font-size:15px;line-height:1.6;word-break:keep-all}#mvt{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 14px;align-items:center;background:none;border:0;text-align:start;font-weight:600;font-size:15px}#mvt{white-space:normal}#empty:has(#mvd) .mark,#empty:has(#mvd) svg{width:56px;border-radius:14px}#empty:has(#mvd) h1{margin-top:6px}#mvt span+span{flex:none;color:var(--sky);text-decoration:underline;text-underline-offset:3px}#mvd .mvb{padding:0 14px 14px}#mvd .mvb[hidden]{display:none}#mvd p{margin:0}#mvd ol{margin:8px 0;padding-inline-start:22px}#mvd .mvr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#mvd .mvr>*{min-height:44px;padding:8px 14px;font-size:15px}#mvd a{display:inline-flex;align-items:center;color:var(--sky);font-weight:600}`;
+  const w=el('section'),t=btn(''),h=el('span',T('주소가 moareads.com으로 바뀌었습니다','Moved to moareads.com')),s=el('span'),b=el('div'),o=el('ol'),r=el('div'),a=el('a',T('새 주소 열기','Open the new address'));
+  w.id='mvd';t.id='mvt';t.append(h,s);b.className='mvb';r.className='mvr';a.href=NEW;a.target='_blank';a.rel='noopener';
+  for(const x of[T('아래의 "자료 내보내기"로 파일을 만듭니다. 오디오·동영상은 표시해야 담깁니다.','Press "Export my data" below to make a file. Tick audio and video if you want them included.'),T('새 주소를 Chrome(아이폰은 Safari)에서 열고 앱을 설치합니다.','Open the new address in Chrome (Safari on iPhone) and install the app.'),T('새 앱의 "자료 옮기기" → "가져오기"에서 그 파일을 고릅니다.','In the new app, choose "Move my data" → "Import" and pick that file.')])o.append(el('li',x));
+  const out=btn(T('자료 내보내기','Export my data'));out.id='mvout';out.className='pick';out.addEventListener('click',()=>$('move').click());r.append(out,a);
+  b.append(el('p',T('새 판은 새 주소에서만 나옵니다. 이 앱에 저장한 자료는 저절로 옮겨지지 않습니다.','New versions come out only at the new address. Data kept in this app does not move by itself.')),o,el('p',T('새 앱에서 자료를 확인할 때까지 이 앱을 지우지 마십시오.','Do not remove this app until you have checked your data in the new one.')),r);
+  const show=on=>{b.hidden=!on;t.setAttribute('aria-expanded',on);s.textContent=on?T('접기','Hide'):T('방법','How')};
+  show(false);t.addEventListener('click',()=>show(b.hidden));
+  w.append(t,b);home.after(w);
+}
+
 // 사용법: 한국어 화면에서는 그림 설명서(guide.html)를 연다. 그 안의 "글 설명서"는 ./?help=text로 돌아와 앱에 든 글 설명서를 연다. 영어 그림 설명서는 아직 없다
 let plain=false;
 addEventListener('click',e=>{if(plain||window.UILANG==='en'||e.target.id!=='help')return;e.stopImmediatePropagation();location.href='guide.html'},true);
