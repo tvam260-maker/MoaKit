@@ -207,7 +207,7 @@ async def 자료_옮기기(a):
 @test
 async def 주소가_바뀐_것을_알린다(a):
     # 옛 주소의 앱은 새 판을 받지 못하고 자료도 저절로 넘어가지 않는다. 한 줄은 늘 보이고 누르면 방법이 나온다
-    for l,W in(('ko-KR',('moareads.com','저절로 옮겨지지 않습니다','내보내기','가져오기','지우지 마십시오')),('en-US',('moareads.com','does not move by itself','Export','Import','Do not remove'))):
+    for l,W in(('ko-KR',('moareads.com','모아리즈','저절로 옮겨지지 않습니다','내보내기','가져오기','지우지 마십시오')),('en-US',('moareads.com','does not move by itself','Export','Import','Do not remove'))):
         p=await a.new(l)
         if ED:await p.wait_for_timeout(1500);eq(await p.locator('#mvd').count(),0,'클로드에서 여는 판에는 없다');continue
         await p.wait_for_selector('#mvt');assert('옛 주소'if l[0]=='k'else'old address')in await p.inner_text('#stage'),'새 앱과 가릴 표시';assert'moareads.com'in await p.inner_text('#mvt');eq(await p.locator('#mvd .mvb').is_visible(),False,'처음에는 한 줄만');await p.click('#mvt');t=await p.inner_text('#mvd')

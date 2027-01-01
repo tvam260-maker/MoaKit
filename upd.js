@@ -35,7 +35,7 @@ if(home){
   w.id='mvd';t.id='mvt';t.append(h,s);b.className='mvb';r.className='mvr';a.href=NEW;a.target='_blank';a.rel='noopener';
   for(const x of[T('아래의 "자료 내보내기"로 파일을 만듭니다. 오디오·동영상은 표시해야 담깁니다.','Press "Export my data" below to make a file. Tick audio and video if you want them included.'),T('새 주소를 Chrome(아이폰은 Safari)에서 열고 앱을 설치합니다.','Open the new address in Chrome (Safari on iPhone) and install the app.'),T('새 앱의 "자료 옮기기" → "가져오기"에서 그 파일을 고릅니다.','In the new app, choose "Move my data" → "Import" and pick that file.')])o.append(el('li',x));
   const out=btn(T('자료 내보내기','Export my data'));out.id='mvout';out.className='pick';out.addEventListener('click',()=>$('move').click());r.append(out,a);
-  b.append(el('p',T('새 판은 새 주소에서만 나옵니다. 이 앱에 저장한 자료는 저절로 옮겨지지 않습니다.','New versions come out only at the new address. Data kept in this app does not move by itself.')),o,el('p',T('새 앱에서 자료를 확인할 때까지 이 앱을 지우지 마십시오.','Do not remove this app until you have checked your data in the new one.')),r);
+  b.append(el('p',T('새 주소의 앱 이름은 모아리즈입니다. 새 판은 그곳에서만 나옵니다. 이 앱에 저장한 자료는 저절로 옮겨지지 않습니다.','New versions come out only at the new address. Data kept in this app does not move by itself.')),o,el('p',T('새 앱에서 자료를 확인할 때까지 이 앱을 지우지 마십시오.','Do not remove this app until you have checked your data in the new one.')),r);
   const show=on=>{b.hidden=!on;t.setAttribute('aria-expanded',on);s.textContent=on?T('접기','Hide'):T('방법','How')};
   show(false);t.addEventListener('click',()=>show(b.hidden));
   w.append(t,b);home.after(w);
