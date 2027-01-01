@@ -26,6 +26,16 @@ if(!inWide&&A&&$('move')&&$('vdlg')){
   }
   $('move').addEventListener('click',state);
 
+  /* ---------- 내보내는 파일에 담기지 않는 것: 기기나 주소를 옮기기 전에 알린다 ---------- */
+  const gl=el('p');gl.id='gleft';gl.hidden=true;gl.style.marginTop='10px';gl.setAttribute('role','status');$('vsum').after(gl);
+  async function leftOut(){
+    const shot=await A.idb('shot').catch(()=>null),rec=await A.idb('rec').catch(()=>null),s=Array.isArray(shot?.L)?shot.L.length:0,r=rec?.n>0?1:0,L=[];
+    let q=0;try{for(let i=0;i<localStorage.length;i++)if(localStorage.key(i).startsWith('ask:'))q++}catch(e){console.error(e)}
+    if(s)L.push(T(`텍스트 찍기 ${s}장`,`${s} captured page${s>1?'s':''}`));if(r)L.push(T('마치지 못한 녹음 1개','1 unfinished recording'));if(q)L.push(T(`문답이 있는 문서 ${q}개`,`Q&A for ${q} document${q>1?'s':''}`));
+    gl.hidden=!L.length;gl.textContent=L.length?T(`내보내는 파일에 담기지 않는 것: ${L.join(', ')}. 기기나 주소를 옮기기 전에 따로 저장하십시오.`,`Not included in the exported file: ${L.join(', ')}. Save these separately before you move to another device or address.`):'';
+  }
+  $('move').addEventListener('click',()=>leftOut().catch(e=>console.error(e)));
+
   /* ---------- 내보낸 때를 기억한다: 받기나 공유가 끝난 뒤에만 적는다(취소하면 적지 않는다) ---------- */
   let made=false;$('vout').addEventListener('click',()=>made=true);addEventListener('moasaved',e=>{if(made&&/^(모아글방_자료_|MoaReads|모아킷_자료_|MoaKit)/i.test(e.detail)){made=false;set('bkt',Date.now());$('gnote')?.remove()}});
 

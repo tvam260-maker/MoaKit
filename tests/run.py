@@ -205,6 +205,15 @@ async def 자료_옮기기(a):
     q=await a.new();await q.click('#move');await q.set_input_files('#vfile',str(f));await q.wait_for_function("moaShelf.docs.length===1",timeout=15000);await q.wait_for_function("document.getElementById('vmsg').textContent.includes('가져왔습니다')");eq(await q.evaluate("moaPair.count()"),1,'번역 대조');eq(await q.evaluate("JSON.parse(localStorage.getItem('mark:시험'))[0].memo"),'메모')
     b=f.read_bytes();i=len(b)//3;await q.set_input_files('#vfile',str(mk('bad.zip',b[:i]+bytes([b[i]^255])+b[i+1:])));await q.wait_for_timeout(1200);assert not q.context.err
 @test
+async def 내보내기에_담기지_않는_것을_알린다(a):
+    # 텍스트 찍기, 마치지 못한 녹음, 문답은 자료 옮기기 파일에 들어가지 않는다. 주소나 기기를 옮기기 전에 알아야 잃지 않는다
+    PUT="()=>new Promise(k=>{const r=indexedDB.open('viewer');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite'),s=t.objectStore('kv');s.put({L:[{id:'a',b:new Blob(['x']),t:'글'},{id:'b',b:new Blob(['y']),t:''}]},'shot');s.put({n:1,len:16000,title:'회의',at:1,rate:16000},'rec');localStorage.setItem('ask:x','[{\"q\":\"a\",\"a\":\"b\"}]');t.oncomplete=()=>{r.result.close();k()}}})"
+    for l,W in(('ko-KR',('담기지 않는 것','텍스트 찍기 2장','마치지 못한 녹음 1개','문답이 있는 문서 1개')),('en-US',('Not included','2 captured pages','1 unfinished recording','Q&A for 1 document'))):
+        p=await a.new(l);await p.click('#move');await p.wait_for_function("document.getElementById('gst').textContent.length>10");eq(await p.locator('#gleft').is_visible(),False,'없을 때는 보이지 않는다');await p.click('#vx')
+        await p.evaluate(PUT);await p.click('#move');await p.wait_for_selector('#gleft',state='visible',timeout=5000);t=await p.inner_text('#gleft')
+        for w in W:assert w in t,f'"{w}"이 없다: {t}'
+        eq(p.context.err,[])
+@test
 async def 가져온_번역_대조가_덮어쓰지_않는다(a):
     # 같은 작업을 두 기기에서 고친 뒤 가져오면 둘 다 남는다. 이름에 붙임표가 든 작업도 빠뜨리지 않는다
     for l,tag in(('ko-KR','(가져온 것)'),('en-US','(imported)')):
