@@ -141,3 +141,9 @@
 - | jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, text recognition and speech-to-text parts | When you first open or install the app, or first use the feature |
 - | Hugging Face | Speech models | When you first use speech-to-text |
 + | jsDelivr | Word display, HEIC and TIFF pictures, WMA and AMR audio, and text recognition | When you use the feature |
+
+# 판 번호와 복제한 판의 안내를 "안내와 유의사항"에 넣는다
+@ load.js
+- document.body.append(e)}})})();
++ document.body.append(e)}})})();
++< ver.js

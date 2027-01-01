@@ -22,11 +22,15 @@ class Bad(Exception):pass
 def source():
     L=subprocess.run(['git','-c','core.quotepath=off','ls-files','-co','--exclude-standard'],cwd=R,capture_output=True,text=True).stdout.split('\n')
     return[f for f in L if f and not f.startswith(SKIP)and(R/f).exists()]
+def built(s):  # ⟦판⟧과 ⟦완성도⟧를 upd.js의 번호로 바꾼다
+    for k,n in(('판','BUILT'),('완성도','STAGE')):
+        if f'⟦{k}⟧'in s:s=s.replace(f'⟦{k}⟧',re.search(n+r"='([^']*)'",(R/'upd.js').read_text(encoding='utf-8'))[1])
+    return s
 def rules(ed):
     drop,todo,files,old,new,n0=[],[],[],None,[],0
     def end():
         nonlocal old,new
-        if old is not None:todo.append((f'{ed}/rules.txt {n0}줄',files,'\n'.join(old),'\n'.join(new)if new else''))
+        if old is not None:todo.append((f'{ed}/rules.txt {n0}줄',files,'\n'.join(old),built('\n'.join(new))if new else''))
         old,new=None,[]
     for n,l in enumerate((E/ed/'rules.txt').read_text(encoding='utf-8').split('\n'),1):
         if l.startswith('& '):d,t=rules(l[2:].strip());drop+=d;todo+=t

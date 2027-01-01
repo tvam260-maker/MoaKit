@@ -1055,6 +1055,10 @@ async def 링크로_여는_판의_사용법이_복제를_알린다(a):
     if ED not in('kit','ask'):return'건너뜀: 클로드에서 여는 판에만 있다'
     for f,(allow,first)in{'manual.json':('본인의 클로드 계정으로 복제해 직접 쓰는 것은 괜찮습니다','자료를 쌓기 전에 먼저 복제하십시오'),'manual-en.json':('duplicate this app to your own Claude account','make your copy before you start keeping files')}.items():
         t=json.loads((ROOT/'lib'/f).read_text(encoding='utf-8'))['md'];eq([t.count(allow)==1,first in t],[True,True],f)
+    # 안내 창에 판 번호가 나오고, 복제한 판은 저절로 바뀌지 않는다고 알린다
+    n=re.search(r"BUILT='([^']*)'",(R/'upd.js').read_text(encoding='utf-8'))[1]
+    for loc,w in(('ko-KR','복제한 판은 저절로 바뀌지 않습니다'),('en-US','does not update by itself')):
+        p=await a.new(loc);await p.click('#about');t=await p.inner_text('#adlg');eq([n in t,w in t,await p.get_attribute('#verline a','href')],[True,True,'https://claude.ai/artifact/'+('RM8PzrdcRXHKSbzr161j8i'if ED=='ask'else'9JucGW4vRUNTVwRHWc7ZdH')],loc);assert n in await p.inner_text('#stage');eq(p.context.err,[])
 @test
 async def 사용법이_그림_설명서를_연다(a):
     if ED:return'건너뜀: 공개판에만 있다'
